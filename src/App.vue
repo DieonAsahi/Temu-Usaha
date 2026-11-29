@@ -1,0 +1,532 @@
+<template>
+  <div class="min-h-screen bg-[#F8FAF7] flex flex-col font-sans text-slate-900 pb-24 md:pb-10">
+    <!-- Header Aplikasi & Pengalih Rute -->
+    <AppHeader
+      :is-current-admin-route="currentPath === '/admin'"
+      :current-tab="currentTab"
+      @update:tab="currentTab = $event"
+      @navigate-admin="handleGoAdmin"
+      @navigate-home="handleGoHome"
+      @open-upload="handleOpenQuickPost"
+      @open-settings="isSettingsOpen = true"
+      @open-help="isHelpOpen = true"
+    />
+
+    <!-- Banner Peringatan Sanksi Akun -->
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 w-full pt-3">
+      <SanctionBanner />
+    </div>
+
+    <!-- MAIN BODY -->
+    <!-- RUTE 1: /admin (Panel Moderasi & Pengawas) -->
+    <main v-if="currentPath === '/admin'" class="flex-1 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 w-full py-4">
+      <AdminDashboard @navigate-home="handleGoHome" />
+    </main>
+
+    <!-- RUTE 2: /toko/:slug (Mini-Katalog Profil Toko UMKM) -->
+    <main v-else-if="isStoreProfile" class="flex-1 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 w-full py-4">
+      <StoreProfileView
+        :slug="currentStoreSlug || ''"
+        :store="currentStoreProfile"
+        :store-products="currentStoreProducts"
+        :store-listings="currentStoreListings"
+        @back-home="handleGoHome"
+        @click-listing="openListingDetail"
+        @report-target="handleReportTarget"
+      />
+    </main>
+
+    <!-- RUTE 3: / (Beranda TemuUsaha & Tab Navigasi) -->
+    <main v-else class="flex-1 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 w-full py-4 space-y-4">
+      <!-- HERO BANNER UNTUK PENGUNJUNG TAMU (Sub-Tema 2 SDG 8) -->
+      <div
+        v-if="!isAuthenticated && currentTab === 'cari'"
+        class="bg-gradient-to-tr from-emerald-900 via-teal-950 to-slate-900 rounded-3xl p-6 sm:p-8 text-white shadow-xl relative overflow-hidden"
+      >
+        <div class="relative z-10 max-w-2xl space-y-3">
+          <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/20 border border-emerald-400/30 text-xs font-bold text-emerald-300">
+            <span>🌿</span> TemuUsaha • Sub-Tema 2, SDG 8 (100% Non-AI)
+          </div>
+
+          <h2 class="text-2xl sm:text-3xl font-black leading-tight text-white font-heading">
+            Kolaborasi Bahan Baku Lokal & Ekspansi Pasar UMKM
+          </h2>
+
+          <p class="text-xs sm:text-sm text-emerald-100 font-medium leading-relaxed">
+            Efisiensi HPP dengan pasokan bahan baku sisa berkualitas tinggi dari sesama UMKM terdekat, perluas jangkauan pasar produk karya kreatif via WhatsApp langsung, dan hemat biaya logistik lewat Patungan Angkut.
+          </p>
+
+          <div class="pt-2 flex flex-wrap items-center gap-2.5">
+            <button
+              @click="isAuthModalOpen = true"
+              class="py-2.5 px-4 bg-emerald-500 hover:bg-emerald-600 active:scale-95 text-slate-950 font-black text-xs rounded-xl shadow-lg transition min-h-[44px]"
+            >
+              Masuk via OTP Email (Gratis)
+            </button>
+            <button
+              @click="currentTab = 'etalase'"
+              class="py-2.5 px-4 bg-amber-500 hover:bg-amber-600 active:scale-95 text-slate-950 font-bold text-xs rounded-xl shadow-md transition min-h-[44px]"
+            >
+              ✨ Lihat Etalase Karya
+            </button>
+            <button
+              @click="currentTab = 'kalkulator-kamus'"
+              class="py-2.5 px-4 bg-white/10 hover:bg-white/20 text-white font-bold text-xs rounded-xl transition min-h-[44px]"
+            >
+              🧮 Hitung Hemat HPP
+            </button>
+          </div>
+        </div>
+
+        <div class="absolute -right-10 -bottom-10 w-48 h-48 bg-emerald-500/20 rounded-full blur-3xl pointer-events-none"></div>
+      </div>
+
+      <!-- 1. TAB: BAHAN BAKU & PETA (U6 - TANPA PETA, RADIUS SLIDER) -->
+      <section v-if="currentTab === 'cari'">
+        <div class="lg:grid lg:grid-cols-12 lg:gap-6 items-start space-y-4 lg:space-y-0">
+          <!-- Kolom Kiri Desktop: Pengatur Radius Slider (0-100 km) & Panduan Privasi -->
+          <div class="lg:col-span-4 lg:sticky lg:top-20 space-y-3">
+            <RadiusSelector />
+
+            <!-- Banner Privasi Geospasial Aman -->
+            <div class="bg-white rounded-2xl p-4 border border-slate-200 text-xs text-slate-500 space-y-1.5 shadow-sm">
+              <div class="font-extrabold text-slate-800 flex items-center justify-between">
+                <span class="flex items-center gap-1.5"><span>🛡️</span> Privasi Tanpa Kebocoran GPS</span>
+                <button @click="isHelpOpen = true" class="text-emerald-700 hover:underline font-bold">Rincian</button>
+              </div>
+              <p class="text-[11px] leading-relaxed">
+                TemuUsaha tidak menampilkan peta interaktif atau alamat presisi. Jarak dihitung di server antar titik acak tetap (maks 1 km) demi melindungi privasi tempat tinggal & workshop UMKM.
+              </p>
+            </div>
+          </div>
+
+          <!-- Kolom Kanan Desktop: Filter & Daftar Kartu Bahan Baku -->
+          <div class="lg:col-span-8 space-y-3">
+            <!-- Filter Bar: Kata Kunci, Kategori, Harga, Urutkan -->
+            <div class="bg-white rounded-2xl p-3.5 border border-slate-200 shadow-sm space-y-2.5">
+              <!-- Baris 1: Pencarian Kata Kunci & Urutan -->
+              <div class="flex flex-col sm:flex-row items-center gap-2">
+                <div class="relative flex-1 w-full">
+                  <input
+                    type="text"
+                    v-model="searchQuery"
+                    placeholder="Cari bahan baku: ampas kopi, serbuk kayu, kain perca..."
+                    class="w-full bg-slate-50 border border-slate-200 rounded-xl pl-9 pr-3 py-2 text-xs font-bold text-slate-800 outline-none focus:ring-2 focus:ring-emerald-600 min-h-[44px]"
+                  />
+                  <span class="absolute left-3 top-3 text-slate-400 text-xs">🔍</span>
+                </div>
+
+                <div class="flex items-center gap-1.5 shrink-0 w-full sm:w-auto justify-between sm:justify-end">
+                  <span class="text-xs text-slate-400 font-medium">Urutkan:</span>
+                  <select
+                    v-model="sortBy"
+                    class="bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-2 text-xs font-bold text-slate-800 outline-none min-h-[44px]"
+                  >
+                    <option value="jarak">Terdekat</option>
+                    <option value="terbaru">Terbaru Diposting</option>
+                  </select>
+                </div>
+              </div>
+
+              <!-- Baris 2: Dropdown Kategori & Jenis Harga -->
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <!-- Dropdown Kategori Non-B3 -->
+                <select
+                  v-model="selectedCategoryId"
+                  class="w-full bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1.5 text-xs font-bold text-slate-800 outline-none min-h-[40px]"
+                >
+                  <option value="semua">Semua Kategori Bahan Baku</option>
+                  <option
+                    v-for="cat in allowedCategories"
+                    :key="cat.id"
+                    :value="cat.id"
+                  >
+                    {{ cat.nama }} ({{ cat.masa_tayang_jam }} jam)
+                  </option>
+                </select>
+
+                <!-- Filter Jenis Harga -->
+                <select
+                  v-model="selectedPriceType"
+                  class="w-full bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1.5 text-xs font-bold text-slate-800 outline-none min-h-[40px]"
+                >
+                  <option value="semua">Semua Skema (Gratis, Uang, Barter)</option>
+                  <option value="gratis">Hanya Gratis (Hibah Bahan)</option>
+                  <option value="uang">Hanya Dijual Uang</option>
+                  <option value="barter">Hanya Skema Barter</option>
+                </select>
+              </div>
+            </div>
+
+            <!-- Total Temuan -->
+            <div class="flex items-center justify-between text-xs font-bold text-slate-500 px-1">
+              <span>Menampilkan {{ filteredListings.length }} postingan bahan baku</span>
+              <span v-if="radiusKm === 0" class="text-emerald-700">Radius: Sekitar Saya (&lt; 2 km)</span>
+              <span v-else class="text-slate-600">Radius: {{ radiusKm }} km</span>
+            </div>
+
+            <!-- Daftar Kartu Listing -->
+            <div v-if="filteredListings.length > 0" class="space-y-3">
+              <ListingCard
+                v-for="listing in displayedListings"
+                :key="listing.id"
+                :listing="listing"
+                @click-detail="openListingDetail"
+              />
+
+              <!-- Paginasi Muat Lebih Banyak -->
+              <div v-if="hasMoreListings" class="flex justify-center pt-2 pb-4">
+                <button
+                  @click="loadMoreListings"
+                  class="px-6 py-3 bg-emerald-700 hover:bg-emerald-800 active:scale-95 text-white text-xs font-bold rounded-xl shadow-sm transition min-h-[44px]"
+                >
+                  Muat Lebih Banyak ({{ filteredListings.length - displayLimit }} tersisa)
+                </button>
+              </div>
+            </div>
+
+            <!-- State Kosong jika Tidak Ada Hasil -->
+            <div
+              v-else
+              class="bg-white rounded-3xl p-8 text-center border border-slate-200 text-slate-500 space-y-2 shadow-sm"
+            >
+              <div class="text-3xl">🔍</div>
+              <div class="text-sm font-extrabold text-slate-800 font-heading">
+                Tidak ada bahan baku dalam radius {{ radiusKm === 0 ? '< 2' : radiusKm }} km
+              </div>
+              <p class="text-xs text-slate-400 max-w-sm mx-auto">
+                Coba perlebar radius pencarian menjadi 25 km atau 50 km, atau ubah filter kategori di atas.
+              </p>
+              <button
+                @click="resetFilters"
+                class="px-4 py-2 bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold rounded-xl mt-2 transition min-h-[44px]"
+              >
+                Reset Filter & Perlebar ke 25 km
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 2. TAB: ETALASE KARYA UMKM (V3, U6) -->
+      <section v-else-if="currentTab === 'etalase'">
+        <ShowcaseView
+          :products="showcaseProducts"
+          @view-store="handleViewStore"
+          @open-add-product="handleOpenQuickPostWithTab('etalase')"
+          @report-product="handleReportProduct"
+        />
+      </section>
+
+      <!-- 3. TAB: PATUNGAN ANGKUT (U5) -->
+      <section v-else-if="currentTab === 'patungan'">
+        <GroupPickupsView
+          :pickups="groupPickups"
+          :active-listings="filteredListings"
+          @join-pickup="handleJoinPickup"
+          @create-kloter="handleCreateKloter"
+        />
+      </section>
+
+      <!-- 4. TAB: KALKULATOR HPP & KAMUS SISA USAHA (V5) -->
+      <section v-else-if="currentTab === 'kalkulator-kamus'">
+        <HppCalculatorView
+          :dictionary="dictionaryItems"
+          @search-material="handleSearchMaterial"
+        />
+      </section>
+
+      <!-- 5. TAB: AKTIVITAS (DEALS BERJALAN & NOTIFIKASI REALTIME) -->
+      <section v-else-if="currentTab === 'aktivitas'">
+        <ActivityView @open-confirm="openConfirmDealModal" />
+      </section>
+
+      <!-- 6. TAB: EDUKASI (PANDUAN PEMANFAATAN BERSUMBER) -->
+      <section v-else-if="currentTab === 'edukasi'">
+        <EducationView />
+      </section>
+
+      <!-- 7. TAB: DAMPAK LINGKUNGAN (SDG 12 & 8) -->
+      <section v-else-if="currentTab === 'dampak'">
+        <ImpactDashboardView />
+      </section>
+
+      <!-- 8. TAB: AKUN SAYA (PROFIL, 3 SLOT LOKASI, POSTINGAN SAYA) -->
+      <section v-else-if="currentTab === 'akun'">
+        <AccountView
+          @open-settings="isSettingsOpen = true"
+          @open-upload="handleOpenQuickPost"
+        />
+      </section>
+    </main>
+
+    <!-- Bottom Navigation Bar Mobile-First -->
+    <AppBottomNav
+      v-if="!isStoreProfile && currentPath !== '/admin'"
+      :current-tab="currentTab"
+      @update:tab="currentTab = $event"
+      @open-upload="handleOpenQuickPost"
+    />
+
+    <!-- MODAL LENGKAP -->
+    <!-- Modal Detail Postingan Sisa -->
+    <ListingDetailModal
+      v-if="selectedListing"
+      :listing="selectedListing"
+      @close="selectedListing = null"
+      @open-report="openReportModal"
+    />
+
+    <!-- Modal Form Unggah (Posting Bahan Sisa atau Produk Etalase Karya) -->
+    <QuickPostModal
+      v-if="isQuickPostOpen"
+      :initial-mode="quickPostInitialMode"
+      @close="isQuickPostOpen = false"
+      @created="onListingCreated"
+    />
+
+    <!-- Modal Konfirmasi Serah Terima Transaksi & Aduan -->
+    <TransactionConfirmModal
+      v-if="isConfirmTxOpen && selectedDeal"
+      :deal="selectedDeal"
+      @close="isConfirmTxOpen = false; selectedDeal = null"
+    />
+
+    <!-- Modal Laporan Pelanggaran (Wajib Lampirkan Foto Bukti) -->
+    <ReportModal
+      v-if="isReportOpen"
+      :listing="reportTargetListing"
+      :target-type="reportTargetType"
+      :target-id="reportTargetId"
+      :target-title="reportTargetTitle"
+      @close="isReportOpen = false"
+    />
+
+    <!-- Modal Login OTP Email -->
+    <AuthOtpModal />
+
+    <!-- Modal Syarat Penggunaan, Barang Terlarang & Panduan Keamanan -->
+    <HelpLegalModal
+      :is-open="isHelpOpen"
+      @close="isHelpOpen = false"
+    />
+
+    <!-- Modal Pengaturan Akun & 3 Slot Lokasi (UU PDP) -->
+    <UserSettingsModal
+      v-if="isSettingsOpen"
+      @close="isSettingsOpen = false"
+    />
+  </div>
+</template>
+
+<script setup lang="ts">
+import { ref, computed, onMounted } from 'vue';
+import { WasteListing, Deal, ShowcaseProduct, TargetLaporan } from './types';
+import { useWasteApp } from './composables/useWasteApp';
+import { useAppRouter } from './composables/useAppRouter';
+
+import AppHeader from './components/AppHeader.vue';
+import AppBottomNav from './components/AppBottomNav.vue';
+import SanctionBanner from './components/SanctionBanner.vue';
+import RadiusSelector from './components/RadiusSelector.vue';
+import ListingCard from './components/ListingCard.vue';
+import ListingDetailModal from './components/ListingDetailModal.vue';
+import QuickPostModal from './components/QuickPostModal.vue';
+import TransactionConfirmModal from './components/TransactionConfirmModal.vue';
+import ReportModal from './components/ReportModal.vue';
+import AuthOtpModal from './components/AuthOtpModal.vue';
+import HelpLegalModal from './components/HelpLegalModal.vue';
+import UserSettingsModal from './components/UserSettingsModal.vue';
+import ActivityView from './components/ActivityView.vue';
+import EducationView from './components/EducationView.vue';
+import ImpactDashboardView from './components/ImpactDashboardView.vue';
+import AccountView from './components/AccountView.vue';
+import AdminDashboard from './components/admin/AdminDashboard.vue';
+import ShowcaseView from './components/ShowcaseView.vue';
+import GroupPickupsView from './components/GroupPickupsView.vue';
+import HppCalculatorView from './components/HppCalculatorView.vue';
+import StoreProfileView from './components/StoreProfileView.vue';
+
+const {
+  currentUser,
+  isAuthenticated,
+  filteredListings,
+  allowedCategories,
+  radiusKm,
+  searchQuery,
+  selectedCategoryId,
+  selectedPriceType,
+  sortBy,
+  isAuthModalOpen,
+  requireAuth,
+  loginAs,
+  showcaseProducts,
+  groupPickups,
+  dictionaryItems,
+  joinGroupPickup,
+  createGroupPickup,
+  getStoreBySlug,
+  getStoreProducts,
+  getStoreListings
+} = useWasteApp();
+
+const {
+  currentPath,
+  currentStoreSlug,
+  isStoreProfile,
+  navigateTo,
+  navigateToStore
+} = useAppRouter(() => currentUser.value);
+
+const currentTab = ref<string>('cari');
+const quickPostInitialMode = ref<'bahan' | 'etalase'>('bahan');
+
+// Paginasi
+const displayLimit = ref(10);
+const displayedListings = computed(() => filteredListings.value.slice(0, displayLimit.value));
+const hasMoreListings = computed(() => filteredListings.value.length > displayLimit.value);
+
+function loadMoreListings() {
+  displayLimit.value += 10;
+}
+
+function resetFilters() {
+  radiusKm.value = 25;
+  searchQuery.value = '';
+  selectedCategoryId.value = 'semua';
+  selectedPriceType.value = 'semua';
+}
+
+const selectedListing = ref<WasteListing | null>(null);
+const isQuickPostOpen = ref(false);
+const isConfirmTxOpen = ref(false);
+const selectedDeal = ref<Deal | null>(null);
+const isReportOpen = ref(false);
+const reportTargetListing = ref<WasteListing | null>(null);
+const reportTargetType = ref<TargetLaporan>('listing');
+const reportTargetId = ref<string>('');
+const reportTargetTitle = ref<string>('');
+const isHelpOpen = ref(false);
+const isSettingsOpen = ref(false);
+
+// Store Profile Data
+const currentStoreProfile = computed(() => {
+  if (!currentStoreSlug.value) return null;
+  return getStoreBySlug(currentStoreSlug.value);
+});
+
+const currentStoreProducts = computed(() => {
+  if (!currentStoreProfile.value) return [];
+  return getStoreProducts(currentStoreProfile.value.id);
+});
+
+const currentStoreListings = computed(() => {
+  if (!currentStoreProfile.value) return [];
+  return getStoreListings(currentStoreProfile.value.id);
+});
+
+onMounted(() => {
+  if (typeof window !== 'undefined' && window.location.pathname.startsWith('/admin')) {
+    currentPath.value = '/admin';
+    const isDemo = typeof import.meta !== 'undefined' && import.meta.env?.VITE_DEMO_MODE !== 'false';
+    if (isDemo && (!currentUser.value || currentUser.value.peran_sistem !== 'admin')) {
+      loginAs('admin');
+    }
+  }
+});
+
+function handleGoAdmin() {
+  const isDemo = typeof import.meta !== 'undefined' && import.meta.env?.VITE_DEMO_MODE !== 'false';
+  if (isDemo && (!currentUser.value || currentUser.value.peran_sistem !== 'admin')) {
+    loginAs('admin');
+  }
+  navigateTo('/admin', currentUser.value);
+}
+
+function handleGoHome() {
+  navigateTo('/');
+}
+
+function handleViewStore(slugOrId: string) {
+  const store = getStoreBySlug(slugOrId) || useWasteApp().currentUser.value;
+  if (store && store.slug_toko) {
+    navigateToStore(store.slug_toko);
+  } else {
+    navigateToStore(slugOrId);
+  }
+}
+
+function openListingDetail(listing: WasteListing) {
+  selectedListing.value = listing;
+}
+
+function handleOpenQuickPost() {
+  if (requireAuth('mengunggah postingan')) {
+    quickPostInitialMode.value = 'bahan';
+    isQuickPostOpen.value = true;
+  }
+}
+
+function handleOpenQuickPostWithTab(mode: 'bahan' | 'etalase') {
+  if (requireAuth('mengunggah produk karya')) {
+    quickPostInitialMode.value = mode;
+    isQuickPostOpen.value = true;
+  }
+}
+
+function openConfirmDealModal(deal: Deal) {
+  selectedDeal.value = deal;
+  isConfirmTxOpen.value = true;
+}
+
+function openReportModal(listing: WasteListing) {
+  reportTargetListing.value = listing;
+  reportTargetType.value = 'listing';
+  reportTargetId.value = listing.id;
+  reportTargetTitle.value = listing.judul;
+  isReportOpen.value = true;
+}
+
+function handleReportProduct(prod: ShowcaseProduct) {
+  reportTargetListing.value = null;
+  reportTargetType.value = 'product';
+  reportTargetId.value = prod.id;
+  reportTargetTitle.value = prod.judul_produk;
+  isReportOpen.value = true;
+}
+
+function handleReportTarget(type: TargetLaporan, id: string, title: string) {
+  reportTargetListing.value = null;
+  reportTargetType.value = type;
+  reportTargetId.value = id;
+  reportTargetTitle.value = title;
+  isReportOpen.value = true;
+}
+
+async function handleJoinPickup(payload: { pickupId: string; volume: number; catatan?: string }) {
+  const res = await joinGroupPickup(payload.pickupId, payload.volume, payload.catatan);
+  alert(res.message);
+}
+
+async function handleCreateKloter(payload: any) {
+  const res = await createGroupPickup(payload);
+  if (res.success) {
+    alert(res.message);
+  } else {
+    alert('Gagal membuka kloter: ' + res.message);
+  }
+}
+
+function handleSearchMaterial(keyword: string) {
+  searchQuery.value = keyword;
+  currentTab.value = 'cari';
+}
+
+function onListingCreated() {
+  if (quickPostInitialMode.value === 'etalase') {
+    currentTab.value = 'etalase';
+  } else {
+    currentTab.value = 'cari';
+  }
+}
+</script>

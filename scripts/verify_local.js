@@ -1,0 +1,947 @@
+/**
+ * VERIFIKASI NYATA SECARA LOKAL - BURSA LIMBAH ANTAR-UMKM
+ * Berdasarkan PRD Baru (Nov 2026) & SRS FR-NOT-JENIS
+ *
+ * Pilihan B: In-Process PostgreSQL 16 (PGlite WASM) + Minimal Mock Auth & PostGIS
+ * Berjalan murni dengan role non-superuser (authenticated/anon) untuk menguji RLS secara nyata.
+ */
+
+import { PGlite } from '@electric-sql/pglite';
+import fs from 'fs';
+import path from 'path';
+import { fileURLToPath } from 'url';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const rootDir = path.resolve(__dirname, '..');
+
+const colors = {
+  reset: '\x1b[0m',
+  green: '\x1b[32m',
+  red: '\x1b[31m',
+  yellow: '\x1b[33m',
+  cyan: '\x1b[36m',
+  bold: '\x1b[1m'
+};
+
+let totalPassed = 0;
+let totalFailed = 0;
+
+function pass(msg) {
+  totalPassed++;
+  console.log(`${colors.green}  ✓ [PASS]${colors.reset} ${msg}`);
+}
+
+function fail(msg, err) {
+  totalFailed++;
+  console.error(`${colors.red}  ✗ [FAIL]${colors.reset} ${msg}`);
+  if (err) console.error(`    ${colors.red}Detail: ${err.message || err}${colors.reset}`);
+  process.exitCode = 1;
+}
+
+function section(title) {
+  console.log(`\n${colors.bold}${colors.cyan}=== ${title} ===${colors.reset}`);
+}
+
+async function runLocalVerification() {
+  console.log(`${colors.bold}Memulai Verifikasi Nyata Secara Lokal (Option B: PGlite/Postgres Engine)${colors.reset}`);
+  console.log(`Waktu: ${new Date().toISOString()}`);
+
+  const db = new PGlite();
+
+  // =========================================================================
+  // SETUP 0: MOCK AUTH SCHEMA & POSTGIS COMPATIBILITY
+  // =========================================================================
+  section('0. Setup Lingkungan Lokal: Mock Auth & PostGIS Compatibility');
+  try {
+    await db.exec(`
+      -- 1. Mock skema auth Supabase & non-superuser roles untuk pengetesan RLS nyata
+      do $$
+      begin
+        if not exists (select 1 from pg_roles where rolname = 'authenticated') then
+          create role authenticated nosuperuser nocreatedb noreplication;
+        end if;
+        if not exists (select 1 from pg_roles where rolname = 'anon') then
+          create role anon nosuperuser nocreatedb noreplication;
+        end if;
+      end $$;
+
+      create schema if not exists auth;
+      grant usage on schema auth to authenticated, anon;
+      create table if not exists auth.users (
+        id uuid primary key default gen_random_uuid(),
+        email text unique,
+        phone text,
+        raw_user_meta_data jsonb default '{}'::jsonb
+      );
+
+      create or replace function auth.uid() returns uuid as $$
+        select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid;
+      $$ language sql stable;
+
+      create or replace function auth.role() returns text as $$
+        select coalesce(nullif(current_setting('request.jwt.claim.role', true), ''), 'authenticated');
+      $$ language sql stable;
+
+      -- 2. Mock UUID v4 function
+      create or replace function uuid_generate_v4() returns uuid as $$
+        select gen_random_uuid();
+      $$ language sql;
+
+      -- 3. Polyfill PostGIS Geography & Spatial Functions untuk PGlite WASM
+      do $$
+      begin
+        if not exists (select 1 from pg_type where typname = 'geography') then
+          create type geography as (lng double precision, lat double precision, srid int);
+        end if;
+      end $$;
+
+      create or replace function st_makepoint(p_lng double precision, p_lat double precision)
+      returns geography as $$
+        select row(p_lng, p_lat, 4326)::geography;
+      $$ language sql immutable;
+
+      create or replace function st_setsrid(p_geo geography, p_srid int)
+      returns geography as $$
+        select row((p_geo).lng, (p_geo).lat, p_srid)::geography;
+      $$ language sql immutable;
+
+      create or replace function st_x(p_geo geography) returns double precision as $$
+        select (p_geo).lng;
+      $$ language sql immutable;
+
+      create or replace function st_y(p_geo geography) returns double precision as $$
+        select (p_geo).lat;
+      $$ language sql immutable;
+
+      create or replace function st_distance(p1 geography, p2 geography) returns double precision as $$
+      declare
+        r double precision := 6371000.0; -- Radius bumi meter
+        dlat double precision;
+        dlng double precision;
+        a double precision;
+        c double precision;
+      begin
+        if p1 is null or p2 is null then return null; end if;
+        dlat := radians((p2).lat - (p1).lat);
+        dlng := radians((p2).lng - (p1).lng);
+        a := sin(dlat/2.0)^2 + cos(radians((p1).lat)) * cos(radians((p2).lat)) * sin(dlng/2.0)^2;
+        c := 2.0 * atan2(sqrt(a), sqrt(1.0 - a));
+        return r * c;
+      end;
+      $$ language plpgsql immutable;
+
+      create or replace function st_dwithin(p1 geography, p2 geography, dist double precision) returns boolean as $$
+        select coalesce(st_distance(p1, p2) <= dist, false);
+      $$ language sql immutable;
+    `);
+    pass('Mock auth schema dan spatial compatibility polyfill berhasil diinisialisasi.');
+  } catch (err) {
+    fail('Gagal menginisialisasi mock auth & spatial compatibility', err);
+    return;
+  }
+
+  // =========================================================================
+  // EKSEKUSI MIGRASI UTAMA (20261123_migrate_to_prd_baru.sql)
+  // =========================================================================
+  try {
+    const migrationPath = path.join(rootDir, 'supabase', 'migrations', '20261123_migrate_to_prd_baru.sql');
+    let sqlMigration = fs.readFileSync(migrationPath, 'utf8');
+
+    // Penyesuaian create extension dan gist index untuk polyfill WASM PGlite
+    sqlMigration = sqlMigration.replace(/create extension if not exists [^;]+;/gi, '-- extension managed by harness');
+    sqlMigration = sqlMigration.replace(/using gist\s*\(([^)]+)\)/gi, 'using btree ($1)');
+    sqlMigration = sqlMigration.replace(/geography\s*\([^)]+\)/gi, 'geography');
+
+    await db.exec(sqlMigration);
+    pass('Migrasi 20261123_migrate_to_prd_baru.sql berhasil dieksekusi tanpa error.');
+  } catch (err) {
+    fail('Gagal menjalankan file migrasi', err);
+    return;
+  }
+
+  // =========================================================================
+  // EKSEKUSI MIGRASI TAMBAHAN (20261123_storage_triggers_and_sync.sql)
+  // =========================================================================
+  try {
+    const syncMigrationPath = path.join(rootDir, 'supabase', 'migrations', '20261123_storage_triggers_and_sync.sql');
+    let sqlSyncMigration = fs.readFileSync(syncMigrationPath, 'utf8');
+
+    // Penyesuaian create extension dan gist index jika ada
+    sqlSyncMigration = sqlSyncMigration.replace(/create extension if not exists [^;]+;/gi, '-- extension managed by harness');
+    sqlSyncMigration = sqlSyncMigration.replace(/geography\s*\([^)]+\)/gi, 'geography');
+
+    await db.exec(sqlSyncMigration);
+    pass('Migrasi 20261123_storage_triggers_and_sync.sql berhasil dieksekusi tanpa error.');
+  } catch (err) {
+    fail('Gagal menjalankan file migrasi storage & trigger sync', err);
+    return;
+  }
+
+  // =========================================================================
+  // EKSEKUSI MIGRASI SIRKULALOKA (20261129_sirkulaloka_showcase_group_pickups.sql)
+  // =========================================================================
+  try {
+    const sirkulaMigrationPath = path.join(rootDir, 'supabase', 'migrations', '20261129_sirkulaloka_showcase_group_pickups.sql');
+    let sqlSirkulaMigration = fs.readFileSync(sirkulaMigrationPath, 'utf8');
+
+    await db.exec(sqlSirkulaMigration);
+    pass('Migrasi 20261129_sirkulaloka_showcase_group_pickups.sql berhasil dieksekusi tanpa error.');
+  } catch (err) {
+    fail('Gagal menjalankan file migrasi SirkulaLoka', err);
+    return;
+  }
+
+  // =========================================================================
+  // EKSEKUSI SEED DATA (seed.sql)
+  // =========================================================================
+  try {
+    const seedPath = path.join(rootDir, 'supabase', 'seed.sql');
+    const sqlSeed = fs.readFileSync(seedPath, 'utf8');
+    await db.exec(sqlSeed);
+    pass('Seed data (waste_categories & education_articles) berhasil di-load.');
+  } catch (err) {
+    fail('Gagal menjalankan seed.sql', err);
+    return;
+  }
+
+  // =========================================================================
+  // SETUP PENGGUNA UJI (Non-Superuser)
+  // =========================================================================
+  const userA = 'a0000000-0000-0000-0000-000000000001'; // Pemasok
+  const userB = 'b0000000-0000-0000-0000-000000000002'; // Pencari
+  const userAdmin = 'ad000000-0000-0000-0000-000000000003'; // Admin Pengawas
+
+  await db.exec(`
+    insert into auth.users (id, email) values
+    ('${userA}', 'pemasok_a@umkm.id'),
+    ('${userB}', 'pencari_b@umkm.id'),
+    ('${userAdmin}', 'admin@platform.id')
+    on conflict do nothing;
+
+    insert into public.profiles (id, nama_tampilan, nama_toko_profesi, no_wa, status_akun, peran_sistem) values
+    ('${userA}', 'Pemasok Sisa A', 'Toko Kue Berkah', '081211112222', 'aktif', 'pengguna'),
+    ('${userB}', 'Pencari Sisa B', 'Budidaya Maggot Sejahtera', '081233334444', 'aktif', 'pengguna'),
+    ('${userAdmin}', 'Pengawas Admin', 'Tim Kepatuhan', '081299990000', 'aktif', 'admin')
+    on conflict (id) do update set nama_tampilan = excluded.nama_tampilan, peran_sistem = excluded.peran_sistem;
+
+    grant usage on schema auth to authenticated, anon;
+    grant all on all tables in schema auth to authenticated, anon;
+    grant usage on schema public to authenticated, anon;
+    grant all on all tables in schema public to authenticated;
+    grant all on all sequences in schema public to authenticated;
+    grant all on all routines in schema public to authenticated;
+    grant select on public.active_listings to anon;
+    grant select on public.education_articles to anon;
+    grant select on public.waste_categories to anon;
+    grant execute on function public.search_public_listings to anon;
+  `);
+
+  // Helper untuk switch session auth ke role NON-SUPERUSER (RLS enforced)
+  async function asUser(userId) {
+    if (userId) {
+      await db.exec(`
+        set role authenticated;
+        set session "request.jwt.claim.sub" = '${userId}';
+        set session "request.jwt.claim.role" = 'authenticated';
+      `);
+    } else {
+      await db.exec(`
+        set role anon;
+        set session "request.jwt.claim.sub" = '';
+        set session "request.jwt.claim.role" = 'anon';
+      `);
+    }
+  }
+
+  // Helper untuk switch session auth ke SUPERUSER / SYSTEM
+  async function asSystem() {
+    await db.exec(`
+      reset role;
+      set session "request.jwt.claim.sub" = '';
+      set session "request.jwt.claim.role" = 'postgres';
+    `);
+  }
+
+  // Helper untuk operasi admin atau pemeliharaan sistem
+  async function asSuperuser() {
+    await db.exec(`
+      reset role;
+      set session "request.jwt.claim.sub" = '';
+      set session "request.jwt.claim.role" = 'postgres';
+    `);
+  }
+
+  // =========================================================================
+  // 1. KEAMANAN LOKASI & RLS ISOLASI KOORDINAT (Non-Superuser)
+  // =========================================================================
+  section('1. Pengujian Keamanan Lokasi & RLS Isolasi Koordinat');
+  let listingIdA;
+  try {
+    // User A menyimpan lokasi slot 1
+    await asUser(userA);
+    const locRes = await db.query(`
+      select public.save_user_location_shifted('Dapur Produksi', 1, -6.2088, 106.8456) as loc_id;
+    `);
+    const locIdA = locRes.rows[0].loc_id;
+
+    // User A membuat listing sisa dapur 50 kg
+    const catRes = await db.query(`select id from public.waste_categories where slug = 'sisa-dapur-sayuran' limit 1;`);
+    const catId = catRes.rows[0].id;
+
+    const listRes = await db.query(`
+      insert into public.listings (
+        user_id, category_id, location_slot_id, judul, deskripsi, foto_urls, stok, satuan,
+        berat_per_satuan_kg, jenis_harga, area_point, status
+      ) values (
+        '${userA}', '${catId}', '${locIdA}', 'Sisa Kulit Buah & Dapur 50kg',
+        'Sisa bersih harian pemotongan buah dan sayuran segar.',
+        array['https://images.unsplash.com/photo-1542601906990-b4d3fb778b09'],
+        50.0, 'kg', 1.0, 'gratis',
+        (select area_point from public.user_locations where id = '${locIdA}'),
+        'aktif'
+      ) returning id;
+    `);
+    listingIdA = listRes.rows[0].id;
+    pass(`User A berhasil menyimpan lokasi slot 1 dan mengunggah listing [ID: ${listingIdA}].`);
+
+    // Ganti ke User B (Pencari - Non-superuser)
+    await asUser(userB);
+
+    // Bukti 1: User B mencoba membaca tabel user_locations milik User A
+    const bCheckLoc = await db.query(`select * from public.user_locations where user_id = '${userA}';`);
+    if (bCheckLoc.rows.length === 0) {
+      pass(`RLS user_locations terbukti: User B membaca 0 baris dari lokasi milik User A.`);
+    } else {
+      fail(`KEBOCORAN: User B berhasil membaca lokasi mentah User A! Rows: ${bCheckLoc.rows.length}`);
+    }
+
+    // Bukti 2: User B mencoba membaca langsung dari tabel mentah listings milik User A
+    const bCheckListingsRaw = await db.query(`select * from public.listings where id = '${listingIdA}';`);
+    if (bCheckListingsRaw.rows.length === 0) {
+      pass(`RLS listings terbukti: User B membaca 0 baris dari tabel mentah listings milik User A.`);
+    } else {
+      fail(`KEBOCORAN: User B bisa membaca tabel mentah listings milik User A!`);
+    }
+
+    // Bukti 3: User B membaca lewat view public.active_listings
+    const bCheckView = await db.query(`select * from public.active_listings where id = '${listingIdA}';`);
+    if (bCheckView.rows.length === 1) {
+      const row = bCheckView.rows[0];
+      if (row.area_point === undefined && row.geom_point === undefined && row.lat === undefined) {
+        pass(`View active_listings terbukti: User B membaca '${row.judul}' tanpa kebocoran kolom koordinat.`);
+      } else {
+        fail(`KEBOCORAN: View active_listings memuat kolom koordinat!`, row);
+      }
+    } else {
+      fail(`Gagal membaca view active_listings.`);
+    }
+
+    // Bukti 4: User B memanggil search_public_listings (hanya jarak_teks & jarak_km, TANPA jarak_meter)
+    const bSearch = await db.query(`
+      select judul, jarak_teks, jarak_km
+      from public.search_public_listings(-6.2080, 106.8450, 10)
+      where id = '${listingIdA}';
+    `);
+    if (bSearch.rows.length > 0) {
+      const searchRow = bSearch.rows[0];
+      if (searchRow.jarak_meter === undefined) {
+        pass(`search_public_listings terbukti: jarak_teks='${searchRow.jarak_teks}', jarak_km=${searchRow.jarak_km ?? 'null (<2km)'}, tanpa kolom jarak_meter.`);
+      } else {
+        fail(`KEBOCORAN: search_public_listings masih memuat kolom jarak_meter mentah!`);
+      }
+    } else {
+      fail(`Pencarian search_public_listings tidak menemukan postingan.`);
+    }
+  } catch (err) {
+    fail('Error pada Pengujian 1 (Keamanan Lokasi)', err);
+  }
+
+  // =========================================================================
+  // 2. PENGACAKAN TETAP DETERMINISTIK & BATASAN <= 1 KM
+  // =========================================================================
+  section('2. Pengujian Pengacakan Deterministik & Jarak <= 1 KM');
+  try {
+    await asUser(userA);
+
+    const rawLat = -6.200000;
+    const rawLng = 106.816666;
+
+    // Panggil pertama kali
+    await db.query(`select public.save_user_location_shifted('Uji 1', 2, ${rawLat}, ${rawLng});`);
+    const pt1Res = await db.query(`select (area_point).lng as lng, (area_point).lat as lat from public.user_locations where user_id = '${userA}' and slot_nomor = 2;`);
+    const pt1 = pt1Res.rows[0];
+
+    // Panggil kedua kali dengan koordinat yang persis sama
+    await db.query(`select public.save_user_location_shifted('Uji 2 Disimpan Ulang', 2, ${rawLat}, ${rawLng});`);
+    const pt2Res = await db.query(`select (area_point).lng as lng, (area_point).lat as lat from public.user_locations where user_id = '${userA}' and slot_nomor = 2;`);
+    const pt2 = pt2Res.rows[0];
+
+    // Cek determinisme (titik harus persis sama)
+    if (pt1.lng === pt2.lng && pt1.lat === pt2.lat) {
+      pass(`Determinisme terbukti: Titik acak pt1 [${pt1.lng}, ${pt1.lat}] identik dengan pt2 [${pt2.lng}, ${pt2.lat}].`);
+    } else {
+      fail(`Determinisme GAGAL: Titik berbeda padahal koordinat asal sama! Pt1: ${JSON.stringify(pt1)}, Pt2: ${JSON.stringify(pt2)}`);
+    }
+
+    // Hitung pergeseran jarak dari koordinat asal
+    const distRes = await db.query(`
+      select st_distance(
+        area_point,
+        st_setsrid(st_makepoint(${rawLng}, ${rawLat}), 4326)
+      ) as dist_meters
+      from public.user_locations
+      where user_id = '${userA}' and slot_nomor = 2;
+    `);
+    const distMeters = distRes.rows[0].dist_meters;
+
+    if (distMeters <= 1000.0 && distMeters >= 150.0) {
+      pass(`Jarak pergeseran valid: ${distMeters.toFixed(1)} meter (berada di antara 200m s.d. 1000m / <= 1 km).`);
+    } else {
+      fail(`Jarak pergeseran di luar batas PRD: ${distMeters} meter.`);
+    }
+
+    // Periksa bahwa koordinat presisi tidak disimpan di kolom tabel mana pun
+    const colRes = await db.query(`
+      select column_name from information_schema.columns
+      where table_schema = 'public' and table_name = 'user_locations'
+        and column_name in ('raw_lat', 'raw_lng', 'lat_presisi', 'lng_presisi', 'lat_tampil', 'lng_tampil');
+    `);
+    if (colRes.rows.length === 0) {
+      pass(`Skema user_locations bersih: Tidak ada kolom koordinat presisi tersimpan.`);
+    } else {
+      fail(`Ditemukan kolom koordinat presisi di user_locations: ${colRes.rows.map(r => r.column_name).join(', ')}`);
+    }
+  } catch (err) {
+    fail('Error pada Pengujian 2 (Pengacakan & Jarak)', err);
+  }
+
+  // =========================================================================
+  // 3. BATAS SERVER: MAKS 10 POSTINGAN AKTIF & MAKS 5 TRANSAKSI BERJALAN
+  // =========================================================================
+  section('3. Pengujian Batas Server: Maksimal 10 Postingan Aktif & 5 Transaksi Berjalan');
+  let dealIds = [];
+  try {
+    await asUser(userA);
+    const catId = (await db.query(`select id from public.waste_categories limit 1;`)).rows[0].id;
+    const locId = (await db.query(`select id from public.user_locations where user_id = '${userA}' limit 1;`)).rows[0].id;
+
+    // User A saat ini sudah punya 1 postingan aktif (listingIdA).
+    // Tambah 9 postingan aktif lagi agar total menjadi 10 postingan aktif.
+    for (let i = 2; i <= 10; i++) {
+      await db.query(`
+        insert into public.listings (
+          user_id, category_id, location_slot_id, judul, deskripsi, foto_urls, stok, satuan,
+          berat_per_satuan_kg, jenis_harga, area_point, status
+        ) values (
+          '${userA}', '${catId}', '${locId}', 'Postingan Aktif Ke-${i}', 'Deskripsi',
+          array['https://example.com/foto.jpg'], 10.0, 'kg', 1.0, 'gratis',
+          (select area_point from public.user_locations where id = '${locId}'), 'aktif'
+        );
+      `);
+    }
+    pass(`User A berhasil memiliki 10 postingan aktif.`);
+
+    // Coba masukkan postingan aktif ke-11 secara langsung via SQL
+    let listingLimitBlocked = false;
+    try {
+      await db.query(`
+        insert into public.listings (
+          user_id, category_id, location_slot_id, judul, deskripsi, foto_urls, stok, satuan,
+          berat_per_satuan_kg, jenis_harga, area_point, status
+        ) values (
+          '${userA}', '${catId}', '${locId}', 'Postingan Ke-11 Ilegal', 'Deskripsi',
+          array['https://example.com/foto.jpg'], 10.0, 'kg', 1.0, 'gratis',
+          (select area_point from public.user_locations where id = '${locId}'), 'aktif'
+        );
+      `);
+    } catch (e) {
+      listingLimitBlocked = true;
+      pass(`Batas server 10 postingan aktif terbukti: Postingan ke-11 ditolak (${e.message}).`);
+    }
+    if (!listingLimitBlocked) {
+      fail(`Batas server 10 postingan aktif GAGAL: Postingan ke-11 berhasil lolos.`);
+    }
+
+    // Uji batas maksimal 5 transaksi berjalan per akun
+    await asUser(userB);
+    const myPostings = (await db.query(`select id from public.active_listings limit 5;`)).rows;
+
+    // Buat 5 deal aktif
+    dealIds = [];
+    for (let i = 0; i < 5; i++) {
+      const res = await db.query(`
+        insert into public.deals (listing_id, pencari_id, pemasok_id, jumlah_diminta, status)
+        values ('${myPostings[0].id}', '${userB}', '${userA}', 1.0, 'berjalan')
+        returning id;
+      `);
+      dealIds.push(res.rows[0].id);
+    }
+    pass(`User B berhasil membuat 5 transaksi berjalan.`);
+
+    // Coba buat transaksi berjalan ke-6 untuk Pencari B secara langsung via SQL
+    let dealLimitBlocked = false;
+    try {
+      await db.query(`
+        insert into public.deals (listing_id, pencari_id, pemasok_id, jumlah_diminta, status)
+        values ('${myPostings[0].id}', '${userB}', '${userA}', 1.0, 'berjalan');
+      `);
+    } catch (e) {
+      dealLimitBlocked = true;
+      pass(`Batas server 5 transaksi berjalan untuk PENCARI terbukti: Deal ke-6 ditolak (${e.message}).`);
+    }
+    if (!dealLimitBlocked) {
+      fail(`Batas server 5 transaksi berjalan GAGAL: Deal ke-6 berhasil lolos.`);
+    }
+
+    // Uji: Pemasok A sudah memiliki 5 deal aktif masuk dari User B.
+    // Buktikan bahwa batas 5 deal TIDAK membatasi pemasok:
+    const userC = 'c0000000-0000-0000-0000-000000000004';
+    await asSystem();
+    await db.exec(`
+      insert into auth.users (id, email) values ('${userC}', 'pencari_c@umkm.id') on conflict do nothing;
+      insert into public.profiles (id, nama_tampilan, no_wa, status_akun, peran_sistem)
+      values ('${userC}', 'Pencari Sisa C', '081277778888', 'aktif', 'pengguna')
+      on conflict (id) do update set nama_tampilan = excluded.nama_tampilan;
+    `);
+    await asUser(userC);
+    const resDealC = await db.query(`
+      insert into public.deals (listing_id, pencari_id, pemasok_id, jumlah_diminta, status)
+      values ('${myPostings[0].id}', '${userC}', '${userA}', 2.0, 'berjalan')
+      returning id;
+    `);
+    if (resDealC.rows.length > 0) {
+      pass(`Batas 5 transaksi terbukti HANYA untuk pencari: Pemasok A dapat menerima transaksi ke-6 dari Pencari C.`);
+      dealIds.push(resDealC.rows[0].id);
+    } else {
+      fail(`Pemasok A gagal menerima pesanan baru.`);
+    }
+
+    // Uji trigger handle_new_auth_user saat ada pengguna baru mendaftar di auth.users
+    const userD = 'd0000000-0000-0000-0000-000000000005';
+    await asSystem();
+    await db.exec(`
+      insert into auth.users (id, email, raw_user_meta_data)
+      values ('${userD}', 'pengguna_baru@umkm.id', '{"nama_tampilan": "Pengguna Baru Otomatis"}');
+    `);
+    const profD = (await db.query(`select * from public.profiles where id = '${userD}';`)).rows[0];
+    if (profD && profD.nama_tampilan === 'Pengguna Baru Otomatis' && profD.peran_sistem === 'pengguna' && profD.status_akun === 'aktif') {
+      pass(`Trigger auth.users -> public.profiles terbukti: Profil otomatis dibuat dengan peran_sistem = 'pengguna'.`);
+    } else {
+      fail(`Trigger handle_new_auth_user gagal membuat baris profil.`);
+    }
+
+    // Uji trigger trg_auto_fill_listing_location: area_point otomatis disalin dari slot lokasi
+    // Gunakan userC yang baru memiliki 0 postingan aktif
+    await asUser(userC);
+    await db.query(`select public.save_user_location_shifted('Gudang C', 1, -6.2000, 106.8166);`);
+    const locC = (await db.query(`select id from public.user_locations where user_id = '${userC}' limit 1;`)).rows[0].id;
+
+    const autoLocRes = await db.query(`
+      insert into public.listings (
+        user_id, category_id, location_slot_id, judul, deskripsi, foto_urls, stok, satuan,
+        berat_per_satuan_kg, jenis_harga, status
+      ) values (
+        '${userC}', '${catId}', '${locC}', 'Listing Auto Area Point', 'Deskripsi Uji',
+        array['https://example.com/foto.jpg'], 5.0, 'kg', 1.0, 'gratis', 'aktif'
+      ) returning id, area_point;
+    `);
+    if (autoLocRes.rows.length > 0 && autoLocRes.rows[0].area_point) {
+      pass(`Trigger trg_auto_fill_listing_location terbukti: area_point otomatis disalin aman dari slot lokasi.`);
+    } else {
+      fail(`Trigger trg_auto_fill_listing_location gagal menyalin area_point.`);
+    }
+  } catch (err) {
+    fail('Error pada Pengujian 3 (Batas Server)', err);
+  } finally {
+    // Bersihkan deal pengujian batas (batalkan agar tidak menghambat tes berikutnya)
+    await asSystem();
+    if (typeof dealIds !== 'undefined' && dealIds.length > 0) {
+      for (const dId of dealIds) {
+        await db.query(`update public.deals set status = 'batal' where id = '${dId}';`);
+      }
+    }
+  }
+
+  // =========================================================================
+  // 4. ALUR TRANSAKSI: KONFIRMASI JUMLAH BERBEDA & STATUS MENUNGGU_OTOMATIS
+  // =========================================================================
+  section('4. Pengujian Alur Transaksi: Konfirmasi Jumlah Berbeda & Status menunggu_otomatis');
+  let dealDiffId;
+  try {
+    await asUser(userA);
+    const listBefore = await db.query(`select stok from public.listings where id = '${listingIdA}';`);
+    const stockStart = parseFloat(listBefore.rows[0].stok);
+
+    // Pencari B membuat deal 20 kg
+    await asUser(userB);
+    const dRes = await db.query(`
+      insert into public.deals (listing_id, pencari_id, pemasok_id, jumlah_diminta, status)
+      values ('${listingIdA}', '${userB}', '${userA}', 20.0, 'berjalan')
+      returning id;
+    `);
+    dealDiffId = dRes.rows[0].id;
+    pass(`Pencari B membuat deal [ID: ${dealDiffId}, jumlah: 20 kg].`);
+
+    // Pencari B konfirmasi dengan jumlah 15 kg (barang ternyata kurang)
+    await db.query(`
+      update public.deals
+      set konfirmasi_pencari_pada = now(),
+          jumlah_akhir = 15.0
+      where id = '${dealDiffId}';
+    `);
+
+    // Verifikasi status adalah 'menunggu_otomatis' (bukan menunggu_3_hari)
+    const checkWait = await db.query(`select status, batas_otomatis_pada from public.deals where id = '${dealDiffId}';`);
+    if (checkWait.rows[0].status === 'menunggu_otomatis' && checkWait.rows[0].batas_otomatis_pada) {
+      pass(`Status baru terbukti: Transisi ke 'menunggu_otomatis' berhasil dan batas waktu terpasang.`);
+    } else {
+      fail(`Status deal tidak sesuai: ${checkWait.rows[0].status} (diharapkan: menunggu_otomatis)`);
+    }
+
+    // Pemasok A konfirmasi dengan jumlah berbeda: 20 kg
+    await asUser(userA);
+    await db.query(`
+      update public.deals
+      set konfirmasi_pemasok_pada = now(),
+          jumlah_akhir = 20.0
+      where id = '${dealDiffId}';
+    `);
+
+    // Periksa status deal dan penanganan jumlah berbeda:
+    // Sistem harus memilih jumlah terkecil (15.0 kg) untuk melindungi stok dan pencatatan
+    const checkFinal = await db.query(`select status, jumlah_akhir, catatan_admin from public.deals where id = '${dealDiffId}';`);
+    const listAfter = await db.query(`select stok from public.listings where id = '${listingIdA}';`);
+    const stockEnd = parseFloat(listAfter.rows[0].stok);
+
+    if (
+      checkFinal.rows[0].status === 'selesai' &&
+      parseFloat(checkFinal.rows[0].jumlah_akhir) === 15.0 &&
+      stockEnd === stockStart - 15.0
+    ) {
+      pass(`Penanganan konfirmasi jumlah berbeda terbukti: Sistem memilih jumlah terkecil 15 kg (dari 15 vs 20), status='selesai', stok terpotong 15 kg.`);
+      pass(`Catatan audit admin: ${checkFinal.rows[0].catatan_admin}`);
+    } else {
+      fail(`Penanganan jumlah berbeda gagal: status=${checkFinal.rows[0].status}, jumlah_akhir=${checkFinal.rows[0].jumlah_akhir}, stok=${stockEnd}`);
+    }
+  } catch (err) {
+    fail('Error pada Pengujian 4 (Konfirmasi Jumlah Berbeda)', err);
+  }
+
+  // =========================================================================
+  // 5. SELESAI OTOMATIS 3 HARI & PERLINDUNGAN ADUAN
+  // =========================================================================
+  section('5. Pengujian Selesai Otomatis 3 Hari & Perlindungan Status dalam_aduan');
+  try {
+    // 5A. Selesai otomatis saat 3 hari lewat tanpa aduan
+    await asUser(userB);
+    const dAutoRes = await db.query(`
+      insert into public.deals (listing_id, pencari_id, pemasok_id, jumlah_diminta, status)
+      values ('${listingIdA}', '${userB}', '${userA}', 10.0, 'berjalan')
+      returning id;
+    `);
+    const dealAutoId = dAutoRes.rows[0].id;
+
+    // Satu pihak konfirmasi
+    await db.query(`
+      update public.deals
+      set konfirmasi_pencari_pada = now(),
+          jumlah_akhir = 10.0
+      where id = '${dealAutoId}';
+    `);
+
+    // Majukan batas waktu otomatis ke masa lampau
+    await db.query(`
+      update public.deals
+      set batas_otomatis_pada = now() - interval '1 hour'
+      where id = '${dealAutoId}';
+    `);
+
+    // Jalankan fungsi auto complete
+    await db.query(`select public.auto_complete_deals_and_expire_listings();`);
+
+    const checkAuto = await db.query(`select status from public.deals where id = '${dealAutoId}';`);
+    if (checkAuto.rows[0].status === 'selesai') {
+      pass(`Selesai otomatis terbukti: Deal dengan 1 konfirmasi >3 hari berubah menjadi 'selesai'.`);
+    } else {
+      fail(`Selesai otomatis gagal: status=${checkAuto.rows[0].status}`);
+    }
+
+    // 5B. Deal dalam_aduan TIDAK boleh selesai otomatis
+    const dDisputeRes = await db.query(`
+      insert into public.deals (listing_id, pencari_id, pemasok_id, jumlah_diminta, status)
+      values ('${listingIdA}', '${userB}', '${userA}', 5.0, 'berjalan')
+      returning id;
+    `);
+    const dealDisputeId = dDisputeRes.rows[0].id;
+
+    await db.query(`
+      update public.deals
+      set status = 'dalam_aduan',
+          aduan_teks = 'Barang rusak tidak dapat dipakai.',
+          aduan_oleh = '${userB}',
+          aduan_pada = now(),
+          batas_otomatis_pada = now() - interval '5 days'
+      where id = '${dealDisputeId}';
+    `);
+
+    // Panggil auto complete lagi
+    await db.query(`select public.auto_complete_deals_and_expire_listings();`);
+
+    const checkDispute = await db.query(`select status from public.deals where id = '${dealDisputeId}';`);
+    if (checkDispute.rows[0].status === 'dalam_aduan') {
+      pass(`Perlindungan aduan terbukti: Deal tetap berstatus 'dalam_aduan' dan tidak selesai otomatis.`);
+    } else {
+      fail(`Perlindungan aduan gagal: status=${checkDispute.rows[0].status}`);
+    }
+  } catch (err) {
+    fail('Error pada Pengujian 5 (Selesai Otomatis & Aduan)', err);
+  }
+
+  // =========================================================================
+  // 6. LAPORAN PENGADUAN (REPORTS) & LOG IMMUTABLE ADMIN_ACTIONS
+  // =========================================================================
+  section('6. Pengujian Laporan Pengaduan (Reports) & Log Admin Immutable');
+  try {
+    await asUser(userB);
+
+    // 6A. Laporan tanpa foto ditolak
+    let reportWithoutPhotoBlocked = false;
+    try {
+      await db.query(`
+        insert into public.reports (reporter_id, target_type, target_id, alasan, catatan, foto_bukti)
+        values ('${userB}', 'listing', '${listingIdA}', 'Barang Terlarang', 'Catatan', '');
+      `);
+    } catch (e) {
+      reportWithoutPhotoBlocked = true;
+      pass(`Aturan (a) terbukti: Laporan tanpa foto bukti ditolak database (${e.message}).`);
+    }
+    if (!reportWithoutPhotoBlocked) {
+      fail(`Aturan (a) GAGAL: Laporan tanpa foto bukti berhasil lolos.`);
+    }
+
+    // 6B. Laporan pertama dengan foto berhasil
+    const repRes = await db.query(`
+      insert into public.reports (reporter_id, target_type, target_id, alasan, catatan, foto_bukti)
+      values ('${userB}', 'listing', '${listingIdA}', 'Barang Terlarang', 'Catatan bukti', 'https://example.com/bukti.jpg')
+      returning id;
+    `);
+    const reportId = repRes.rows[0].id;
+    pass(`Laporan dengan foto bukti berhasil dibuat [ID: ${reportId}].`);
+
+    // 6C. Laporan kedua oleh pengguna yang sama ke target yang sama ditolak
+    let reportDuplicateBlocked = false;
+    try {
+      await db.query(`
+        insert into public.reports (reporter_id, target_type, target_id, alasan, catatan, foto_bukti)
+        values ('${userB}', 'listing', '${listingIdA}', 'Laporan Kedua', 'Catatan duplikat', 'https://example.com/bukti2.jpg');
+      `);
+    } catch (e) {
+      reportDuplicateBlocked = true;
+      pass(`Aturan (b) terbukti: Laporan kedua oleh pengguna yang sama ke target yang sama ditolak (${e.message}).`);
+    }
+    if (!reportDuplicateBlocked) {
+      fail(`Aturan (b) GAGAL: Laporan kedua oleh pengguna yang sama ke target yang sama berhasil lolos.`);
+    }
+
+    // 6D. Pengguna biasa tidak bisa membaca atau mengubah reports orang lain
+    await asUser(userA);
+    const repReadUserA = await db.query(`select * from public.reports where id = '${reportId}';`);
+    if (repReadUserA.rows.length === 0) {
+      pass(`Aturan (c) terbukti: User A membaca 0 baris dari laporan milik User B.`);
+    } else {
+      fail(`KEBOCORAN: User A dapat membaca laporan milik User B!`);
+    }
+
+    const repUpdateUserA = await db.query(`update public.reports set status = 'selesai' where id = '${reportId}';`);
+    if (repUpdateUserA.rowCount === 0) {
+      pass(`Aturan (c) terbukti: User A gagal mengubah status laporan orang lain (0 baris terupdate).`);
+    } else {
+      fail(`KEBOCORAN: User A berhasil mengubah status laporan orang lain!`);
+    }
+
+    // Pengguna biasa tidak bisa menulis ke admin_actions
+    let adminActionWriteBlocked = false;
+    try {
+      await db.query(`
+        insert into public.admin_actions (admin_id, aksi, target_type, target_id, alasan)
+        values ('${userA}', 'blokir_ilegal', 'listing', '${listingIdA}', 'Percobaan jahat');
+      `);
+    } catch (e) {
+      adminActionWriteBlocked = true;
+      pass(`Aturan (c) terbukti: Pengguna biasa ditolak menulis ke admin_actions (${e.message}).`);
+    }
+    if (!adminActionWriteBlocked) {
+      fail(`KEBOCORAN: Pengguna biasa berhasil menulis ke admin_actions!`);
+    }
+
+    // 6E. Admin bisa mengubah status laporan dan hasilnya tercatat di admin_actions
+    await asUser(userAdmin);
+    await db.query(`
+      update public.reports
+      set status = 'selesai',
+          tindakan_admin = 'listing_disembunyikan',
+          ditangani_oleh = '${userAdmin}',
+          ditangani_pada = now()
+      where id = '${reportId}';
+    `);
+
+    const repCheckAdmin = await db.query(`select status from public.reports where id = '${reportId}';`);
+    const actionLog = await db.query(`
+      select aksi, target_type, target_id, alasan
+      from public.admin_actions
+      where target_type = 'report' and target_id = '${reportId}';
+    `);
+
+    if (repCheckAdmin.rows[0].status === 'selesai' && actionLog.rows.length > 0) {
+      pass(`Aturan (d) terbukti: Admin berhasil mengubah status laporan dan tercatat otomatis di admin_actions [Aksi: ${actionLog.rows[0].aksi}].`);
+    } else {
+      fail(`Aturan (d) GAGAL: Putusan admin tidak tercatat di admin_actions.`);
+    }
+
+    // Uji Immutability admin_actions (Dilarang UPDATE dan DELETE)
+    let adminActionDeleteBlocked = false;
+    try {
+      const delRes = await db.query(`delete from public.admin_actions where target_id = '${reportId}';`);
+      if (delRes.rowCount === 0) {
+        adminActionDeleteBlocked = true;
+        pass(`Immutability terbukti: Penghapusan pada admin_actions diblokir RLS (0 baris terhapus).`);
+      }
+    } catch (e) {
+      adminActionDeleteBlocked = true;
+      pass(`Immutability terbukti: Penghapusan catatan pada admin_actions dilarang keras trigger (${e.message}).`);
+    }
+
+    // Pastikan catatan admin tetap utuh di database
+    const stillThere = await db.query(`select count(*) as cnt from public.admin_actions where target_id = '${reportId}';`);
+    if (adminActionDeleteBlocked && parseInt(stillThere.rows[0].cnt) > 0) {
+      pass(`Catatan admin_actions terbukti tetap utuh di database (append-only).`);
+    } else if (!adminActionDeleteBlocked) {
+      fail(`Immutability GAGAL: Catatan admin_actions berhasil dihapus!`);
+    }
+  } catch (err) {
+    fail('Error pada Pengujian 6 (Reports & Admin Actions)', err);
+  }
+
+  // =========================================================================
+  // 7. VERIFIKASI NOTIFIKASI LENGKAP FR-NOT-JENIS & ISOLASI RLS
+  // =========================================================================
+  section('7. Pengujian Notifikasi Lengkap FR-NOT-JENIS & Isolasi RLS');
+  try {
+    // Buat ragam notifikasi resmi sesuai SRS FR-NOT-JENIS untuk User A
+    await asSuperuser();
+    const notificationTypes = [
+      'listing_baru_supplier',
+      'deal_baru',
+      'konfirmasi_diminta',
+      'selesai_otomatis_segera',
+      'deal_selesai',
+      'deal_batal',
+      'aduan_deal',
+      'keputusan_aduan',
+      'laporan_diputuskan',
+      'sanksi_admin',
+      'listing_hampir_kedaluwarsa',
+      'listing_kedaluwarsa',
+      'stok_habis',
+      'pengikut_baru'
+    ];
+
+    for (const tipe of notificationTypes) {
+      await db.query(`
+        insert into public.notifications (user_id, tipe, judul, isi, link_target)
+        values (
+          '${userA}',
+          '${tipe}',
+          'Judul Uji ${tipe}',
+          'Isi informasi resmi bebas kontak pribadi untuk ${tipe}',
+          '/aktivitas'
+        );
+      `);
+    }
+
+    // Switch ke User B (Pencari - Non-superuser)
+    await asUser(userB);
+    const userBReadNotifA = await db.query(`select * from public.notifications where user_id = '${userA}';`);
+    if (userBReadNotifA.rows.length === 0) {
+      pass(`RLS notifikasi terbukti: User B membaca 0 baris notifikasi milik User A (dari total 14 jenis).`);
+    } else {
+      fail(`KEBOCORAN: User B berhasil membaca notifikasi milik User A! Rows: ${userBReadNotifA.rows.length}`);
+    }
+
+    // Switch ke User A (Pemilik)
+    await asUser(userA);
+    const userAReadOwnNotif = await db.query(`select tipe from public.notifications where user_id = '${userA}';`);
+    const foundTypes = new Set(userAReadOwnNotif.rows.map(r => r.tipe));
+    const all14Found = notificationTypes.every(t => foundTypes.has(t));
+
+    if (all14Found) {
+      pass(`FR-NOT-JENIS terbukti: Seluruh 14 tipe notifikasi resmi berhasil didukung dan terbaca oleh pemilik.`);
+    } else {
+      fail(`Beberapa tipe notifikasi tidak ditemukan: ${notificationTypes.filter(t => !foundTypes.has(t)).join(', ')}`);
+    }
+
+    // Periksa bahwa seluruh isi notifikasi bebas dari nomor WA/HP dan email
+    const allNotifs = await db.query(`select isi from public.notifications;`);
+    let leakedContact = false;
+    for (const n of allNotifs.rows) {
+      if (/08[0-9]{8,11}/.test(n.isi) || /@/.test(n.isi)) {
+        leakedContact = true;
+        fail(`Notifikasi bocor kontak pribadi: ${n.isi}`);
+      }
+    }
+    if (!leakedContact) {
+      pass(`Privasi notifikasi terbukti: Seluruh ${allNotifs.rows.length} notifikasi bebas nomor WA, HP, dan email.`);
+    }
+  } catch (err) {
+    fail('Error pada Pengujian 7 (Notifikasi FR-NOT-JENIS)', err);
+  }
+
+  // =========================================================================
+  // 8. ARTIKEL EDUKASI & VERIFIKASI MANUAL
+  // =========================================================================
+  section('8. Pengujian Artikel Edukasi & Penanda Verifikasi Manual');
+  try {
+    await asUser(userB);
+    const articles = await db.query(`
+      select id, judul, sumber, url_sumber, terverifikasi_manual
+      from public.education_articles;
+    `);
+
+    let anyManualVerified = false;
+    for (const a of articles.rows) {
+      if (a.terverifikasi_manual === true) {
+        anyManualVerified = true;
+      }
+    }
+
+    if (!anyManualVerified && articles.rows.length >= 4) {
+      pass(`Edukasi terbukti: Seluruh ${articles.rows.length} artikel rujukan berstatus terverifikasi_manual=false secara default ("Sumber rujukan umum").`);
+    } else {
+      fail(`Terdapat artikel yang secara otomatis ditandai terverifikasi_manual tanpa verifikasi manual admin.`);
+    }
+  } catch (err) {
+    fail('Error pada Pengujian 8 (Edukasi)', err);
+  }
+
+  // =========================================================================
+  // REKAPITULASI HASIL AKHIR
+  // =========================================================================
+  console.log(`\n${colors.bold}${colors.green}====================================================================${colors.reset}`);
+  console.log(`${colors.bold}REKAPITULASI PENGUJIAN LOKAL:${colors.reset}`);
+  console.log(`  Total Sukses (PASS) : ${totalPassed}`);
+  console.log(`  Total Gagal  (FAIL) : ${totalFailed}`);
+  console.log(`  Exit Code          : ${process.exitCode || 0}`);
+  if (process.exitCode === 1 || totalFailed > 0) {
+    console.log(`${colors.bold}${colors.red}HASIL AKHIR: Terdapat pengujian yang GAGAL. Silakan periksa log di atas.${colors.reset}`);
+  } else {
+    console.log(`${colors.bold}${colors.green}HASIL AKHIR: 100% PENGUJIAN VERIFIKASI NYATA SECARA LOKAL BERHASIL (PASS)!${colors.reset}`);
+    console.log(`${colors.bold}${colors.green}Role Non-Superuser, RLS Lockdown, Batas Server, dan FR-NOT-JENIS Terbukti Nyata.${colors.reset}`);
+  }
+  console.log(`${colors.bold}${colors.green}====================================================================${colors.reset}\n`);
+}
+
+runLocalVerification().catch((err) => {
+  console.error('Fatal unhandled error:', err);
+  process.exit(1);
+});

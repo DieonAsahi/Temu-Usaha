@@ -1,0 +1,190 @@
+<template>
+  <div class="space-y-5 pb-12">
+    <!-- Header Banner Etalase Karya UMKM -->
+    <div class="bg-gradient-to-r from-emerald-800 to-teal-900 rounded-3xl p-5 sm:p-6 text-white shadow-sm relative overflow-hidden">
+      <div class="relative z-10 max-w-2xl space-y-2">
+        <div class="inline-flex items-center gap-1.5 bg-emerald-700/80 backdrop-blur px-3 py-1 rounded-full text-xs font-bold text-emerald-100 border border-emerald-500/40">
+          <span>✨</span>
+          <span>Etalase Karya UMKM • Sub-Tema 2 SDG 8</span>
+        </div>
+        <h1 class="text-xl sm:text-2xl font-extrabold font-heading tracking-tight text-white">
+          Ekspansi Pasar Produk Olahan Sirkular
+        </h1>
+        <p class="text-xs sm:text-sm text-emerald-100 leading-relaxed">
+          Karya nyata bernilai tambah buatan UMKM lokal dari pemanfaatan bahan sisa berkualitas. Pembeli dapat menghubungi pengrajin langsung via WhatsApp tanpa perlu login.
+        </p>
+        
+        <div class="pt-2 flex flex-wrap gap-2">
+          <button
+            type="button"
+            @click="$emit('open-add-product')"
+            class="bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold text-xs sm:text-sm px-4 py-2.5 rounded-xl min-h-[44px] flex items-center gap-2 shadow-sm transition"
+          >
+            <span>➕</span>
+            <span>Pajang Produk Karya Anda</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Hiasan latar non-AI -->
+      <div class="absolute -right-8 -bottom-8 w-40 h-40 bg-emerald-600/20 rounded-full blur-2xl pointer-events-none"></div>
+    </div>
+
+    <!-- Filter & Pencarian -->
+    <div class="space-y-3 bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
+      <!-- Search Input -->
+      <div class="relative">
+        <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
+          🔍
+        </span>
+        <input
+          v-model="searchQuery"
+          type="text"
+          placeholder="Cari produk atau bahan dasar (mis: katun, maggot, jamur, kopi)..."
+          class="w-full pl-10 pr-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-600 focus:bg-white transition min-h-[44px]"
+        />
+        <button
+          v-if="searchQuery"
+          @click="searchQuery = ''"
+          class="absolute inset-y-0 right-0 pr-3 flex items-center text-slate-400 hover:text-slate-600"
+        >
+          ✕
+        </button>
+      </div>
+
+      <!-- Category Filter Pills (Horizontal scrollable) -->
+      <div class="flex items-center gap-2 overflow-x-auto hide-scrollbar pb-1 pt-0.5">
+        <button
+          v-for="cat in categoryOptions"
+          :key="cat"
+          type="button"
+          @click="selectedCategory = cat"
+          :class="[
+            'px-3.5 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition min-h-[38px] flex items-center gap-1.5',
+            selectedCategory === cat
+              ? 'bg-emerald-700 text-white shadow-sm'
+              : 'bg-slate-100 hover:bg-slate-200 text-slate-700'
+          ]"
+        >
+          <span>{{ cat === 'Semua' ? '🏷️' : '✨' }}</span>
+          <span>{{ cat }}</span>
+        </button>
+      </div>
+
+      <!-- Sorting Options & Total Count -->
+      <div class="flex items-center justify-between text-xs text-slate-500 pt-2 border-t border-slate-100">
+        <span>Menampilkan <strong class="text-slate-800">{{ filteredProducts.length }}</strong> produk</span>
+        
+        <div class="flex items-center gap-2">
+          <span>Urutkan:</span>
+          <select
+            v-model="sortOrder"
+            class="bg-slate-50 border border-slate-200 rounded-lg px-2 py-1 text-xs text-slate-800 focus:outline-none focus:ring-1 focus:ring-emerald-600"
+          >
+            <option value="terbaru">Terbaru</option>
+            <option value="termurah">Harga Termurah</option>
+            <option value="termahal">Harga Tertinggi</option>
+          </select>
+        </div>
+      </div>
+    </div>
+
+    <!-- Product Grid -->
+    <div v-if="filteredProducts.length > 0" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+      <ShowcaseCard
+        v-for="product in filteredProducts"
+        :key="product.id"
+        :product="product"
+        @view-store="(slug) => $emit('view-store', slug)"
+        @report="(prod) => $emit('report-product', prod)"
+      />
+    </div>
+
+    <!-- Empty State -->
+    <div
+      v-else
+      class="bg-white rounded-2xl border border-slate-200 p-8 text-center space-y-3 shadow-sm"
+    >
+      <div class="text-4xl">🛍️</div>
+      <h3 class="font-heading font-bold text-slate-800 text-base">Belum ada produk karya ditemukan</h3>
+      <p class="text-xs text-slate-500 max-w-md mx-auto">
+        Tidak ada produk olahan yang cocok dengan pencarian atau filter yang dipilih. Coba cari kata kunci lain atau jadilah yang pertama memajang karya UMKM Anda!
+      </p>
+      <button
+        type="button"
+        @click="resetFilter"
+        class="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-700 hover:text-emerald-800 bg-emerald-50 px-3.5 py-2 rounded-xl"
+      >
+        <span>🔄</span>
+        <span>Reset Filter & Pencarian</span>
+      </button>
+    </div>
+  </div>
+</template>
+
+<script setup lang="ts">
+import { ref, computed } from 'vue';
+import { ShowcaseProduct, KategoriKreatif } from '../types';
+import ShowcaseCard from './ShowcaseCard.vue';
+
+const props = defineProps<{
+  products: ShowcaseProduct[];
+}>();
+
+defineEmits<{
+  (e: 'view-store', slugOrId: string): void;
+  (e: 'open-add-product'): void;
+  (e: 'report-product', product: ShowcaseProduct): void;
+}>();
+
+const searchQuery = ref('');
+const selectedCategory = ref('Semua');
+const sortOrder = ref<'terbaru' | 'termurah' | 'termahal'>('terbaru');
+
+const categoryOptions: string[] = [
+  'Semua',
+  'Kriya & Aksesoris',
+  'Pakan Ternak & Maggot',
+  'Pupuk & Media Tanam',
+  'Briket & Bioenergi',
+  'Material & Furnitur',
+  'Kuliner & Jamur'
+];
+
+function resetFilter() {
+  searchQuery.value = '';
+  selectedCategory.value = 'Semua';
+  sortOrder.value = 'terbaru';
+}
+
+const filteredProducts = computed(() => {
+  let list = [...props.products];
+
+  // Filter Kategori
+  if (selectedCategory.value !== 'Semua') {
+    list = list.filter(p => p.kategori_kreatif === selectedCategory.value);
+  }
+
+  // Filter Search
+  if (searchQuery.value.trim()) {
+    const q = searchQuery.value.toLowerCase().trim();
+    list = list.filter(p =>
+      p.judul_produk.toLowerCase().includes(q) ||
+      p.bahan_dasar_sisa.toLowerCase().includes(q) ||
+      p.kategori_kreatif.toLowerCase().includes(q) ||
+      (p.owner_toko && p.owner_toko.toLowerCase().includes(q))
+    );
+  }
+
+  // Sorting
+  if (sortOrder.value === 'termurah') {
+    list.sort((a, b) => (a.harga || 0) - (b.harga || 0));
+  } else if (sortOrder.value === 'termahal') {
+    list.sort((a, b) => (b.harga || 0) - (a.harga || 0));
+  } else {
+    list.sort((a, b) => new Date(b.dibuat_pada).getTime() - new Date(a.dibuat_pada).getTime());
+  }
+
+  return list;
+});
+</script>
