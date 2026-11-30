@@ -60,6 +60,7 @@
         :key="item.id"
         :pickup="item"
         @join-kloter="openJoinModal"
+        @leave-kloter="$emit('leave-pickup', $event)"
       />
     </div>
 
@@ -324,6 +325,7 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   (e: 'join-pickup', payload: { pickupId: string; volume: number; catatan?: string }): void;
+  (e: 'leave-pickup', pickupId: string): void;
   (e: 'create-kloter', payload: {
     listing_id: string;
     judul_kloter: string;

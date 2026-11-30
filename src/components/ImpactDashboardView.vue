@@ -3,34 +3,52 @@
     <!-- Header Dashboard Dampak -->
     <div class="bg-gradient-to-r from-brand-900 via-emerald-950 to-slate-900 rounded-3xl p-6 sm:p-8 text-white shadow-xl">
       <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/20 border border-emerald-400/30 text-xs font-bold text-emerald-300 mb-2">
-        <span>🌱</span> Kontribusi Nyata Terhadap SDG 12
+        <span>📈</span> Pertumbuhan UMKM • SDG 8
       </div>
       <h2 class="text-xl sm:text-2xl font-black text-white leading-tight">
-        Dashboard Dampak Lingkungan & Pengalihan Sampah
+        Dampak Kolaborasi dan Efisiensi Usaha UMKM
       </h2>
       <p class="text-xs sm:text-sm text-slate-300 font-medium mt-1 leading-relaxed max-w-2xl">
-        Mencegah sisa bernilai dari hulu agar tidak berakhir di TPA. Setiap kilogram sisa yang dialihkan langsung mengurangi timbulan sampah dan emisi metana.
+        Perluas pasar karya dan tekan biaya operasional melalui kolaborasi antarusaha. Pemanfaatan Bahan Sisa Layak Pakai menjadi dampak pendukung yang tercatat dalam kilogram.
       </p>
 
       <!-- Metrik Utama Publik -->
-      <div class="grid grid-cols-2 sm:grid-cols-3 gap-3 pt-5">
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-5">
         <div class="bg-white/10 backdrop-blur rounded-2xl p-4 border border-white/15">
-          <span class="text-[11px] font-bold text-slate-300 block uppercase">Total Sisa Dialihkan</span>
+          <span class="text-[11px] font-bold text-slate-300 block uppercase">Estimasi Penghematan Biaya UMKM</span>
+          <span class="text-2xl sm:text-3xl font-black text-amber-300 mt-1 block">
+            Rp {{ estimatedMonthlySavings.toLocaleString('id-ID') }}
+          </span>
+          <span class="text-[10px] text-slate-300">Proyeksi bulanan dari skenario HPP; bukan audit transaksi</span>
+        </div>
+
+        <div class="bg-white/10 backdrop-blur rounded-2xl p-4 border border-white/15">
+          <span class="text-[11px] font-bold text-slate-300 block uppercase">Produk Karya Terpajang</span>
+          <span class="text-2xl sm:text-3xl font-black text-white mt-1 block">
+            {{ activeProductCount }} Produk
+          </span>
+          <span class="text-[10px] text-slate-300">Produk aktif yang ditawarkan UMKM</span>
+        </div>
+
+        <div class="bg-white/10 backdrop-blur rounded-2xl p-4 border border-white/15">
+          <span class="text-[11px] font-bold text-slate-300 block uppercase">Material Sisa Terselamatkan (kg)</span>
           <span class="text-2xl sm:text-3xl font-black text-emerald-300 mt-1 block">
             {{ impactMetrics.total_kg_dialihkan.toLocaleString('id-ID') }} kg
           </span>
           <span class="text-[10px] text-slate-300">Dari transaksi selesai terverifikasi</span>
         </div>
+      </div>
 
+      <div class="grid grid-cols-2 gap-3 pt-3">
         <div class="bg-white/10 backdrop-blur rounded-2xl p-4 border border-white/15">
           <span class="text-[11px] font-bold text-slate-300 block uppercase">Transaksi Selesai</span>
           <span class="text-2xl sm:text-3xl font-black text-white mt-1 block">
             {{ impactMetrics.total_transaksi_selesai }} Deal
           </span>
-          <span class="text-[10px] text-slate-300">Sirkulasi antar-pengguna</span>
+          <span class="text-[10px] text-slate-300">Kolaborasi antar-UMKM</span>
         </div>
 
-        <div class="bg-white/10 backdrop-blur rounded-2xl p-4 border border-white/15 col-span-2 sm:col-span-1">
+        <div class="bg-white/10 backdrop-blur rounded-2xl p-4 border border-white/15">
           <span class="text-[11px] font-bold text-slate-300 block uppercase">Postingan Sisa Aktif</span>
           <span class="text-2xl sm:text-3xl font-black text-white mt-1 block">
             {{ impactMetrics.total_postingan_aktif }} Postingan
@@ -44,7 +62,7 @@
     <div v-if="isAuthenticated" class="bg-white rounded-3xl p-5 sm:p-6 border border-slate-200 shadow-sm space-y-3">
       <div class="flex items-center justify-between">
         <h3 class="text-sm sm:text-base font-extrabold text-slate-900 flex items-center gap-2">
-          <span>🏅</span> Kontribusi Sisa Saya Sendiri
+          <span>🏅</span> Material yang Saya Manfaatkan
         </h3>
         <span class="text-xs font-bold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-full border border-emerald-200">
           Akun Terdaftar
@@ -53,7 +71,7 @@
 
       <div class="grid grid-cols-2 gap-3 text-xs">
         <div class="p-4 bg-emerald-50/70 border border-emerald-200 rounded-2xl">
-          <span class="text-emerald-800 font-bold block text-[11px] uppercase">Limbah yang Saya Alihkan</span>
+          <span class="text-emerald-800 font-bold block text-[11px] uppercase">Material Sisa Terselamatkan</span>
           <span class="text-2xl font-black text-emerald-950 mt-1 block">
             {{ myPersonalImpact.total_kg }} kg
           </span>
@@ -70,14 +88,14 @@
       </div>
     </div>
 
-    <!-- Edukasi Titik Intervensi Hulu (PRD Baru) -->
+    <!-- Informasi Pendukung Pemanfaatan Bahan -->
     <div class="bg-white rounded-3xl p-5 sm:p-6 border border-slate-200 shadow-sm space-y-3 text-xs text-slate-600 leading-relaxed font-medium">
       <h3 class="text-sm font-extrabold text-slate-900 flex items-center gap-2">
-        <span>🔄</span> Titik Intervensi: Mencegah di Hulu, Bukan Mengolah di Hilir
+        <span>🔄</span> Peluang Pemanfaatan Bahan Lokal
       </h3>
       <p>
-        Bank sampah dan pengepul umumnya hanya menangani sampah kering anorganik yang bisa didaur ulang pabrik (plastik botol, besi, kardus).
-        Sedangkan <strong>sisa organik basah dapur, ampas tahu, serbuk kayu, dan ampas kopi</strong> sering langsung dibuang ke TPA karena pemiliknya tidak tahu siapa yang membutuhkannya di sekitar mereka.
+        Bahan yang masih layak pakai dapat membantu UMKM menghemat biaya operasional sekaligus membuka peluang produk baru.
+        TemuUsaha mendukung pelaku usaha menemukan mitra yang membutuhkan pasokan lokal tersebut.
       </p>
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-2 text-slate-800">
         <div class="p-3 bg-slate-50 rounded-xl border border-slate-200">
@@ -94,7 +112,13 @@
 </template>
 
 <script setup lang="ts">
+import { computed } from 'vue';
 import { useWasteApp } from '../composables/useWasteApp';
 
-const { impactMetrics, myPersonalImpact, isAuthenticated } = useWasteApp();
+const { impactMetrics, myPersonalImpact, isAuthenticated, hppComparisons, showcaseProducts } = useWasteApp();
+const estimatedMonthlySavings = computed(() => hppComparisons.value.reduce(
+  (total, comparison) => total + Math.max(0, comparison.hemat_nominal),
+  0
+));
+const activeProductCount = computed(() => showcaseProducts.value.filter((product) => product.status === 'aktif').length);
 </script>

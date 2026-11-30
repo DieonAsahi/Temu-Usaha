@@ -29,7 +29,7 @@
       <div class="space-y-2">
         <!-- Badge Bahan Dasar Sisa (Highlight Sirkular) -->
         <div class="inline-flex items-center gap-1.5 bg-amber-50 border border-amber-200 text-amber-900 text-xs font-semibold px-2.5 py-1 rounded-lg">
-          <span class="text-amber-600 font-bold">Dibuat dari:</span>
+          <span class="text-amber-600 font-bold">Bahan Sisa Layak Pakai:</span>
           <span class="truncate max-w-[200px]">{{ product.bahan_dasar_sisa }}</span>
         </div>
 

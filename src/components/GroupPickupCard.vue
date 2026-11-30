@@ -110,6 +110,13 @@
           <span>💬</span>
           <span>Hubungi Inisiator</span>
         </a>
+        <button
+          type="button"
+          @click="$emit('leave-kloter', pickup.id)"
+          class="min-h-[44px] shrink-0 rounded-xl border border-rose-200 bg-rose-50 px-3 text-xs font-bold text-rose-800 hover:bg-rose-100"
+        >
+          Batalkan Keikutsertaan
+        </button>
       </template>
 
       <!-- Jika kuota penuh -->
@@ -148,6 +155,7 @@ const props = defineProps<{
 
 defineEmits<{
   (e: 'join-kloter', pickup: GroupPickup): void;
+  (e: 'leave-kloter', pickupId: string): void;
 }>();
 
 const percentage = computed(() => {

@@ -87,6 +87,30 @@
               class="w-full mt-1 bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-xs font-medium text-slate-900 outline-none"
             />
           </div>
+          <div>
+            <label class="text-xs font-bold text-slate-700">Slug Toko (tautan publik)</label>
+            <div class="mt-1 flex items-center rounded-xl border border-slate-300 bg-slate-50 px-3 text-xs text-slate-500">
+              <span class="shrink-0">/toko/</span>
+              <input
+                v-model="profileForm.slug_toko"
+                type="text"
+                maxlength="63"
+                placeholder="nama-toko-anda"
+                class="w-full bg-transparent py-2 font-medium text-slate-900 outline-none"
+              />
+            </div>
+            <p class="mt-1 text-[11px] text-slate-400">Gunakan huruf kecil, angka, dan tanda hubung.</p>
+          </div>
+          <div>
+            <label class="text-xs font-bold text-slate-700">Bio Toko</label>
+            <textarea
+              v-model="profileForm.bio_toko"
+              rows="3"
+              maxlength="500"
+              placeholder="Ceritakan produk atau layanan usaha Anda."
+              class="mt-1 w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2 text-xs font-medium text-slate-900 outline-none"
+            />
+          </div>
           <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <label class="text-xs font-bold text-slate-700">
               Area / Kota
@@ -248,7 +272,10 @@ import { ref, reactive } from 'vue';
 import { useWasteApp } from '../composables/useWasteApp';
 import { showToast } from '../composables/useToast';
 
-const emit = defineEmits(['close']);
+const emit = defineEmits<{
+  (event: 'close'): void;
+  (event: 'profile-updated', payload: { previousSlug: string; nextSlug: string | null }): void;
+}>();
 
 const { currentUser, myLocationSlots, updateProfile, saveLocationSlot, deleteAccount } = useWasteApp();
 
@@ -259,6 +286,8 @@ const showDeleteConfirm = ref(false);
 const profileForm = reactive({
   nama_tampilan: currentUser.value?.nama_tampilan || '',
   nama_toko_profesi: currentUser.value?.nama_toko_profesi || '',
+  slug_toko: currentUser.value?.slug_toko || '',
+  bio_toko: currentUser.value?.bio_toko || '',
   area_kota: currentUser.value?.area_kota || '',
   jenis_usaha: currentUser.value?.jenis_usaha || 'Penghasil',
   no_wa: currentUser.value?.no_wa || '',
@@ -276,15 +305,24 @@ function getSlot(slotNum: 1 | 2 | 3) {
 }
 
 async function handleSaveProfile() {
+  const slug = profileForm.slug_toko.trim().toLocaleLowerCase();
+  if (slug && !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug)) {
+    showToast('Slug toko hanya boleh berisi huruf kecil, angka, dan tanda hubung.', 'error');
+    return;
+  }
+  const previousSlug = currentUser.value?.slug_toko || '';
   const updated = await updateProfile({
     nama_tampilan: profileForm.nama_tampilan,
     nama_toko_profesi: profileForm.nama_toko_profesi,
+    slug_toko: slug || null,
+    bio_toko: profileForm.bio_toko,
     area_kota: profileForm.area_kota,
     jenis_usaha: profileForm.jenis_usaha,
     no_wa: profileForm.no_wa,
     foto: profileForm.foto
   });
   if (updated) {
+    emit('profile-updated', { previousSlug, nextSlug: slug || null });
     showToast('Profil berhasil diperbarui.', 'success');
     emit('close');
   }

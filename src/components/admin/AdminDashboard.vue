@@ -475,6 +475,22 @@
               <span>Kuota: {{ pk.volume_terkumpul }} / {{ pk.target_volume }} {{ pk.satuan }}</span>
               <span>Inisiator: {{ pk.creator_nama }} • Rencana: {{ pk.tanggal_rencana }}</span>
             </div>
+            <div v-if="pk.status !== 'batal' && pk.status !== 'selesai'" class="flex flex-col sm:flex-row gap-2 pt-2 border-t border-slate-100">
+              <input
+                v-model="actionReasons[`pickup:${pk.id}`]"
+                type="text"
+                maxlength="300"
+                placeholder="Alasan pembatalan kloter"
+                class="min-h-[40px] flex-1 rounded-xl border border-slate-300 px-3 text-xs"
+              />
+              <button
+                type="button"
+                @click="cancelGroupPickup(pk.id)"
+                class="min-h-[40px] rounded-xl border border-rose-200 bg-rose-50 px-3 text-xs font-bold text-rose-800 hover:bg-rose-100"
+              >
+                Batalkan Kloter
+              </button>
+            </div>
           </div>
         </div>
       </div>
@@ -558,6 +574,7 @@ const {
   adminResolveReport,
   adminSanctionAccount,
   updateShowcaseProductStatus,
+  adminCancelGroupPickup,
   adminUpdateCategory,
   adminDeleteListing,
   adminDeleteShowcaseProduct
@@ -589,6 +606,21 @@ const filteredAdminActions = computed(() => {
 
 function toggleProductStatus(id: string, currentStatus: string) {
   updateShowcaseProductStatus(id, currentStatus === 'aktif' ? 'disembunyikan' : 'aktif');
+}
+
+async function cancelGroupPickup(pickupId: string) {
+  const reason = actionReasons[`pickup:${pickupId}`]?.trim();
+  if (!reason) {
+    showToast('Tuliskan alasan sebelum membatalkan kloter.', 'error');
+    return;
+  }
+  const cancelled = await adminCancelGroupPickup(pickupId, reason);
+  if (!cancelled) {
+    showToast('Kloter gagal dibatalkan. Periksa koneksi dan hak admin.', 'error');
+    return;
+  }
+  delete actionReasons[`pickup:${pickupId}`];
+  showToast('Kloter berhasil dibatalkan dan dicatat ke Log Audit.');
 }
 
 async function handleResolveReport(reportId: string, decision: 'selesai' | 'diabaikan', terlaporId?: string) {

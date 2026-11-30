@@ -187,14 +187,17 @@ async function runLocalVerification() {
 
     await db.exec(sqlSirkulaMigration);
     pass('Migrasi 20261129_sirkulaloka_showcase_group_pickups.sql berhasil dieksekusi tanpa error.');
+
+    await db.exec(sqlSirkulaMigration);
+    pass('Migrasi Etalase dan Patungan aman dijalankan ulang tanpa policy duplikat.');
   } catch (err) {
     fail('Gagal menjalankan file migrasi SirkulaLoka', err);
     return;
   }
 
   for (const migrationName of [
-    '20261130_umkm_directory_profile_fields.sql',
-    '20261130_functional_workflows.sql'
+    '20261130_01_umkm_directory_profile_fields.sql',
+    '20261130_02_functional_workflows.sql'
   ]) {
     try {
       const migrationPath = path.join(rootDir, 'supabase', 'migrations', migrationName);
@@ -214,6 +217,13 @@ async function runLocalVerification() {
     const sqlSeed = fs.readFileSync(seedPath, 'utf8');
     await db.exec(sqlSeed);
     pass('Seed data (waste_categories & education_articles) berhasil di-load.');
+    const uuidCandidates = [...sqlSeed.matchAll(/['"]([0-9a-zA-Z-]{36})['"]/g)].map((match) => match[1]);
+    const validUuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+    if (uuidCandidates.length > 0 && uuidCandidates.every((uuid) => validUuidPattern.test(uuid))) {
+      pass(`Seluruh ${uuidCandidates.length} UUID seed valid heksadesimal.`);
+    } else {
+      fail('Seed memuat UUID tidak valid atau tidak ditemukan UUID untuk diverifikasi.');
+    }
   } catch (err) {
     fail('Gagal menjalankan seed.sql', err);
     return;
@@ -973,6 +983,124 @@ async function runLocalVerification() {
     }
   } catch (err) {
     fail('Error pada Pengujian 8 (Edukasi)', err);
+  }
+
+  // =========================================================================
+  // 9. ETALASE KARYA, PATUNGAN ANGKUT, VIEW PUBLIK & WORKFLOW ADMIN
+  // =========================================================================
+  section('9. Pengujian Etalase Karya, Patungan Angkut & Workflow Admin');
+  try {
+    await asUser(userB);
+    const publicListing = await db.query(`select * from public.listings_public where id = '${listingIdA}';`);
+    if (publicListing.rows.length === 1 && publicListing.rows[0].area_point === undefined) {
+      pass('View listings_public tersedia untuk publik tanpa mengekspos area_point.');
+    } else {
+      fail('View listings_public tidak tersedia atau mengekspos area_point.');
+    }
+
+    await asUser(userA);
+    const productResult = await db.query(`
+      insert into public.showcase_products (
+        owner_id, judul_produk, kategori_kreatif, bahan_dasar_sisa, harga,
+        satuan_jual, min_order, foto_produk, status
+      ) values (
+        '${userA}', 'Tas Karya Uji', 'Kriya & Aksesoris', 'Bahan Sisa Layak Pakai',
+        25000, 'pcs', 1, 'https://example.com/karya.jpg', 'aktif'
+      ) returning id;
+    `);
+    const productId = productResult.rows[0].id;
+    await db.query(`update public.showcase_products set status = 'habis' where id = '${productId}';`);
+    const ownerStatus = await db.query(`select status from public.showcase_products where id = '${productId}';`);
+    if (ownerStatus.rows[0]?.status === 'habis') {
+      pass('Pemilik produk dapat menandai produknya habis.');
+    } else {
+      fail('Pemilik produk tidak dapat mengubah status produk miliknya.');
+    }
+
+    await asUser(userB);
+    const hiddenProductUpdate = await db.query(`update public.showcase_products set status = 'aktif' where id = '${productId}';`);
+    if (hiddenProductUpdate.rowCount === 0) {
+      pass('RLS Etalase mencegah pengguna lain mengubah produk yang bukan miliknya.');
+    } else {
+      fail('RLS Etalase gagal membatasi perubahan produk ke pemiliknya.');
+    }
+
+    await asUser(userAdmin);
+    const adminRestore = await db.query(`select public.admin_update_showcase_product_status('${productId}', 'aktif') as changed;`);
+    if (adminRestore.rows[0]?.changed === true) {
+      pass('RPC admin dapat mengaktifkan kembali produk dan mencatat moderasi.');
+    } else {
+      fail('RPC admin gagal mengaktifkan kembali produk.');
+    }
+
+    await asUser(userA);
+    const pickupResult = await db.query(`
+      select public.create_group_pickup_with_member(
+        '${listingIdA}', 'Kloter Uji', 10, 'kg', current_date + 14,
+        'Area Uji', 12000, 4, 'Alokasi inisiator'
+      ) as id;
+    `);
+    const pickupId = pickupResult.rows[0].id;
+    const initialPickup = await db.query(`
+      select gp.status, sum(gpm.volume_diambil) as volume
+      from public.group_pickups gp
+      join public.group_pickup_members gpm on gpm.group_pickup_id = gp.id
+      where gp.id = '${pickupId}'
+      group by gp.id;
+    `);
+    if (initialPickup.rows[0]?.status === 'terbuka' && Number(initialPickup.rows[0].volume) === 4) {
+      pass('RPC pembuatan kloter menyimpan inisiator dan alokasi awal secara atomik.');
+    } else {
+      fail('RPC pembuatan kloter tidak menyimpan alokasi awal dengan benar.');
+    }
+
+    await asUser(userB);
+    await db.query(`
+      insert into public.group_pickup_members (group_pickup_id, user_id, volume_diambil)
+      values ('${pickupId}', '${userB}', 6);
+    `);
+    const fullPickup = await db.query(`select status from public.group_pickups where id = '${pickupId}';`);
+    if (fullPickup.rows[0]?.status === 'penuh') {
+      pass('Kuota kloter otomatis menjadi penuh setelah total alokasi mencapai target.');
+    } else {
+      fail('Trigger tidak memperbarui status kloter saat kuota penuh.');
+    }
+
+    await db.query(`
+      delete from public.group_pickup_members
+      where group_pickup_id = '${pickupId}' and user_id = '${userB}';
+    `);
+    const reopenedPickup = await db.query(`
+      select gp.status, sum(gpm.volume_diambil) as volume
+      from public.group_pickups gp
+      join public.group_pickup_members gpm on gpm.group_pickup_id = gp.id
+      where gp.id = '${pickupId}'
+      group by gp.id;
+    `);
+    if (reopenedPickup.rows[0]?.status === 'terbuka' && Number(reopenedPickup.rows[0].volume) === 4) {
+      pass('Keluar dari kloter mengurangi kuota dan membuka kembali kloter.');
+    } else {
+      fail('Trigger DELETE anggota tidak memperbarui kuota/status kloter.');
+    }
+
+    await asUser(userAdmin);
+    const cancelled = await db.query(`select public.admin_cancel_group_pickup('${pickupId}', 'Uji pembatalan admin') as changed;`);
+    const cancelledPickup = await db.query(`select status from public.group_pickups where id = '${pickupId}';`);
+    if (cancelled.rows[0]?.changed === true && cancelledPickup.rows[0]?.status === 'batal') {
+      pass('RPC admin dapat membatalkan kloter dan mencatat alasannya.');
+    } else {
+      fail('RPC admin gagal membatalkan kloter.');
+    }
+
+    const deleted = await db.query(`select public.admin_delete_showcase_product('${productId}') as removed;`);
+    const productCount = await db.query(`select count(*)::int as count from public.showcase_products where id = '${productId}';`);
+    if (deleted.rows[0]?.removed === true && productCount.rows[0]?.count === 0) {
+      pass('RPC admin dapat menghapus produk dan mencatat aksi secara immutable.');
+    } else {
+      fail('RPC admin gagal menghapus produk Etalase.');
+    }
+  } catch (err) {
+    fail('Error pada Pengujian 9 (Etalase, Patungan & Workflow Admin)', err);
   }
 
   // =========================================================================

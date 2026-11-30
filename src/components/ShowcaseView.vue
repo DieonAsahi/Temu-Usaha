@@ -11,7 +11,7 @@
           Ekspansi Pasar Produk Olahan Sirkular
         </h1>
         <p class="text-xs sm:text-sm text-emerald-100 leading-relaxed">
-          Karya nyata bernilai tambah buatan UMKM lokal dari pemanfaatan bahan sisa berkualitas. Pembeli dapat menghubungi pengrajin langsung via WhatsApp tanpa perlu login.
+          Bantu UMKM menjangkau lebih banyak pembeli dan menumbuhkan penjualan lewat karya lokal. Sebagian produk memanfaatkan Bahan Sisa Layak Pakai; pembeli dapat menghubungi pengrajin langsung via WhatsApp tanpa perlu login.
         </p>
         
         <div class="pt-2 flex flex-wrap gap-2">
@@ -91,13 +91,31 @@
 
     <!-- Product Grid -->
     <div v-if="filteredProducts.length > 0" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-      <ShowcaseCard
-        v-for="product in filteredProducts"
-        :key="product.id"
-        :product="product"
-        @view-store="(slug) => $emit('view-store', slug)"
-        @report="(prod) => $emit('report-product', prod)"
-      />
+      <div v-for="product in filteredProducts" :key="product.id" class="space-y-2">
+        <ShowcaseCard
+          :product="product"
+          @view-store="(slug) => $emit('view-store', slug)"
+          @report="(prod) => $emit('report-product', prod)"
+        />
+        <div v-if="product.owner_id === currentUserId" class="flex gap-2">
+          <button
+            v-if="product.status !== 'disembunyikan'"
+            type="button"
+            @click="$emit('update-status', product.id, product.status === 'aktif' ? 'habis' : 'aktif')"
+            class="min-h-10 flex-1 rounded-xl border border-emerald-200 bg-emerald-50 px-3 text-xs font-bold text-emerald-900 hover:bg-emerald-100"
+          >
+            {{ product.status === 'aktif' ? 'Tandai Habis' : 'Aktifkan Kembali' }}
+          </button>
+          <span v-else class="flex-1 self-center text-xs font-semibold text-slate-500">Disembunyikan admin</span>
+          <button
+            type="button"
+            @click="pendingDelete = product"
+            class="min-h-10 rounded-xl border border-rose-200 bg-rose-50 px-3 text-xs font-bold text-rose-800 hover:bg-rose-100"
+          >
+            Hapus
+          </button>
+        </div>
+      </div>
     </div>
 
     <!-- Empty State -->
@@ -119,27 +137,42 @@
         <span>Reset Filter & Pencarian</span>
       </button>
     </div>
+
+    <div v-if="pendingDelete" class="fixed inset-0 z-[60] flex items-center justify-center bg-slate-950/60 p-4" role="alertdialog" aria-modal="true">
+      <div class="w-full max-w-sm space-y-3 rounded-2xl bg-white p-5 shadow-2xl">
+        <h2 class="font-bold text-slate-900">Hapus produk karya?</h2>
+        <p class="text-sm text-slate-600">{{ pendingDelete.judul_produk }}</p>
+        <div class="flex justify-end gap-2">
+          <button type="button" @click="pendingDelete = null" class="min-h-10 rounded-lg bg-slate-100 px-3 text-sm font-bold text-slate-700">Batal</button>
+          <button type="button" @click="confirmDelete" class="min-h-10 rounded-lg bg-rose-700 px-3 text-sm font-bold text-white">Hapus Produk</button>
+        </div>
+      </div>
+    </div>
   </div>
 </template>
 
 <script setup lang="ts">
 import { ref, computed } from 'vue';
-import { ShowcaseProduct, KategoriKreatif } from '../types';
+import { ShowcaseProduct, KategoriKreatif, StatusShowcase } from '../types';
 import ShowcaseCard from './ShowcaseCard.vue';
 
 const props = defineProps<{
   products: ShowcaseProduct[];
+  currentUserId?: string | null;
 }>();
 
-defineEmits<{
+const emit = defineEmits<{
   (e: 'view-store', slugOrId: string): void;
   (e: 'open-add-product'): void;
   (e: 'report-product', product: ShowcaseProduct): void;
+  (e: 'update-status', productId: string, status: StatusShowcase): void;
+  (e: 'delete-product', productId: string): void;
 }>();
 
 const searchQuery = ref('');
 const selectedCategory = ref('Semua');
 const sortOrder = ref<'terbaru' | 'termurah' | 'termahal'>('terbaru');
+const pendingDelete = ref<ShowcaseProduct | null>(null);
 
 const categoryOptions: string[] = [
   'Semua',
@@ -157,8 +190,16 @@ function resetFilter() {
   sortOrder.value = 'terbaru';
 }
 
+function confirmDelete() {
+  if (!pendingDelete.value) return;
+  emit('delete-product', pendingDelete.value.id);
+  pendingDelete.value = null;
+}
+
 const filteredProducts = computed(() => {
-  let list = [...props.products];
+  let list = props.products.filter((product) =>
+    product.status === 'aktif' || product.owner_id === props.currentUserId
+  );
 
   // Filter Kategori
   if (selectedCategory.value !== 'Semua') {

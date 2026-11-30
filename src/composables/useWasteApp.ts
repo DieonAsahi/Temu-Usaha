@@ -93,9 +93,7 @@ const showcaseProducts = ref<ShowcaseProduct[]>(
 const groupPickups = ref<GroupPickup[]>(
   useMockData ? [...INITIAL_GROUP_PICKUPS] : []
 );
-const hppComparisons = ref<HppComparison[]>(
-  useMockData ? [...INITIAL_HPP_COMPARISONS] : []
-);
+const hppComparisons = ref<HppComparison[]>([...INITIAL_HPP_COMPARISONS]);
 const dictionaryItems = ref<DictionaryItem[]>(
   useMockData ? [...INITIAL_DICTIONARY] : []
 );
@@ -473,6 +471,7 @@ export function useWasteApp() {
           .select('*')
           .eq('follower_id', userId);
         if (followData) follows.value = followData as Follow[];
+        await fetchGroupPickups();
 
         // 5. Reports & Admin Actions
         if (currentUser.value?.peran_sistem === 'admin') {
@@ -756,39 +755,52 @@ export function useWasteApp() {
     return true;
   }
 
-  async function updateProfile(data: Partial<UserProfile>) {
+  async function updateProfile(data: Omit<Partial<UserProfile>, 'slug_toko'> & { slug_toko?: string | null }) {
     if (!currentUser.value) return false;
 
     if (!isDemoModeDefault && isSupabaseConfigured && supabase) {
       try {
-        const { error } = await supabase
+        const { data: updatedProfile, error } = await supabase
           .from('profiles')
           .update({
             nama_tampilan: data.nama_tampilan || currentUser.value.nama_tampilan,
             nama_toko_profesi: data.nama_toko_profesi !== undefined ? data.nama_toko_profesi : currentUser.value.nama_toko_profesi,
             area_kota: data.area_kota !== undefined ? data.area_kota : currentUser.value.area_kota,
             jenis_usaha: data.jenis_usaha !== undefined ? data.jenis_usaha : currentUser.value.jenis_usaha,
+            slug_toko: data.slug_toko !== undefined ? data.slug_toko : currentUser.value.slug_toko,
+            bio_toko: data.bio_toko !== undefined ? data.bio_toko : currentUser.value.bio_toko,
             no_wa: data.no_wa || currentUser.value.no_wa,
             foto: data.foto || currentUser.value.foto,
             diperbarui_pada: new Date().toISOString()
           })
-          .eq('id', currentUser.value.id);
+          .eq('id', currentUser.value.id)
+          .select('id')
+          .maybeSingle();
 
         if (error) {
           showToast('Gagal memperbarui profil: ' + error.message);
           return false;
         }
+        if (!updatedProfile) {
+          showToast('Profil tidak ditemukan atau tidak dapat diperbarui.', 'error');
+          return false;
+        }
       } catch (err: any) {
-        console.warn('Gagal update profile ke Supabase:', err.message);
+        showToast(`Gagal memperbarui profil: ${err.message}`, 'error');
         return false;
       }
     }
 
+    const profileChanges: Partial<UserProfile> = {
+      ...data,
+      slug_toko: data.slug_toko === null || data.slug_toko === '' ? undefined : data.slug_toko
+    };
     currentUser.value = {
       ...currentUser.value,
-      ...data,
+      ...profileChanges,
       nama_tampilan: data.nama_tampilan || currentUser.value.nama_tampilan,
       nama_toko_profesi: data.nama_toko_profesi !== undefined ? data.nama_toko_profesi : currentUser.value.nama_toko_profesi,
+      bio_toko: data.bio_toko !== undefined ? data.bio_toko : currentUser.value.bio_toko,
       no_wa: data.no_wa || currentUser.value.no_wa,
       foto: data.foto || currentUser.value.foto,
       diperbarui_pada: new Date().toISOString()
@@ -797,6 +809,17 @@ export function useWasteApp() {
     const profileIndex = profiles.value.findIndex((profile) => profile.id === updatedUser.id);
     if (profileIndex === -1) profiles.value.push(updatedUser);
     else profiles.value[profileIndex] = updatedUser;
+    showcaseProducts.value = showcaseProducts.value.map((product) =>
+      product.owner_id === updatedUser.id
+        ? {
+            ...product,
+            owner_nama: updatedUser.nama_tampilan,
+            owner_toko: updatedUser.nama_toko_profesi || 'Toko Kreatif',
+            owner_slug: updatedUser.slug_toko || '',
+            owner_wa: updatedUser.no_wa
+          }
+        : product
+    );
     isProfileModalOpen.value = false;
     return true;
   }
@@ -1268,7 +1291,19 @@ Apakah masih tersedia untuk saya ambil? Terima kasih.`;
     simulateBothParties: boolean = true
   ): Promise<boolean> {
     const deal = deals.value.find((d) => d.id === dealId);
-    if (!deal) return false;
+    if (!deal || !currentUser.value) return false;
+    if (deal.pencari_id !== currentUser.value.id && deal.pemasok_id !== currentUser.value.id) {
+      showToast('Anda bukan pihak dalam transaksi ini.', 'error');
+      return false;
+    }
+    if (!Number.isFinite(actualQty) || actualQty <= 0) {
+      showToast('Jumlah serah terima harus lebih dari 0.', 'error');
+      return false;
+    }
+    if (deal.status !== 'berjalan' && deal.status !== 'menunggu_otomatis') {
+      showToast('Transaksi ini tidak sedang menunggu konfirmasi.', 'error');
+      return false;
+    }
 
     const isSeeker = currentUser.value?.id === deal.pencari_id;
     const nowStr = new Date().toISOString();
@@ -1286,16 +1321,18 @@ Apakah masih tersedia untuk saya ambil? Terima kasih.`;
           updateData.jumlah_akhir_pemasok = actualQty;
         }
 
-        if (simulateBothParties) {
-          updateData.konfirmasi_pencari_pada = updateData.konfirmasi_pencari_pada || nowStr;
-          updateData.konfirmasi_pemasok_pada = updateData.konfirmasi_pemasok_pada || nowStr;
-          updateData.status = 'selesai';
-          updateData.selesai_pada = nowStr;
-        }
-
-        const { error } = await supabase.from('deals').update(updateData).eq('id', dealId);
+        const { data: updatedDeal, error } = await supabase
+          .from('deals')
+          .update(updateData)
+          .eq('id', dealId)
+          .select('id')
+          .maybeSingle();
         if (error) {
           showToast('Gagal mengonfirmasi transaksi: ' + error.message);
+          return false;
+        }
+        if (!updatedDeal) {
+          showToast('Konfirmasi tidak tersimpan. Periksa akses transaksi Anda.', 'error');
           return false;
         }
 
@@ -1318,7 +1355,7 @@ Apakah masih tersedia untuk saya ambil? Terima kasih.`;
 
     deal.jumlah_akhir = actualQty;
 
-    if (simulateBothParties) {
+    if (isDemoModeDefault && simulateBothParties) {
       deal.konfirmasi_pencari_pada = deal.konfirmasi_pencari_pada || nowStr;
       deal.konfirmasi_pemasok_pada = deal.konfirmasi_pemasok_pada || nowStr;
     }
@@ -1795,22 +1832,17 @@ Apakah masih tersedia untuk saya ambil? Terima kasih.`;
   }
 
   async function adminDeleteShowcaseProduct(productId: string, reason: string): Promise<boolean> {
-    if (!isAdmin.value) return false;
+    if (!isAdmin.value || !reason.trim()) return false;
     if (!isDemoModeDefault && isSupabaseConfigured && supabase) {
-      const { error: auditError } = await supabase.from('admin_actions').insert({
-        admin_id: currentUser.value!.id,
-        aksi: 'hapus_produk_etalase',
-        target_type: 'product',
-        target_id: productId,
-        alasan: reason
-      });
-      if (auditError) {
-        showToast(`Gagal mencatat penghapusan: ${auditError.message}`, 'error');
-        return false;
-      }
-      const { error } = await supabase.from('showcase_products').delete().eq('id', productId);
-      if (error) {
-        showToast(`Gagal menghapus produk: ${error.message}`, 'error');
+      try {
+        const { data, error } = await supabase.rpc('admin_delete_showcase_product', {
+          p_product_id: productId,
+          p_alasan: reason.trim()
+        });
+        if (error) throw error;
+        if (!data) return false;
+      } catch (err: any) {
+        showToast(`Gagal menghapus produk: ${err.message}`, 'error');
         return false;
       }
     } else {
@@ -2024,7 +2056,8 @@ Apakah masih tersedia untuk saya ambil? Terima kasih.`;
           `)
           .order('dibuat_pada', { ascending: false });
 
-        if (!error && data) {
+        if (error) throw error;
+        if (data) {
           showcaseProducts.value = data.map((item: any) => ({
             id: item.id,
             owner_id: item.owner_id,
@@ -2047,7 +2080,7 @@ Apakah masih tersedia untuk saya ambil? Terima kasih.`;
           }));
         }
       } catch (err: any) {
-        console.warn('Gagal memuat showcase_products:', err.message);
+        showToast(`Gagal memuat Etalase Karya: ${err.message}`, 'error');
       }
     }
     return showcaseProducts.value;
@@ -2141,43 +2174,78 @@ Apakah masih tersedia untuk saya ambil? Terima kasih.`;
   }
 
   async function updateShowcaseProductStatus(productId: string, status: StatusShowcase) {
-    if (!isDemoModeDefault && isSupabaseConfigured && supabase) {
-      const { error } = await supabase.from('showcase_products').update({ status }).eq('id', productId);
-      if (error) {
-        showToast(`Gagal memperbarui status produk: ${error.message}`, 'error');
-        return false;
-      }
-      if (isAdmin.value) {
-        const { error: auditError } = await supabase.from('admin_actions').insert({
-          admin_id: currentUser.value!.id,
-          aksi: status === 'aktif' ? 'pulihkan_produk_etalase' : 'sembunyikan_produk_etalase',
-          target_type: 'product',
-          target_id: productId,
-          alasan: 'Moderasi produk Etalase Karya oleh admin'
-        });
-        if (auditError) {
-          showToast(`Produk diperbarui, tetapi gagal mencatat audit: ${auditError.message}`, 'error');
+    const product = showcaseProducts.value.find((item) => item.id === productId);
+    if (!product) return false;
+
+    if (isAdmin.value) {
+      if (!isDemoModeDefault && isSupabaseConfigured && supabase) {
+        try {
+          const { data, error } = await supabase.rpc('admin_update_showcase_product_status', {
+            p_product_id: productId,
+            p_status: status
+          });
+          if (error) throw error;
+          if (!data) return false;
+        } catch (err: any) {
+          showToast(`Gagal memoderasi produk: ${err.message}`, 'error');
           return false;
         }
+      } else {
+        recordAdminAction(
+          status === 'aktif' ? 'pulihkan_produk_etalase' : 'sembunyikan_produk_etalase',
+          'product',
+          productId,
+          'Moderasi produk Etalase Karya oleh admin'
+        );
       }
-    } else if (isAdmin.value) {
-      recordAdminAction(
-        status === 'aktif' ? 'pulihkan_produk_etalase' : 'sembunyikan_produk_etalase',
-        'product',
-        productId,
-        'Moderasi produk Etalase Karya oleh admin'
-      );
+    } else {
+      if (!currentUser.value || product.owner_id !== currentUser.value.id || (status !== 'aktif' && status !== 'habis')) {
+        return false;
+      }
+      if (!isDemoModeDefault && isSupabaseConfigured && supabase) {
+          try {
+            const { data, error } = await supabase
+              .from('showcase_products')
+              .update({ status })
+              .eq('id', productId)
+              .eq('owner_id', currentUser.value.id)
+              .select('id')
+              .maybeSingle();
+            if (error) throw error;
+            if (!data) {
+              showToast('Produk tidak ditemukan atau bukan milik akun Anda.', 'error');
+              return false;
+            }
+          } catch (err: any) {
+            showToast(`Gagal memperbarui status produk: ${err.message}`, 'error');
+            return false;
+        }
+      }
     }
-    const idx = showcaseProducts.value.findIndex(p => p.id === productId);
-    if (idx !== -1) showcaseProducts.value[idx].status = status;
+
+    product.status = status;
     return true;
   }
 
   async function deleteShowcaseProduct(productId: string) {
+    const product = showcaseProducts.value.find((item) => item.id === productId);
+    if (!currentUser.value || !product || product.owner_id !== currentUser.value.id) return false;
     if (!isDemoModeDefault && isSupabaseConfigured && supabase) {
-      const { error } = await supabase.from('showcase_products').delete().eq('id', productId);
-      if (error) {
-        showToast(`Gagal menghapus produk: ${error.message}`, 'error');
+      try {
+        const { data, error } = await supabase
+          .from('showcase_products')
+          .delete()
+          .eq('id', productId)
+          .eq('owner_id', currentUser.value.id)
+          .select('id')
+          .maybeSingle();
+        if (error) throw error;
+        if (!data) {
+          showToast('Produk tidak ditemukan atau bukan milik akun Anda.', 'error');
+          return false;
+        }
+      } catch (err: any) {
+        showToast(`Gagal menghapus produk: ${err.message}`, 'error');
         return false;
       }
     }
@@ -2188,6 +2256,31 @@ Apakah masih tersedia untuk saya ambil? Terima kasih.`;
   // =========================================================================
   // METODE PATUNGAN ANGKUT (GROUP_PICKUPS)
   // =========================================================================
+  async function adminCancelGroupPickup(pickupId: string, reason: string): Promise<boolean> {
+    if (!isAdmin.value || !reason.trim()) return false;
+    const pickup = groupPickups.value.find((item) => item.id === pickupId);
+    if (!pickup || pickup.status === 'batal' || pickup.status === 'selesai') return false;
+
+    if (!isDemoModeDefault && isSupabaseConfigured && supabase) {
+      try {
+        const { data, error } = await supabase.rpc('admin_cancel_group_pickup', {
+          p_group_pickup_id: pickupId,
+          p_alasan: reason.trim()
+        });
+        if (error) throw error;
+        if (!data) return false;
+      } catch (err: any) {
+        showToast(`Gagal membatalkan kloter: ${err.message}`, 'error');
+        return false;
+      }
+    } else {
+      recordAdminAction('batal_kloter_patungan', 'group_pickup', pickupId, reason.trim());
+    }
+
+    pickup.status = 'batal';
+    return true;
+  }
+
   async function fetchGroupPickups() {
     if (!isDemoModeDefault && isSupabaseConfigured && supabase) {
       try {
@@ -2199,19 +2292,20 @@ Apakah masih tersedia untuk saya ambil? Terima kasih.`;
             listing:listings!group_pickups_listing_id_fkey (judul, category:waste_categories(nama)),
             members:group_pickup_members (
               id, user_id, volume_diambil, catatan, dibuat_pada,
-              user:profiles(nama_tampilan, no_wa)
+              user:profiles(nama_tampilan)
             )
           `)
           .order('dibuat_pada', { ascending: false });
 
-        if (!error && data) {
+        if (error) throw error;
+        if (data) {
           groupPickups.value = data.map((item: any) => {
             const members: GroupPickupMember[] = (item.members || []).map((m: any) => ({
               id: m.id,
               group_pickup_id: item.id,
               user_id: m.user_id,
               user_nama: m.user?.nama_tampilan || 'Anggota Kloter',
-              user_wa: m.user?.no_wa || '',
+              user_wa: '',
               volume_diambil: Number(m.volume_diambil),
               catatan: m.catatan || '',
               dibuat_pada: m.dibuat_pada
@@ -2242,7 +2336,7 @@ Apakah masih tersedia untuk saya ambil? Terima kasih.`;
           });
         }
       } catch (err: any) {
-        console.warn('Gagal memuat group_pickups:', err.message);
+        showToast(`Gagal memuat Patungan Angkut: ${err.message}`, 'error');
       }
     }
     return groupPickups.value;
@@ -2309,34 +2403,26 @@ Apakah masih tersedia untuk saya ambil? Terima kasih.`;
 
     if (!isDemoModeDefault && isSupabaseConfigured && supabase) {
       try {
-        const { data, error } = await supabase
-          .from('group_pickups')
-          .insert({
-            listing_id: payload.listing_id,
-            creator_id: currentUser.value.id,
-            judul_kloter: newPickup.judul_kloter,
-            target_volume: newPickup.target_volume,
-            satuan: newPickup.satuan,
-            tanggal_rencana: newPickup.tanggal_rencana,
-            area_kumpul: newPickup.area_kumpul,
-            estimasi_patungan_per_orang: newPickup.estimasi_patungan_per_orang,
-            status: 'terbuka'
-          })
-          .select()
-          .single();
-
+        const { data, error } = await supabase.rpc('create_group_pickup_with_member', {
+          p_listing_id: payload.listing_id,
+          p_judul_kloter: newPickup.judul_kloter,
+          p_target_volume: newPickup.target_volume,
+          p_satuan: newPickup.satuan,
+          p_tanggal_rencana: newPickup.tanggal_rencana,
+          p_area_kumpul: newPickup.area_kumpul,
+          p_estimasi_patungan_per_orang: newPickup.estimasi_patungan_per_orang,
+          p_volume_pribadi: payload.volume_pribadi,
+          p_catatan_pribadi: payload.catatan_pribadi || null
+        });
         if (error) throw error;
-        if (data) {
-          newPickup.id = data.id;
-          creatorMember.group_pickup_id = data.id;
-          const { error: memberError } = await supabase.from('group_pickup_members').insert({
-            group_pickup_id: data.id,
-            user_id: currentUser.value.id,
-            volume_diambil: payload.volume_pribadi,
-            catatan: payload.catatan_pribadi
-          });
-          if (memberError) throw memberError;
+        if (typeof data !== 'string') throw new Error('ID kloter tidak diterima dari server.');
+        newPickup.id = data;
+        creatorMember.group_pickup_id = data;
+        await fetchGroupPickups();
+        if (!groupPickups.value.some((pickup) => pickup.id === data)) {
+          groupPickups.value.unshift(newPickup);
         }
+        return { success: true, message: 'Kloter patungan angkut berhasil dibuat!', pickup: groupPickups.value.find((pickup) => pickup.id === data) || newPickup };
       } catch (err: any) {
         console.warn('Gagal membuat kloter di Supabase:', err.message);
         return { success: false, message: err.message };
@@ -2405,6 +2491,45 @@ Apakah masih tersedia untuk saya ambil? Terima kasih.`;
     return { success: true, message: `Berhasil bergabung dengan alokasi ${volume} ${pickup.satuan}!` };
   }
 
+  async function leaveGroupPickup(pickupId: string): Promise<{ success: boolean; message: string }> {
+    if (!currentUser.value) {
+      requireAuth('membatalkan keikutsertaan dalam kloter patungan.');
+      return { success: false, message: 'Harus login terlebih dahulu.' };
+    }
+
+    const pickup = groupPickups.value.find((item) => item.id === pickupId);
+    if (!pickup) return { success: false, message: 'Kloter tidak ditemukan.' };
+    const member = pickup.members?.find((item) => item.user_id === currentUser.value?.id);
+    if (!member) return { success: false, message: 'Anda belum tergabung dalam kloter ini.' };
+
+    if (!isDemoModeDefault && isSupabaseConfigured && supabase) {
+      try {
+        const { data, error } = await supabase
+          .from('group_pickup_members')
+          .delete()
+          .eq('group_pickup_id', pickupId)
+          .eq('user_id', currentUser.value.id)
+          .select('id')
+          .maybeSingle();
+        if (error) throw error;
+        if (!data) return { success: false, message: 'Keikutsertaan tidak ditemukan atau tidak dapat dihapus.' };
+      } catch (err: any) {
+        showToast(`Gagal membatalkan keikutsertaan: ${err.message}`, 'error');
+        return { success: false, message: err.message };
+      }
+      await fetchGroupPickups();
+      return { success: true, message: 'Keikutsertaan berhasil dibatalkan dan kuota diperbarui.' };
+    }
+
+    pickup.members = (pickup.members || []).filter((item) => item.user_id !== currentUser.value?.id);
+    pickup.volume_terkumpul = Math.max(0, pickup.volume_terkumpul - member.volume_diambil);
+    pickup.is_joined = false;
+    if (pickup.status === 'penuh' && pickup.volume_terkumpul < pickup.target_volume) {
+      pickup.status = 'terbuka';
+    }
+    return { success: true, message: 'Keikutsertaan berhasil dibatalkan dan kuota diperbarui.' };
+  }
+
   // =========================================================================
   // STORE PROFILE & TOKO MINI-KATALOG HELPERS
   // =========================================================================
@@ -2416,21 +2541,36 @@ Apakah masih tersedia untuk saya ambil? Terima kasih.`;
   async function fetchStoreProfile(slug: string): Promise<void> {
     if (isDemoModeDefault || !isSupabaseConfigured || !supabase) return;
     const cleanSlug = decodeURIComponent(slug).trim();
-    const { data, error } = await supabase
-      .from('profiles')
-      .select('id,nama_tampilan,nama_toko_profesi,slug_toko,bio_toko,no_wa,foto,area_kota,jenis_usaha,peran_sistem,status_akun,jumlah_transaksi_selesai,dibuat_pada,email_terverifikasi,lokasi_terverifikasi')
-      .or(`slug_toko.eq.${cleanSlug},id.eq.${cleanSlug}`)
-      .eq('status_akun', 'aktif')
-      .maybeSingle();
-    if (error) {
-      showToast(`Gagal memuat profil toko: ${error.message}`, 'error');
-      return;
+    try {
+      const profileFields = 'id,nama_tampilan,nama_toko_profesi,slug_toko,bio_toko,no_wa,foto,area_kota,jenis_usaha,peran_sistem,status_akun,jumlah_transaksi_selesai,dibuat_pada,email_terverifikasi,lokasi_terverifikasi';
+      const { data: slugData, error: slugError } = await supabase
+        .from('profiles')
+        .select(profileFields)
+        .eq('slug_toko', cleanSlug)
+        .eq('status_akun', 'aktif')
+        .maybeSingle();
+      if (slugError) throw slugError;
+      let data = slugData;
+
+      if (!data && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(cleanSlug)) {
+        const { data: idData, error: idError } = await supabase
+          .from('profiles')
+          .select(profileFields)
+          .eq('id', cleanSlug)
+          .eq('status_akun', 'aktif')
+          .maybeSingle();
+        if (idError) throw idError;
+        data = idData;
+      }
+
+      if (!data) return;
+      const profile = data as UserProfile;
+      const index = profiles.value.findIndex((item) => item.id === profile.id);
+      if (index === -1) profiles.value.push(profile);
+      else profiles.value[index] = { ...profiles.value[index], ...profile };
+    } catch (err: any) {
+      showToast(`Gagal memuat profil toko: ${err.message}`, 'error');
     }
-    if (!data) return;
-    const profile = data as UserProfile;
-    const index = profiles.value.findIndex((item) => item.id === profile.id);
-    if (index === -1) profiles.value.push(profile);
-    else profiles.value[index] = { ...profiles.value[index], ...profile };
   }
 
   function getStoreProducts(ownerId: string): ShowcaseProduct[] {
@@ -2506,6 +2646,7 @@ Apakah masih tersedia untuk saya ambil? Terima kasih.`;
     adminUpdateCategory,
     adminDeleteListing,
     adminDeleteShowcaseProduct,
+    adminCancelGroupPickup,
     cleanOldNotifications,
     fetchCategories,
     fetchEducationArticles,
@@ -2526,6 +2667,7 @@ Apakah masih tersedia untuk saya ambil? Terima kasih.`;
     fetchGroupPickups,
     createGroupPickup,
     joinGroupPickup,
+    leaveGroupPickup,
     getStoreBySlug,
     fetchStoreProfile,
     getStoreProducts,

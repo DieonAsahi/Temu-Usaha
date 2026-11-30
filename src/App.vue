@@ -64,7 +64,7 @@
           </h2>
 
           <p class="text-xs sm:text-sm text-emerald-100 font-medium leading-relaxed">
-            Efisiensi HPP dengan pasokan bahan baku sisa berkualitas tinggi dari sesama UMKM terdekat, perluas jangkauan pasar produk karya kreatif via WhatsApp langsung, dan hemat biaya logistik lewat Patungan Angkut.
+            Kembangkan usaha dengan HPP yang lebih efisien, perluas pasar karya melalui WhatsApp, dan hemat biaya logistik bersama UMKM lain. Bahan Sisa Layak Pakai menjadi salah satu pilihan pasokan lokal.
           </p>
 
           <div class="pt-2 flex flex-wrap items-center gap-2.5">
@@ -225,9 +225,12 @@
       <section v-else-if="currentTab === 'etalase'">
         <ShowcaseView
           :products="showcaseProducts"
+          :current-user-id="currentUser?.id || null"
           @view-store="handleViewStore"
           @open-add-product="handleOpenQuickPostWithTab('etalase')"
           @report-product="handleReportProduct"
+          @update-status="handleShowcaseStatusChange"
+          @delete-product="handleDeleteShowcaseProduct"
         />
       </section>
 
@@ -237,6 +240,7 @@
           :pickups="groupPickups"
           :active-listings="filteredListings"
           @join-pickup="handleJoinPickup"
+          @leave-pickup="handleLeavePickup"
           @create-kloter="handleCreateKloter"
         />
       </section>
@@ -353,6 +357,7 @@
     <UserSettingsModal
       v-if="isSettingsOpen"
       @close="isSettingsOpen = false"
+      @profile-updated="handleProfileUpdated"
     />
     <AppToast />
   </div>
@@ -360,7 +365,7 @@
 
 <script setup lang="ts">
 import { ref, computed, onMounted, watch } from 'vue';
-import { WasteListing, Deal, ShowcaseProduct, TargetLaporan } from './types';
+import { WasteListing, Deal, ShowcaseProduct, TargetLaporan, StatusShowcase } from './types';
 import { useWasteApp } from './composables/useWasteApp';
 import { useAppRouter } from './composables/useAppRouter';
 
@@ -411,7 +416,10 @@ const {
   groupPickups,
   dictionaryItems,
   joinGroupPickup,
+  leaveGroupPickup,
   createGroupPickup,
+  updateShowcaseProductStatus,
+  deleteShowcaseProduct,
   getStoreBySlug,
   fetchStoreProfile,
   getStoreProducts,
@@ -440,11 +448,38 @@ function loadMoreListings() {
   displayLimit.value += 10;
 }
 
+function handleProfileUpdated(profile: { previousSlug: string; nextSlug: string | null }) {
+  const routeSlug = currentStoreSlug.value;
+  if (!routeSlug || (routeSlug !== profile.previousSlug && routeSlug !== currentUser.value?.id)) return;
+  navigateToStore(profile.nextSlug || currentUser.value!.id);
+}
+
+async function handleShowcaseStatusChange(productId: string, status: StatusShowcase) {
+  const updated = await updateShowcaseProductStatus(productId, status);
+  showToast(
+    updated ? 'Status produk berhasil diperbarui.' : 'Status produk gagal diperbarui.',
+    updated ? 'success' : 'error'
+  );
+}
+
+async function handleDeleteShowcaseProduct(productId: string) {
+  const deleted = await deleteShowcaseProduct(productId);
+  showToast(
+    deleted ? 'Produk berhasil dihapus.' : 'Produk gagal dihapus.',
+    deleted ? 'success' : 'error'
+  );
+}
+
 function resetFilters() {
   radiusKm.value = 25;
   searchQuery.value = '';
   selectedCategoryId.value = 'semua';
   selectedPriceType.value = 'semua';
+}
+
+async function handleLeavePickup(pickupId: string) {
+  const res = await leaveGroupPickup(pickupId);
+  showToast(res.message, res.success ? 'success' : 'error');
 }
 
 const selectedListing = ref<WasteListing | null>(null);
