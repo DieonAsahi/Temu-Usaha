@@ -1,4 +1,4 @@
-﻿# Panduan Konfigurasi Supabase: TemuUsaha â€” Ekspansi & Efisiensi UMKM
+# Panduan Konfigurasi Supabase: TemuUsaha â€” Ekspansi & Efisiensi UMKM
 
 Panduan langkah-demi-langkah ini disusun secara ramah pemula namun memiliki presisi teknis tinggi untuk menghubungkan aplikasi **TemuUsaha â€” Ekspansi & Efisiensi UMKM** (SDG 8) ke proyek Supabase nyata.
 
@@ -116,8 +116,8 @@ alter database postgres set "app.settings.coordinate_shift_secret" = 'kunci-raha
 4. Buka direktori proyek Anda di komputer, buat berkas baru bernama `.env.local` (berkas ini sudah dikecualikan di `.gitignore`):
 ```env
 VITE_DEMO_MODE=false
-VITE_SUPABASE_URL=https://abcdefghijklmnop.supabase.co
-VITE_SUPABASE_ANON_KEY=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.ganti_dengan_kunci_anon_anda...
+SUPABASE_URL=https://abcdefghijklmnop.supabase.co
+SUPABASE_ANON_KEY=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.ganti_dengan_kunci_anon_anda...
 ```
 
 ---
@@ -172,8 +172,8 @@ Saat Anda men-deploy proyek ini ke Vercel:
 | Key | Value | Environment |
 | :--- | :--- | :--- |
 | `VITE_DEMO_MODE` | `false` | Production, Preview, Development |
-| `VITE_SUPABASE_URL` | `https://abcdefghijklmnop.supabase.co` | Production, Preview, Development |
-| `VITE_SUPABASE_ANON_KEY` | `eyJhbGciOi...` (anon key publik) | Production, Preview, Development |
+| `SUPABASE_URL` | `https://abcdefghijklmnop.supabase.co` | Production, Preview, Development |
+| `SUPABASE_ANON_KEY` | `eyJhbGciOi...` (anon key publik) | Production, Preview, Development |
 
 4. Klik **Save**, lalu lakukan redeploy (*Deployments* -> klik titik tiga pada commit terbaru -> *Redeploy*) agar variabel lingkungan aktif di bundel produksi.
 

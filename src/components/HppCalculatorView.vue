@@ -158,7 +158,7 @@
               ⚡ Hasil Perhitungan HPP
             </span>
             <span class="text-xs font-extrabold text-amber-300">
-              Hemat {{ hematPersen }}%
+                Hemat {{ hematPersen }}%
             </span>
           </div>
 
@@ -216,6 +216,21 @@
 
     <!-- SEKSI 2: KAMUS SISA USAHA -->
     <div v-if="activeSubSection === 'kamus'" class="space-y-4">
+      <div class="grid gap-3 md:grid-cols-2">
+        <section class="rounded-2xl border border-emerald-200 bg-emerald-50 p-4">
+          <h2 class="text-sm font-extrabold text-emerald-950">Kategori non-B3 yang diizinkan</h2>
+          <ul class="mt-2 list-inside list-disc text-xs text-emerald-900">
+            <li v-for="category in allowedCategories" :key="category.id">{{ category.nama }}</li>
+          </ul>
+        </section>
+        <section class="rounded-2xl border border-rose-200 bg-rose-50 p-4">
+          <h2 class="text-sm font-extrabold text-rose-950">Kategori B3 / terlarang</h2>
+          <ul class="mt-2 list-inside list-disc text-xs text-rose-900">
+            <li v-for="category in prohibitedCategories" :key="category.id">{{ category.nama }}</li>
+            <li v-if="!prohibitedCategories.length">Tidak ada kategori terlarang yang dimuat.</li>
+          </ul>
+        </section>
+      </div>
       <!-- Search Input Kamus -->
       <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm flex flex-col sm:flex-row gap-3 items-center justify-between">
         <div class="relative w-full sm:max-w-md">
@@ -287,10 +302,12 @@
 
 <script setup lang="ts">
 import { ref, computed } from 'vue';
-import { DictionaryItem } from '../types';
+import { DictionaryItem, WasteCategory } from '../types';
 
 const props = defineProps<{
   dictionary: DictionaryItem[];
+  allowedCategories: WasteCategory[];
+  prohibitedCategories: WasteCategory[];
 }>();
 
 defineEmits<{
@@ -351,11 +368,15 @@ function applyPreset(p: typeof presets[0]) {
 }
 
 const biayaKonvensional = computed(() => {
-  return Math.max(0, calcKebutuhan.value * calcHargaKonvensional.value);
+  const quantity = Number(calcKebutuhan.value);
+  const price = Number(calcHargaKonvensional.value);
+  return Math.max(0, (Number.isFinite(quantity) ? quantity : 0) * (Number.isFinite(price) ? price : 0));
 });
 
 const biayaSirkular = computed(() => {
-  return Math.max(0, calcKebutuhan.value * calcHargaSirkular.value);
+  const quantity = Number(calcKebutuhan.value);
+  const price = Number(calcHargaSirkular.value);
+  return Math.max(0, (Number.isFinite(quantity) ? quantity : 0) * (Number.isFinite(price) ? price : 0));
 });
 
 const hematNominal = computed(() => {

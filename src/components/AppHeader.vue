@@ -25,6 +25,14 @@
 
       <!-- 2. Navigasi Horizontal Desktop (hidden lg:flex) -->
       <nav v-if="!isCurrentAdminRoute" class="hidden lg:flex items-center gap-1 bg-slate-100/90 p-1 rounded-2xl border border-slate-200">
+        <button
+          type="button"
+          @click="$emit('navigate-directory')"
+          class="px-3 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 min-h-[36px] text-slate-600 hover:text-slate-900 hover:bg-white/60"
+        >
+          <span>🏪</span>
+          <span>Direktori UMKM</span>
+        </button>
         <!-- 1. Bahan Baku -->
         <button
           @click="$emit('update:tab', 'cari')"
@@ -148,6 +156,13 @@
 
       <!-- 3. Tombol Aksi Kanan -->
       <div class="flex items-center gap-2 shrink-0">
+        <button
+          type="button"
+          @click="$emit('navigate-directory')"
+          class="hidden sm:inline-flex min-h-[38px] items-center rounded-xl border border-emerald-200 bg-emerald-50 px-3 text-xs font-bold text-emerald-900 hover:bg-emerald-100 lg:hidden"
+        >
+          Direktori UMKM
+        </button>
         <!-- Tombol Pasang Aplikasi (PWA) -->
         <button
           v-if="canInstall"
@@ -285,6 +300,7 @@ defineProps<{
 
 const emit = defineEmits([
   'navigate-admin',
+  'navigate-directory',
   'navigate-home',
   'update:tab',
   'open-upload',

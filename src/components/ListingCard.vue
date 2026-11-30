@@ -19,6 +19,12 @@
         <span>📷</span>
         <span>{{ listing.foto_urls.length }} foto</span>
       </span>
+      <span
+        v-if="!listing.lokasi_terverifikasi"
+        class="absolute top-10 left-2 bg-amber-100/95 text-amber-950 border border-amber-300 text-[10px] font-extrabold px-2 py-0.5 rounded-full"
+      >
+        Lokasi belum terverifikasi
+      </span>
 
       <!-- Badge Jarak Perkiraan Aman (S2) -->
       <span

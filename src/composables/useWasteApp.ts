@@ -46,6 +46,7 @@ import {
   INITIAL_DICTIONARY
 } from '../lib/mockData';
 import { supabase, isSupabaseConfigured, uploadImageToWasteStorage } from '../lib/supabase';
+import { showToast } from './useToast';
 
 // Format teks jarak aman: di bawah 2 km tampil 'kurang dari 2 km' (S2)
 export function formatSafeDistance(distanceKm: number): string {
@@ -64,6 +65,7 @@ const currentUser = ref<UserProfile | null>(
 );
 
 const userLocations = ref<UserLocation[]>(isDemoModeDefault ? [...INITIAL_LOCATIONS] : []);
+const profiles = ref<UserProfile[]>(isDemoModeDefault ? [...INITIAL_PROFILES] : []);
 const categories = ref<WasteCategory[]>(isDemoModeDefault ? [...INITIAL_CATEGORIES] : []);
 const listings = ref<WasteListing[]>(isDemoModeDefault ? [...INITIAL_LISTINGS] : []);
 const deals = ref<Deal[]>(isDemoModeDefault ? [...INITIAL_DEALS] : []);
@@ -118,8 +120,10 @@ const sortBy = ref<'jarak' | 'terbaru'>('jarak');
 const isAuthModalOpen = ref<boolean>(false);
 const isProfileModalOpen = ref<boolean>(false);
 const authModalMessage = ref<string>('Masuk dengan OTP Email untuk melakukan aksi ini.');
+const completedContextualAction = ref<{ type: string; payload?: unknown; sequence: number } | null>(null);
+let contextualActionSequence = 0;
 const pendingContextualAction = ref<{
-  type: 'contact_listing' | 'create_listing' | 'follow_supplier' | 'submit_report';
+  type: 'contact_listing' | 'open_post' | 'open_report' | 'follow_supplier' | 'submit_report' | 'join_pickup' | 'create_pickup';
   payload?: any;
 } | null>(null);
 
@@ -234,15 +238,20 @@ export function useWasteApp() {
         }
 
         // 6. Filter radius jika koordinat diberikan (0 = sekitar saya / <2km)
-        if (radiusKm.value <= 0) {
-          if (l.jarak_teks && l.jarak_teks !== 'kurang dari 2 km' && (l.jarak_km || 0) >= 2) return false;
-        } else if (radiusKm.value < 100) {
+        if (radiusKm.value < 100) {
           if (l.jarak_km && l.jarak_km > radiusKm.value) return false;
         }
 
         return true;
       })
+      .map((listing) => ({
+        ...listing,
+        lokasi_terverifikasi: profiles.value.find((profile) => profile.id === listing.user_id)?.lokasi_terverifikasi ?? false
+      }))
       .sort((a, b) => {
+        if (a.lokasi_terverifikasi !== b.lokasi_terverifikasi) {
+          return a.lokasi_terverifikasi ? -1 : 1;
+        }
         if (sortBy.value === 'terbaru') {
           return new Date(b.dibuat_pada).getTime() - new Date(a.dibuat_pada).getTime();
         }
@@ -327,6 +336,22 @@ export function useWasteApp() {
     }
   }
 
+  async function fetchPublicProfiles() {
+    if (!isDemoModeDefault && isSupabaseConfigured && supabase) {
+      const { data, error } = await supabase
+        .from('profiles')
+        .select('id,nama_tampilan,nama_toko_profesi,slug_toko,bio_toko,foto,peran_sistem,status_akun,jumlah_transaksi_selesai,dibuat_pada,area_kota,jenis_usaha,email_terverifikasi,lokasi_terverifikasi')
+        .eq('status_akun', 'aktif')
+        .neq('peran_sistem', 'admin')
+        .order('nama_tampilan');
+      if (error) {
+        console.warn('Gagal memuat direktori UMKM:', error.message);
+        return;
+      }
+      profiles.value = (data || []) as UserProfile[];
+    }
+  }
+
   async function fetchEducationArticles() {
     if (!isDemoModeDefault && isSupabaseConfigured && supabase) {
       try {
@@ -352,7 +377,7 @@ export function useWasteApp() {
           p_viewer_lng: viewerCoords.value.lng,
           p_category_id: selectedCategoryId.value !== 'semua' ? selectedCategoryId.value : null,
           p_search_query: searchQuery.value.trim() || null,
-          p_max_radius_km: radiusKm.value > 0 && radiusKm.value < 100 ? radiusKm.value : null
+          p_max_radius_km: radiusKm.value
         });
 
         if (error) {
@@ -486,6 +511,9 @@ export function useWasteApp() {
 
       if (profile) {
         currentUser.value = profile as UserProfile;
+        const profileIndex = profiles.value.findIndex((item) => item.id === profile.id);
+        if (profileIndex === -1) profiles.value.push(profile as UserProfile);
+        else profiles.value[profileIndex] = profile as UserProfile;
         if (!profile.nama_tampilan || profile.nama_tampilan.trim() === '') {
           isProfileModalOpen.value = true;
         }
@@ -503,6 +531,7 @@ export function useWasteApp() {
         };
         await supabase.from('profiles').insert(defaultProfile);
         currentUser.value = defaultProfile;
+        profiles.value.push(defaultProfile);
         isProfileModalOpen.value = true;
       }
     } catch (err: any) {
@@ -550,7 +579,10 @@ export function useWasteApp() {
       await Promise.allSettled([
         fetchCategories(),
         fetchEducationArticles(),
+        fetchPublicProfiles(),
         fetchPublicListings(),
+        fetchShowcaseProducts(),
+        fetchGroupPickups(),
         fetchImpactMetrics(),
         initSession()
       ]);
@@ -562,7 +594,7 @@ export function useWasteApp() {
   // ============================================================================
   function requireAuth(
     actionName: string,
-    action?: { type: 'contact_listing' | 'create_listing' | 'follow_supplier' | 'submit_report'; payload?: any }
+    action?: { type: 'contact_listing' | 'open_post' | 'open_report' | 'follow_supplier' | 'submit_report' | 'join_pickup' | 'create_pickup'; payload?: any }
   ): boolean {
     if (!isAuthenticated.value) {
       authModalMessage.value = `Silakan masuk dengan OTP Email untuk ${actionName}.`;
@@ -575,15 +607,32 @@ export function useWasteApp() {
     return true;
   }
 
-  function executePendingAction() {
+  async function executePendingAction() {
     if (!pendingContextualAction.value) return;
     const action = pendingContextualAction.value;
     pendingContextualAction.value = null;
 
     if (action.type === 'contact_listing' && action.payload) {
-      contactSupplierViaWa(action.payload.listing, action.payload.jumlah);
+      await contactSupplierViaWa(action.payload.listing, action.payload.jumlah);
     } else if (action.type === 'follow_supplier' && action.payload) {
-      toggleFollowSupplier(action.payload.supplierId);
+      await toggleFollowSupplier(action.payload.supplierId);
+    } else if (action.type === 'open_post' || action.type === 'open_report') {
+      completedContextualAction.value = {
+        type: action.type,
+        payload: action.payload,
+        sequence: ++contextualActionSequence
+      };
+    } else if (action.type === 'submit_report' && action.payload) {
+      const result = await submitReport(action.payload);
+      if (result.success) {
+        completedContextualAction.value = { type: action.type, sequence: ++contextualActionSequence };
+      }
+    } else if (action.type === 'join_pickup' && action.payload) {
+      const result = await joinGroupPickup(action.payload.pickupId, action.payload.volume, action.payload.catatan);
+      showToast(result.message, result.success ? 'success' : 'error');
+    } else if (action.type === 'create_pickup' && action.payload) {
+      const result = await createGroupPickup(action.payload);
+      showToast(result.message, result.success ? 'success' : 'error');
     }
   }
 
@@ -591,7 +640,7 @@ export function useWasteApp() {
   // AUTENTIKASI OTP EMAIL (U1)
   // ============================================================================
   async function sendOtpEmail(email: string) {
-    if (isSupabaseConfigured && supabase) {
+    if (!isDemoModeDefault && isSupabaseConfigured && supabase) {
       try {
         const { error } = await supabase.auth.signInWithOtp({
           email,
@@ -602,14 +651,15 @@ export function useWasteApp() {
         if (error) throw error;
         return { success: true };
       } catch (err: any) {
-        console.warn('Gagal kirim OTP Supabase, lanjut mode demo:', err.message);
+        throw new Error(err.message || 'Gagal mengirim kode OTP.');
       }
     }
+    if (!isDemoModeDefault) throw new Error('Supabase belum dikonfigurasi untuk autentikasi.');
     return { success: true };
   }
 
   async function verifyOtp(email: string, code: string) {
-    if (isSupabaseConfigured && supabase) {
+    if (!isDemoModeDefault && isSupabaseConfigured && supabase) {
       try {
         const { data, error } = await supabase.auth.verifyOtp({
           email,
@@ -625,7 +675,12 @@ export function useWasteApp() {
             .single();
 
           if (profile) {
-            currentUser.value = profile;
+            currentUser.value = { ...profile, email_terverifikasi: true } as UserProfile;
+            const { error: emailVerificationError } = await supabase
+              .from('profiles')
+              .update({ email_terverifikasi: true })
+              .eq('id', data.user.id);
+            if (emailVerificationError) throw emailVerificationError;
           } else {
             currentUser.value = {
               id: data.user.id,
@@ -639,16 +694,22 @@ export function useWasteApp() {
             };
             isProfileModalOpen.value = true;
           }
+          const verifiedUser = currentUser.value;
+          if (verifiedUser) {
+            const profileIndex = profiles.value.findIndex((item) => item.id === verifiedUser.id);
+            if (profileIndex === -1) profiles.value.push(verifiedUser);
+            else profiles.value[profileIndex] = verifiedUser;
+          }
           isAuthModalOpen.value = false;
           executePendingAction();
           return { success: true };
         }
       } catch (err: any) {
-        console.warn('Verifikasi Supabase fallback ke demo:', err.message);
+        throw new Error(err.message || 'Kode OTP tidak valid.');
       }
     }
 
-    if (code === '123456' || code.length === 6) {
+    if (isDemoModeDefault && code === '123456') {
       if (email.includes('admin')) {
         currentUser.value = { ...MOCK_ADMIN_USER, email };
       } else if (email.includes('jamur') || email.includes('pencari')) {
@@ -666,7 +727,7 @@ export function useWasteApp() {
 
   function loginAs(type: 'admin' | 'regular' | 'seeker' | 'suspended') {
     if (!isDemoModeDefault) {
-      alert('Tombol demo hanya aktif pada mode demo (VITE_DEMO_MODE=true). Silakan masuk dengan OTP Email untuk proyek nyata.');
+      showToast('Tombol demo hanya aktif pada mode demo (VITE_DEMO_MODE=true). Silakan masuk dengan OTP Email untuk proyek nyata.');
       return;
     }
 
@@ -682,12 +743,16 @@ export function useWasteApp() {
   async function logout() {
     if (!isDemoModeDefault && isSupabaseConfigured && supabase) {
       try {
-        await supabase.auth.signOut();
+        const { error } = await supabase.auth.signOut();
+        if (error) throw error;
       } catch (err: any) {
         console.warn('Gagal logout Supabase:', err.message);
+        showToast(`Logout gagal: ${err.message}`, 'error');
+        return false;
       }
     }
     currentUser.value = null;
+    return true;
   }
 
   async function updateProfile(data: Partial<UserProfile>) {
@@ -700,6 +765,8 @@ export function useWasteApp() {
           .update({
             nama_tampilan: data.nama_tampilan || currentUser.value.nama_tampilan,
             nama_toko_profesi: data.nama_toko_profesi !== undefined ? data.nama_toko_profesi : currentUser.value.nama_toko_profesi,
+            area_kota: data.area_kota !== undefined ? data.area_kota : currentUser.value.area_kota,
+            jenis_usaha: data.jenis_usaha !== undefined ? data.jenis_usaha : currentUser.value.jenis_usaha,
             no_wa: data.no_wa || currentUser.value.no_wa,
             foto: data.foto || currentUser.value.foto,
             diperbarui_pada: new Date().toISOString()
@@ -707,7 +774,7 @@ export function useWasteApp() {
           .eq('id', currentUser.value.id);
 
         if (error) {
-          alert('Gagal memperbarui profil: ' + error.message);
+          showToast('Gagal memperbarui profil: ' + error.message);
           return false;
         }
       } catch (err: any) {
@@ -725,6 +792,10 @@ export function useWasteApp() {
       foto: data.foto || currentUser.value.foto,
       diperbarui_pada: new Date().toISOString()
     };
+    const updatedUser = currentUser.value;
+    const profileIndex = profiles.value.findIndex((profile) => profile.id === updatedUser.id);
+    if (profileIndex === -1) profiles.value.push(updatedUser);
+    else profiles.value[profileIndex] = updatedUser;
     isProfileModalOpen.value = false;
     return true;
   }
@@ -753,6 +824,14 @@ export function useWasteApp() {
         });
         if (error) throw error;
         await fetchUserData(currentUser.value.id);
+        const { error: verifyLocationError } = await supabase
+          .from('profiles')
+          .update({ lokasi_terverifikasi: true })
+          .eq('id', currentUser.value.id);
+        if (verifyLocationError) throw verifyLocationError;
+        currentUser.value.lokasi_terverifikasi = true;
+        const verifiedProfileIndex = profiles.value.findIndex((profile) => profile.id === currentUser.value?.id);
+        if (verifiedProfileIndex !== -1) profiles.value[verifiedProfileIndex] = currentUser.value;
         const loc = userLocations.value.find((l) => l.slot_nomor === slotNomor);
         if (loc) return loc;
       } catch (err: any) {
@@ -779,20 +858,33 @@ export function useWasteApp() {
     } else {
       userLocations.value.push(updatedLoc);
     }
+    currentUser.value.lokasi_terverifikasi = true;
+    const profileIndex = profiles.value.findIndex((profile) => profile.id === currentUser.value?.id);
+    if (profileIndex === -1) profiles.value.push(currentUser.value);
+    else profiles.value[profileIndex] = currentUser.value;
 
     return updatedLoc;
   }
 
-  function deleteAccount(): boolean {
+  async function deleteAccount(): Promise<boolean> {
     if (!currentUser.value) return false;
     const uid = currentUser.value.id;
+    if (!isDemoModeDefault && isSupabaseConfigured && supabase) {
+      const { error } = await supabase.rpc('delete_my_account');
+      if (error) {
+        showToast(`Akun gagal dihapus: ${error.message}`, 'error');
+        return false;
+      }
+      await supabase.auth.signOut();
+    }
     listings.value = listings.value.filter((l) => l.user_id !== uid);
     deals.value = deals.value.filter((d) => d.pencari_id !== uid && d.pemasok_id !== uid);
     follows.value = follows.value.filter((f) => f.follower_id !== uid && f.supplier_id !== uid);
     notifications.value = notifications.value.filter((n) => n.user_id !== uid);
     userLocations.value = userLocations.value.filter((loc) => loc.user_id !== uid);
+    profiles.value = profiles.value.filter((profile) => profile.id !== uid);
     currentUser.value = null;
-    alert('Akun dan seluruh data Anda telah berhasil dihapus permanen sesuai UU PDP.');
+    showToast('Akun dan data profil berhasil dihapus.', 'success');
     return true;
   }
 
@@ -818,34 +910,37 @@ export function useWasteApp() {
       return { success: false, message: 'Harap masuk terlebih dahulu.' };
     }
 
-    if (myActiveListingsCount.value >= 10) {
-      alert('Batas Maksimal Tercapai: Setiap akun dibatasi maksimal 10 postingan aktif sekaligus.');
-      return { success: false, message: 'Maksimal 10 postingan aktif.' };
+    const activeLimit = currentUser.value!.jumlah_transaksi_selesai > 0 ? 10 : 3;
+    if (myActiveListingsCount.value >= activeLimit) {
+      const message = `Batas listing aktif akun Anda adalah ${activeLimit}. Selesaikan transaksi terkonfirmasi untuk meningkatkan batas.`;
+      showToast(message, 'error');
+      return { success: false, message };
     }
 
     const cat = categories.value.find((c) => c.id === data.category_id);
     if (!cat || !cat.boleh_diposting) {
-      alert('Kategori sisa ini dilarang diposting di platform TemuUsaha.');
+      showToast('Kategori sisa ini dilarang diposting di platform TemuUsaha.');
       return { success: false, message: 'Kategori terlarang.' };
     }
 
     if (!data.foto_urls || data.foto_urls.length < 1 || data.foto_urls.length > 3) {
-      alert('Wajib melampirkan minimal 1 dan maksimal 3 foto sisa.');
+      showToast('Wajib melampirkan minimal 1 dan maksimal 3 foto sisa.');
       return { success: false, message: 'Foto harus 1-3.' };
     }
 
     if (!isDemoModeDefault && isSupabaseConfigured && supabase) {
       try {
-        // 1. Cek batas 10 postingan aktif di server
+        // 1. Cek batas listing aktif di server
         const { count: activeCount } = await supabase
           .from('listings')
           .select('*', { count: 'exact', head: true })
           .eq('user_id', currentUser.value!.id)
           .eq('status', 'aktif');
 
-        if ((activeCount || 0) >= 10) {
-          alert('Batas Maksimal Tercapai: Setiap akun dibatasi maksimal 10 postingan aktif sekaligus.');
-          return { success: false, message: 'Maksimal 10 postingan aktif.' };
+        if ((activeCount || 0) >= activeLimit) {
+          const message = `Batas listing aktif akun Anda adalah ${activeLimit}. Selesaikan transaksi terkonfirmasi untuk meningkatkan batas.`;
+          showToast(message, 'error');
+          return { success: false, message };
         }
 
         // 2. Unggah foto ke storage bucket waste-images (folder: listings/<user_id>/)
@@ -884,7 +979,7 @@ export function useWasteApp() {
         });
 
         if (insertErr) {
-          alert('Gagal mengunggah postingan: ' + insertErr.message);
+          showToast('Gagal mengunggah postingan: ' + insertErr.message);
           return { success: false, message: insertErr.message };
         }
 
@@ -893,7 +988,7 @@ export function useWasteApp() {
         await fetchUserData(currentUser.value!.id);
         return { success: true };
       } catch (err: any) {
-        alert('Error saat mengunggah: ' + err.message);
+        showToast('Error saat mengunggah: ' + err.message);
         return { success: false, message: err.message };
       }
     }
@@ -977,20 +1072,23 @@ export function useWasteApp() {
     return { success: true };
   }
 
-  function updateListing(
+  async function updateListing(
     id: string,
-    updates: Partial<Pick<WasteListing, 'judul' | 'deskripsi' | 'stok' | 'status' | 'nominal_harga' | 'keterangan_barter'>>
-  ) {
+    updates: Partial<Pick<WasteListing, 'judul' | 'deskripsi' | 'stok' | 'status' | 'nominal_harga' | 'keterangan_barter' | 'dibuat_pada' | 'masa_tayang_jam'>>
+  ): Promise<boolean> {
     const item = listings.value.find((l) => l.id === id);
     if (!item) return false;
-    Object.assign(item, updates, { diperbarui_pada: new Date().toISOString() });
 
     if (!isDemoModeDefault && isSupabaseConfigured && supabase) {
-      supabase.from('listings').update(updates).eq('id', id).then(() => {
-        fetchPublicListings();
-      });
+      const { error } = await supabase.from('listings').update(updates).eq('id', id);
+      if (error) {
+        showToast(`Perubahan listing gagal disimpan: ${error.message}`, 'error');
+        return false;
+      }
     }
 
+    Object.assign(item, updates, { diperbarui_pada: new Date().toISOString() });
+    await fetchPublicListings();
     return true;
   }
 
@@ -1001,7 +1099,13 @@ export function useWasteApp() {
   async function contactSupplierViaWa(
     listing: WasteListing,
     requestedQty: number = 1
-  ): Promise<{ success: boolean; waUrl?: string }> {
+  ): Promise<{
+    success: boolean;
+    waUrl?: string;
+    alamatPresisi?: string;
+    latitude?: number;
+    longitude?: number;
+  }> {
     if (
       !requireAuth('menghubungi pemasok via WhatsApp', {
         type: 'contact_listing',
@@ -1012,10 +1116,24 @@ export function useWasteApp() {
     }
 
     if (currentUser.value?.id === listing.user_id) {
-      alert('Ini adalah postingan Anda sendiri.');
+      showToast('Ini adalah postingan Anda sendiri.');
+      return { success: false };
+    }
+    if (!Number.isFinite(requestedQty) || requestedQty <= 0 || requestedQty > listing.stok) {
+      showToast(`Jumlah harus lebih dari 0 dan tidak melebihi stok ${listing.stok} ${listing.satuan}.`, 'error');
       return { success: false };
     }
 
+    const waWindow = window.open('about:blank', '_blank');
+    if (!waWindow) {
+      showToast('Izinkan pop-up untuk membuka WhatsApp dan mencatat kontak.', 'error');
+      return { success: false };
+    }
+
+    let alamatPresisi: string | undefined;
+    let latitude: number | undefined;
+    let longitude: number | undefined;
+    let waNumber = (listing.no_wa || '').replace(/\D/g, '');
     if (!isDemoModeDefault && isSupabaseConfigured && supabase) {
       // 1. Cek batas 5 transaksi berjalan khusus pencari di server
       const { count: seekerActiveDeals } = await supabase
@@ -1025,7 +1143,8 @@ export function useWasteApp() {
         .in('status', ['berjalan', 'menunggu_otomatis']);
 
       if ((seekerActiveDeals || 0) >= 5) {
-        alert('Batas Transaksi Berjalan: Anda telah memiliki 5 transaksi aktif yang belum diselesaikan.');
+        waWindow.close();
+        showToast('Batas Transaksi Berjalan: Anda telah memiliki 5 transaksi aktif yang belum diselesaikan.');
         return { success: false };
       }
 
@@ -1047,15 +1166,29 @@ export function useWasteApp() {
           status: 'berjalan'
         });
         if (dealErr) {
-          alert('Gagal memulai transaksi: ' + dealErr.message);
+          waWindow.close();
+          showToast('Gagal memulai transaksi: ' + dealErr.message);
           return { success: false };
         }
         await fetchUserData(currentUser.value!.id);
       }
+      const { data: contactDetails, error: contactError } = await supabase
+        .rpc('get_supplier_contact_details', { p_listing_id: listing.id });
+      if (contactError) {
+        waWindow.close();
+        showToast('Gagal memuat detail kontak pemasok: ' + contactError.message, 'error');
+        return { success: false };
+      }
+      const details = contactDetails?.[0];
+      waNumber = (details?.no_wa || '').replace(/\D/g, '');
+      alamatPresisi = details?.alamat_presisi || undefined;
+      latitude = details?.latitude ?? undefined;
+      longitude = details?.longitude ?? undefined;
     } else {
       // Mode Demo
       if (myActiveDeals.value.length >= 5) {
-        alert('Batas Transaksi Berjalan: Anda telah memiliki 5 transaksi aktif yang belum diselesaikan.');
+        waWindow.close();
+        showToast('Batas Transaksi Berjalan: Anda telah memiliki 5 transaksi aktif yang belum diselesaikan.');
         return { success: false };
       }
 
@@ -1077,7 +1210,7 @@ export function useWasteApp() {
           pencari_wa: currentUser.value!.no_wa,
           pemasok_id: listing.user_id,
           pemasok_nama: listing.nama_tampilan,
-          pemasok_wa: listing.no_wa || '6281234567001',
+          pemasok_wa: listing.no_wa || '',
           jumlah_diminta: requestedQty,
           satuan: listing.satuan,
           berat_per_satuan_kg: listing.berat_per_satuan_kg,
@@ -1100,7 +1233,13 @@ export function useWasteApp() {
       }
     }
 
-    const waNumber = (listing.no_wa || '6281234567001').replace(/\D/g, '');
+    if (waNumber.startsWith('0')) waNumber = `62${waNumber.slice(1)}`;
+    else if (waNumber.startsWith('8')) waNumber = `62${waNumber}`;
+    if (!waNumber) {
+      waWindow.close();
+      showToast('Nomor WhatsApp pemasok belum tersedia.', 'error');
+      return { success: false };
+    }
     const priceText =
       listing.jenis_harga === 'gratis'
         ? 'Gratis'
@@ -1116,8 +1255,8 @@ Perkiraan jarak kita: ${listing.jarak_teks || 'dekat'}.
 Apakah masih tersedia untuk saya ambil? Terima kasih.`;
 
     const url = `https://wa.me/${waNumber}?text=${encodeURIComponent(text)}`;
-    window.open(url, '_blank');
-    return { success: true, waUrl: url };
+    waWindow.location.href = url;
+    return { success: true, waUrl: url, alamatPresisi, latitude, longitude };
   }
 
   // Konfirmasi penyelesaian transaksi
@@ -1155,7 +1294,7 @@ Apakah masih tersedia untuk saya ambil? Terima kasih.`;
 
         const { error } = await supabase.from('deals').update(updateData).eq('id', dealId);
         if (error) {
-          alert('Gagal mengonfirmasi transaksi: ' + error.message);
+          showToast('Gagal mengonfirmasi transaksi: ' + error.message);
           return false;
         }
 
@@ -1164,7 +1303,7 @@ Apakah masih tersedia untuk saya ambil? Terima kasih.`;
         await fetchImpactMetrics();
         return true;
       } catch (err: any) {
-        alert('Error saat konfirmasi: ' + err.message);
+        showToast('Error saat konfirmasi: ' + err.message);
         return false;
       }
     }
@@ -1273,14 +1412,14 @@ Apakah masih tersedia untuk saya ambil? Terima kasih.`;
         }).eq('id', dealId);
 
         if (error) {
-          alert('Gagal mengajukan aduan: ' + error.message);
+          showToast('Gagal mengajukan aduan: ' + error.message);
           return false;
         }
         await fetchUserData(currentUser.value!.id);
-        alert('Aduan Anda telah diajukan ke panel admin. Admin akan meninjau dan memutuskan status transaksi ini.');
+        showToast('Aduan Anda telah diajukan ke panel admin. Admin akan meninjau dan memutuskan status transaksi ini.');
         return true;
       } catch (err: any) {
-        alert('Error saat mengajukan aduan: ' + err.message);
+        showToast('Error saat mengajukan aduan: ' + err.message);
         return false;
       }
     }
@@ -1304,7 +1443,7 @@ Apakah masih tersedia untuk saya ambil? Terima kasih.`;
       dibuat_pada: new Date().toISOString()
     });
 
-    alert('Aduan Anda telah diajukan ke panel admin. Admin akan meninjau dan memutuskan status transaksi ini.');
+    showToast('Aduan Anda telah diajukan ke panel admin. Admin akan meninjau dan memutuskan status transaksi ini.');
     return true;
   }
 
@@ -1316,13 +1455,13 @@ Apakah masih tersedia untuk saya ambil? Terima kasih.`;
       try {
         const { error } = await supabase.from('deals').update({ status: 'batal' }).eq('id', dealId);
         if (error) {
-          alert('Gagal membatalkan transaksi: ' + error.message);
+          showToast('Gagal membatalkan transaksi: ' + error.message);
           return false;
         }
         await fetchUserData(currentUser.value!.id);
         return true;
       } catch (err: any) {
-        alert('Error saat membatalkan transaksi: ' + err.message);
+        showToast('Error saat membatalkan transaksi: ' + err.message);
         return false;
       }
     }
@@ -1355,7 +1494,7 @@ Apakah masih tersedia untuk saya ambil? Terima kasih.`;
     }
 
     if (currentUser.value?.id === supplierId) {
-      alert('Anda tidak dapat mengikuti akun Anda sendiri.');
+      showToast('Anda tidak dapat mengikuti akun Anda sendiri.');
       return false;
     }
 
@@ -1435,12 +1574,12 @@ Apakah masih tersedia untuk saya ambil? Terima kasih.`;
     catatan: string;
     foto_bukti: string; // Wajib foto bukti!
   }): Promise<{ success: boolean; message?: string }> {
-    if (!requireAuth('mengirimkan laporan pengaduan')) {
+    if (!requireAuth('mengirimkan laporan pengaduan', { type: 'submit_report', payload: data })) {
       return { success: false, message: 'Harap masuk terlebih dahulu.' };
     }
 
     if (!data.foto_bukti || data.foto_bukti.trim() === '') {
-      alert('Laporan Wajib Foto: Anda wajib melampirkan foto bukti barang / tempat untuk diverifikasi admin.');
+      showToast('Laporan Wajib Foto: Anda wajib melampirkan foto bukti barang / tempat untuk diverifikasi admin.');
       return { success: false, message: 'Foto bukti wajib dilampirkan.' };
     }
 
@@ -1456,7 +1595,7 @@ Apakah masih tersedia untuk saya ambil? Terima kasih.`;
           .maybeSingle();
 
         if (existing) {
-          alert('Anda sudah pernah mengirimkan laporan untuk target ini. Tim pengawas sedang meninjaunya.');
+          showToast('Anda sudah pernah mengirimkan laporan untuk target ini. Tim pengawas sedang meninjaunya.');
           return { success: false, message: 'Sudah pernah dilaporkan.' };
         }
 
@@ -1484,15 +1623,15 @@ Apakah masih tersedia untuk saya ambil? Terima kasih.`;
         });
 
         if (repErr) {
-          alert('Gagal mengirimkan laporan: ' + repErr.message);
+          showToast('Gagal mengirimkan laporan: ' + repErr.message);
           return { success: false, message: repErr.message };
         }
 
         await fetchUserData(currentUser.value!.id);
-        alert('Laporan berhasil dikirim beserta foto bukti. Tim admin akan menindaklanjuti.');
+        showToast('Laporan berhasil dikirim beserta foto bukti. Tim admin akan menindaklanjuti.');
         return { success: true };
       } catch (err: any) {
-        alert('Error saat mengirim laporan: ' + err.message);
+        showToast('Error saat mengirim laporan: ' + err.message);
         return { success: false, message: err.message };
       }
     }
@@ -1506,7 +1645,7 @@ Apakah masih tersedia untuk saya ambil? Terima kasih.`;
     );
 
     if (existing) {
-      alert('Anda sudah pernah mengirimkan laporan untuk target ini. Tim pengawas sedang meninjaunya.');
+      showToast('Anda sudah pernah mengirimkan laporan untuk target ini. Tim pengawas sedang meninjaunya.');
       return { success: false, message: 'Sudah pernah dilaporkan.' };
     }
 
@@ -1528,7 +1667,7 @@ Apakah masih tersedia untuk saya ambil? Terima kasih.`;
 
     reports.value.unshift(newReport);
     impactMetrics.value.total_laporan_terbuka += 1;
-    alert('Laporan berhasil dikirim beserta foto bukti. Tim admin akan menindaklanjuti.');
+    showToast('Laporan berhasil dikirim beserta foto bukti. Tim admin akan menindaklanjuti.');
     return { success: true };
   }
 
@@ -1580,6 +1719,106 @@ Apakah masih tersedia untuk saya ambil? Terima kasih.`;
     });
   }
 
+  async function adminUpdateCategory(
+    categoryId: string,
+    changes: { boleh_diposting?: boolean; faktor_ke_kg?: number }
+  ): Promise<boolean> {
+    if (!isAdmin.value) return false;
+    if (
+      changes.faktor_ke_kg !== undefined &&
+      (!Number.isFinite(changes.faktor_ke_kg) || changes.faktor_ke_kg <= 0)
+    ) {
+      showToast('Faktor ke kg harus berupa angka lebih besar dari 0.', 'error');
+      return false;
+    }
+
+    if (!isDemoModeDefault && isSupabaseConfigured && supabase) {
+      const { error } = await supabase.from('waste_categories').update(changes).eq('id', categoryId);
+      if (error) {
+        showToast(`Gagal memperbarui kategori: ${error.message}`, 'error');
+        return false;
+      }
+      const { error: auditError } = await supabase.from('admin_actions').insert({
+        admin_id: currentUser.value!.id,
+        aksi: 'perbarui_kategori',
+        target_type: 'waste_category',
+        target_id: categoryId,
+        alasan: JSON.stringify(changes)
+      });
+      if (auditError) {
+        showToast(`Kategori tersimpan, tetapi gagal mencatat audit: ${auditError.message}`, 'error');
+        return false;
+      }
+      await fetchCategories();
+      await fetchUserData(currentUser.value!.id);
+      return true;
+    }
+
+    const category = categories.value.find((item) => item.id === categoryId);
+    if (!category) return false;
+    Object.assign(category, changes);
+    recordAdminAction('perbarui_kategori', 'waste_category', categoryId, JSON.stringify(changes));
+    return true;
+  }
+
+  async function adminDeleteListing(listingId: string, reason: string): Promise<{ success: boolean; message?: string }> {
+    if (!isAdmin.value) return { success: false, message: 'Akses admin diperlukan.' };
+    if (deals.value.some((deal) => deal.listing_id === listingId)) {
+      return { success: false, message: 'Listing memiliki riwayat transaksi dan tidak dapat dihapus.' };
+    }
+
+    if (!isDemoModeDefault && isSupabaseConfigured && supabase) {
+      const { count, error: countError } = await supabase
+        .from('deals')
+        .select('id', { count: 'exact', head: true })
+        .eq('listing_id', listingId);
+      if (countError) return { success: false, message: countError.message };
+      if ((count || 0) > 0) return { success: false, message: 'Listing memiliki riwayat transaksi dan tidak dapat dihapus.' };
+
+      const { error: auditError } = await supabase.from('admin_actions').insert({
+        admin_id: currentUser.value!.id,
+        aksi: 'hapus_listing',
+        target_type: 'listing',
+        target_id: listingId,
+        alasan: reason
+      });
+      if (auditError) return { success: false, message: auditError.message };
+      const { error } = await supabase.from('listings').delete().eq('id', listingId);
+      if (error) return { success: false, message: error.message };
+      await fetchUserData(currentUser.value!.id);
+    } else {
+      listings.value = listings.value.filter((listing) => listing.id !== listingId);
+      recordAdminAction('hapus_listing', 'listing', listingId, reason);
+    }
+    return { success: true };
+  }
+
+  async function adminDeleteShowcaseProduct(productId: string, reason: string): Promise<boolean> {
+    if (!isAdmin.value) return false;
+    if (!isDemoModeDefault && isSupabaseConfigured && supabase) {
+      const { error: auditError } = await supabase.from('admin_actions').insert({
+        admin_id: currentUser.value!.id,
+        aksi: 'hapus_produk_etalase',
+        target_type: 'product',
+        target_id: productId,
+        alasan: reason
+      });
+      if (auditError) {
+        showToast(`Gagal mencatat penghapusan: ${auditError.message}`, 'error');
+        return false;
+      }
+      const { error } = await supabase.from('showcase_products').delete().eq('id', productId);
+      if (error) {
+        showToast(`Gagal menghapus produk: ${error.message}`, 'error');
+        return false;
+      }
+    } else {
+      recordAdminAction('hapus_produk_etalase', 'product', productId, reason);
+    }
+    showcaseProducts.value = showcaseProducts.value.filter((product) => product.id !== productId);
+    return true;
+  }
+
   async function adminModerateListing(listingId: string, action: 'sembunyikan' | 'pulihkan', writtenReason: string) {
     if (!isAdmin.value) return false;
     const l = listings.value.find((item) => item.id === listingId);
@@ -1619,6 +1858,41 @@ Apakah masih tersedia untuk saya ambil? Terima kasih.`;
   async function adminResolveReport(reportId: string, decision: 'selesai' | 'diabaikan', actionNote: string) {
     if (!isAdmin.value) return false;
     const r = reports.value.find((item) => item.id === reportId);
+
+    if (!isDemoModeDefault && isSupabaseConfigured && supabase) {
+      try {
+        const { error: reportError } = await supabase.from('reports').update({
+          status: decision,
+          tindakan_admin: actionNote,
+          ditangani_oleh: currentUser.value!.id,
+          ditangani_pada: new Date().toISOString()
+        }).eq('id', reportId);
+        if (reportError) throw reportError;
+
+        if (decision === 'selesai' && r?.target_type === 'profile') {
+          const { error: badgeError } = await supabase
+            .from('profiles')
+            .update({ lokasi_terverifikasi: false })
+            .eq('id', r.target_id);
+          if (badgeError) throw badgeError;
+        }
+
+        const { error: auditError } = await supabase.from('admin_actions').insert({
+          admin_id: currentUser.value!.id,
+          aksi: `putuskan_laporan_${decision}`,
+          target_type: 'report',
+          target_id: reportId,
+          alasan: actionNote || 'Pemeriksaan laporan oleh admin'
+        });
+        if (auditError) throw auditError;
+        await fetchUserData(currentUser.value!.id);
+        return true;
+      } catch (err: any) {
+        console.warn('Gagal menyelesaikan laporan di Supabase:', err.message);
+        return false;
+      }
+    }
+
     if (r) {
       r.status = decision;
       r.tindakan_admin = actionNote;
@@ -1626,28 +1900,9 @@ Apakah masih tersedia untuk saya ambil? Terima kasih.`;
       r.ditangani_pada = new Date().toISOString();
     }
 
-    if (!isDemoModeDefault && isSupabaseConfigured && supabase) {
-      try {
-        await supabase.from('reports').update({
-          status: decision,
-          tindakan_admin: actionNote,
-          ditangani_oleh: currentUser.value!.id,
-          ditangani_pada: new Date().toISOString()
-        }).eq('id', reportId);
-
-        await supabase.from('admin_actions').insert({
-          admin_id: currentUser.value!.id,
-          aksi: `putuskan_laporan_${decision}`,
-          target_type: 'report',
-          target_id: reportId,
-          alasan: actionNote || 'Pemeriksaan laporan oleh admin'
-        });
-        await fetchUserData(currentUser.value!.id);
-        return true;
-      } catch (err: any) {
-        console.warn('Gagal menyelesaikan laporan di Supabase:', err.message);
-        return false;
-      }
+    if (decision === 'selesai' && r?.target_type === 'profile') {
+      const target = profiles.value.find((profile) => profile.id === r.target_id);
+      if (target) target.lokasi_terverifikasi = false;
     }
 
     recordAdminAction(
@@ -1681,7 +1936,8 @@ Apakah masih tersedia untuk saya ambil? Terima kasih.`;
     mandatoryReason: string
   ) {
     if (!isAdmin.value) return false;
-    const user = INITIAL_PROFILES.find((p) => p.id === targetUserId);
+    const user = profiles.value.find((p) => p.id === targetUserId) ||
+      INITIAL_PROFILES.find((p) => p.id === targetUserId);
     if (user) {
       user.status_akun = sanction;
       user.alasan_sanksi = mandatoryReason;
@@ -1807,7 +2063,10 @@ Apakah masih tersedia untuk saya ambil? Terima kasih.`;
     deskripsi?: string;
   }): Promise<{ success: boolean; message: string; product?: ShowcaseProduct }> {
     if (!currentUser.value) {
-      requireAuth('Masuk terlebih dahulu untuk menambahkan produk karya ke Etalase.');
+      requireAuth('Masuk terlebih dahulu untuk menambahkan produk karya ke Etalase.', {
+        type: 'open_post',
+        payload: { mode: 'etalase' }
+      });
       return { success: false, message: 'Harus login terlebih dahulu.' };
     }
 
@@ -1816,6 +2075,9 @@ Apakah masih tersedia untuk saya ambil? Terima kasih.`;
     }
 
     const newId = 'p' + Date.now().toString(16).padStart(31, '0').slice(0, 31);
+    let photoUrl = payload.foto_produk;
+    if (!photoUrl) return { success: false, message: 'Foto produk wajib dipilih.' };
+
     const newProduct: ShowcaseProduct = {
       id: newId,
       owner_id: currentUser.value.id,
@@ -1831,7 +2093,7 @@ Apakah masih tersedia untuk saya ambil? Terima kasih.`;
       harga: Math.max(0, Number(payload.harga)),
       satuan_jual: payload.satuan_jual.trim() || 'pcs',
       min_order: Math.max(1, Number(payload.min_order) || 1),
-      foto_produk: payload.foto_produk,
+      foto_produk: photoUrl,
       deskripsi: payload.deskripsi?.trim() || '',
       status: 'aktif',
       dibuat_pada: new Date().toISOString()
@@ -1839,6 +2101,15 @@ Apakah masih tersedia untuk saya ambil? Terima kasih.`;
 
     if (!isDemoModeDefault && isSupabaseConfigured && supabase) {
       try {
+        if (photoUrl.startsWith('data:') || photoUrl.startsWith('blob:')) {
+          const upload = await uploadImageToWasteStorage(
+            photoUrl,
+            `showcase/${currentUser.value.id}/${Date.now()}.jpg`
+          );
+          if (!upload.url) throw upload.error || new Error('Foto produk gagal diunggah.');
+          photoUrl = upload.url;
+          newProduct.foto_produk = photoUrl;
+        }
         const { data, error } = await supabase
           .from('showcase_products')
           .insert({
@@ -1849,7 +2120,7 @@ Apakah masih tersedia untuk saya ambil? Terima kasih.`;
             harga: newProduct.harga,
             satuan_jual: newProduct.satuan_jual,
             min_order: newProduct.min_order,
-            foto_produk: newProduct.foto_produk,
+            foto_produk: photoUrl,
             deskripsi: newProduct.deskripsi,
             status: 'aktif'
           })
@@ -1869,29 +2140,47 @@ Apakah masih tersedia untuk saya ambil? Terima kasih.`;
   }
 
   async function updateShowcaseProductStatus(productId: string, status: StatusShowcase) {
-    const idx = showcaseProducts.value.findIndex(p => p.id === productId);
-    if (idx !== -1) {
-      showcaseProducts.value[idx].status = status;
-    }
     if (!isDemoModeDefault && isSupabaseConfigured && supabase) {
-      try {
-        await supabase.from('showcase_products').update({ status }).eq('id', productId);
-      } catch (err) {
-        console.warn('Gagal update status showcase product:', err);
+      const { error } = await supabase.from('showcase_products').update({ status }).eq('id', productId);
+      if (error) {
+        showToast(`Gagal memperbarui status produk: ${error.message}`, 'error');
+        return false;
       }
+      if (isAdmin.value) {
+        const { error: auditError } = await supabase.from('admin_actions').insert({
+          admin_id: currentUser.value!.id,
+          aksi: status === 'aktif' ? 'pulihkan_produk_etalase' : 'sembunyikan_produk_etalase',
+          target_type: 'product',
+          target_id: productId,
+          alasan: 'Moderasi produk Etalase Karya oleh admin'
+        });
+        if (auditError) {
+          showToast(`Produk diperbarui, tetapi gagal mencatat audit: ${auditError.message}`, 'error');
+          return false;
+        }
+      }
+    } else if (isAdmin.value) {
+      recordAdminAction(
+        status === 'aktif' ? 'pulihkan_produk_etalase' : 'sembunyikan_produk_etalase',
+        'product',
+        productId,
+        'Moderasi produk Etalase Karya oleh admin'
+      );
     }
+    const idx = showcaseProducts.value.findIndex(p => p.id === productId);
+    if (idx !== -1) showcaseProducts.value[idx].status = status;
     return true;
   }
 
   async function deleteShowcaseProduct(productId: string) {
-    showcaseProducts.value = showcaseProducts.value.filter(p => p.id !== productId);
     if (!isDemoModeDefault && isSupabaseConfigured && supabase) {
-      try {
-        await supabase.from('showcase_products').delete().eq('id', productId);
-      } catch (err) {
-        console.warn('Gagal hapus showcase product:', err);
+      const { error } = await supabase.from('showcase_products').delete().eq('id', productId);
+      if (error) {
+        showToast(`Gagal menghapus produk: ${error.message}`, 'error');
+        return false;
       }
     }
+    showcaseProducts.value = showcaseProducts.value.filter(p => p.id !== productId);
     return true;
   }
 
@@ -1970,11 +2259,17 @@ Apakah masih tersedia untuk saya ambil? Terima kasih.`;
     catatan_pribadi?: string;
   }): Promise<{ success: boolean; message: string; pickup?: GroupPickup }> {
     if (!currentUser.value) {
-      requireAuth('Masuk terlebih dahulu untuk membuka kloter patungan angkut.');
+      requireAuth('Masuk terlebih dahulu untuk membuka kloter patungan angkut.', { type: 'create_pickup', payload });
       return { success: false, message: 'Harus login terlebih dahulu.' };
     }
 
-    const listing = listings.value.find(l => l.id === payload.listing_id);
+    const listing = listings.value.find(l => l.id === payload.listing_id && l.status === 'aktif');
+    const targetVolume = Number(payload.target_volume);
+    const personalVolume = Number(payload.volume_pribadi);
+    if (!listing || !Number.isFinite(targetVolume) || !Number.isFinite(personalVolume) ||
+      targetVolume <= 0 || personalVolume <= 0 || personalVolume > targetVolume || targetVolume > listing.stok) {
+      return { success: false, message: 'Target dan alokasi pribadi harus valid serta tidak melebihi stok listing.' };
+    }
     const newId = 'g' + Date.now().toString(16).padStart(31, '0').slice(0, 31);
     const memberId = 'm' + Date.now().toString(16).padStart(31, '0').slice(0, 31);
 
@@ -2005,7 +2300,7 @@ Apakah masih tersedia untuk saya ambil? Terima kasih.`;
       tanggal_rencana: payload.tanggal_rencana,
       area_kumpul: payload.area_kumpul.trim(),
       estimasi_patungan_per_orang: Math.max(0, Number(payload.estimasi_patungan_per_orang)),
-      status: 'terbuka',
+      status: Number(payload.volume_pribadi) >= Number(payload.target_volume) ? 'penuh' : 'terbuka',
       dibuat_pada: new Date().toISOString(),
       members: [creatorMember],
       is_joined: true
@@ -2033,12 +2328,13 @@ Apakah masih tersedia untuk saya ambil? Terima kasih.`;
         if (data) {
           newPickup.id = data.id;
           creatorMember.group_pickup_id = data.id;
-          await supabase.from('group_pickup_members').insert({
+          const { error: memberError } = await supabase.from('group_pickup_members').insert({
             group_pickup_id: data.id,
             user_id: currentUser.value.id,
             volume_diambil: payload.volume_pribadi,
             catatan: payload.catatan_pribadi
           });
+          if (memberError) throw memberError;
         }
       } catch (err: any) {
         console.warn('Gagal membuat kloter di Supabase:', err.message);
@@ -2052,12 +2348,19 @@ Apakah masih tersedia untuk saya ambil? Terima kasih.`;
 
   async function joinGroupPickup(pickupId: string, volume: number, catatan?: string) {
     if (!currentUser.value) {
-      requireAuth('Masuk terlebih dahulu untuk bergabung dalam kloter patungan.');
+      requireAuth('Masuk terlebih dahulu untuk bergabung dalam kloter patungan.', {
+        type: 'join_pickup',
+        payload: { pickupId, volume, catatan }
+      });
       return { success: false, message: 'Harus login terlebih dahulu.' };
     }
 
     const pickup = groupPickups.value.find(p => p.id === pickupId);
     if (!pickup) return { success: false, message: 'Kloter tidak ditemukan.' };
+    const remaining = pickup.target_volume - pickup.volume_terkumpul;
+    if (pickup.status !== 'terbuka' || !Number.isFinite(volume) || volume <= 0 || volume > remaining) {
+      return { success: false, message: `Volume harus lebih dari 0 dan tidak melebihi sisa kuota ${Math.max(0, remaining)} ${pickup.satuan}.` };
+    }
 
     if (pickup.members?.some(m => m.user_id === currentUser.value?.id)) {
       return { success: false, message: 'Anda sudah tergabung dalam kloter ini.' };
@@ -2106,7 +2409,27 @@ Apakah masih tersedia untuk saya ambil? Terima kasih.`;
   // =========================================================================
   function getStoreBySlug(slug: string): UserProfile | null {
     const cleanSlug = slug.toLowerCase().trim();
-    return INITIAL_PROFILES.find(p => p.slug_toko?.toLowerCase() === cleanSlug) || null;
+    return profiles.value.find((p) => p.slug_toko?.toLowerCase() === cleanSlug || p.id === cleanSlug) || null;
+  }
+
+  async function fetchStoreProfile(slug: string): Promise<void> {
+    if (isDemoModeDefault || !isSupabaseConfigured || !supabase) return;
+    const cleanSlug = decodeURIComponent(slug).trim();
+    const { data, error } = await supabase
+      .from('profiles')
+      .select('id,nama_tampilan,nama_toko_profesi,slug_toko,bio_toko,no_wa,foto,area_kota,jenis_usaha,peran_sistem,status_akun,jumlah_transaksi_selesai,dibuat_pada,email_terverifikasi,lokasi_terverifikasi')
+      .or(`slug_toko.eq.${cleanSlug},id.eq.${cleanSlug}`)
+      .eq('status_akun', 'aktif')
+      .maybeSingle();
+    if (error) {
+      showToast(`Gagal memuat profil toko: ${error.message}`, 'error');
+      return;
+    }
+    if (!data) return;
+    const profile = data as UserProfile;
+    const index = profiles.value.findIndex((item) => item.id === profile.id);
+    if (index === -1) profiles.value.push(profile);
+    else profiles.value[index] = { ...profiles.value[index], ...profile };
   }
 
   function getStoreProducts(ownerId: string): ShowcaseProduct[] {
@@ -2119,6 +2442,8 @@ Apakah masih tersedia untuk saya ambil? Terima kasih.`;
 
   return {
     currentUser,
+    profiles,
+    fetchPublicProfiles,
     isAuthenticated,
     isAdmin,
     isAccountSanctioned,
@@ -2177,6 +2502,9 @@ Apakah masih tersedia untuk saya ambil? Terima kasih.`;
     adminModerateListing,
     adminResolveReport,
     adminSanctionAccount,
+    adminUpdateCategory,
+    adminDeleteListing,
+    adminDeleteShowcaseProduct,
     cleanOldNotifications,
     fetchCategories,
     fetchEducationArticles,
@@ -2185,6 +2513,7 @@ Apakah masih tersedia untuk saya ambil? Terima kasih.`;
     fetchUserData,
     syncUserProfile,
     activeNavTab,
+    completedContextualAction,
     showcaseProducts,
     groupPickups,
     hppComparisons,
@@ -2197,6 +2526,7 @@ Apakah masih tersedia untuk saya ambil? Terima kasih.`;
     createGroupPickup,
     joinGroupPickup,
     getStoreBySlug,
+    fetchStoreProfile,
     getStoreProducts,
     getStoreListings
   };

@@ -131,6 +131,7 @@
 import { ref, computed } from 'vue';
 import { WasteListing, TargetLaporan } from '../types';
 import { useWasteApp } from '../composables/useWasteApp';
+import { showToast } from '../composables/useToast';
 
 const props = defineProps<{
   listing?: WasteListing | null;
@@ -171,7 +172,7 @@ function setSamplePhoto(url: string) {
 
 async function handleSubmit() {
   if (!fotoBukti.value) {
-    alert('Foto bukti wajib dilampirkan!');
+    showToast('Foto bukti wajib dilampirkan!');
     return;
   }
 

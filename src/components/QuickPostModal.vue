@@ -11,7 +11,7 @@
             <span>{{ postMode === 'bahan' ? 'Posting Bahan Sisa Usaha' : 'Tambah Produk Etalase Karya' }}</span>
           </h2>
           <p class="text-[11px] text-slate-500 font-medium">
-            {{ postMode === 'bahan' ? 'Salurkan sisa bernilai ke yang membutuhkan (Maksimal 10 postingan aktif)' : 'Pajang produk bernilai tambah buatan Anda untuk dipesan pembeli via WA' }}
+            {{ postMode === 'bahan' ? 'Salurkan sisa bernilai ke yang membutuhkan (maksimal 3 listing baru; 10 setelah transaksi terkonfirmasi)' : 'Pajang produk bernilai tambah buatan Anda untuk dipesan pembeli via WA' }}
           </p>
         </div>
         <button
@@ -132,7 +132,7 @@
 
             <!-- Tombol Tambah Contoh (Demo) -->
             <button
-              v-if="form.foto_urls.length < 3"
+              v-if="isDemoMode && form.foto_urls.length < 3"
               type="button"
               @click="addSamplePhoto"
               class="w-20 h-20 rounded-2xl border-2 border-dashed border-slate-300 hover:border-slate-500 bg-slate-50 hover:bg-slate-100 text-slate-500 flex flex-col items-center justify-center gap-1 transition"
@@ -435,22 +435,25 @@
           </label>
           <div class="flex items-center gap-3">
             <div class="w-20 h-20 rounded-2xl overflow-hidden bg-slate-100 border border-slate-200 shrink-0">
-              <img
+              <img v-if="showcaseForm.foto_produk"
                 :src="showcaseForm.foto_produk"
                 alt="Pratinjau Foto Produk"
                 class="w-full h-full object-cover"
               />
+              <div v-else class="flex h-full items-center justify-center text-xs text-slate-400">Belum ada foto</div>
             </div>
             <div class="flex-1 space-y-1">
-              <input
-                v-model="showcaseForm.foto_produk"
-                type="url"
-                required
-                placeholder="https://images.unsplash.com/..."
-                class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-xs outline-none focus:ring-2 focus:ring-emerald-600 min-h-[44px]"
-              />
+              <input ref="showcaseFileInputRef" type="file" accept="image/jpeg,image/png,image/webp" class="hidden" @change="handleShowcaseFileUpload">
+              <button type="button" @click="showcaseFileInputRef?.click()" :disabled="isProcessingImage"
+                class="min-h-11 rounded-xl border border-emerald-300 bg-emerald-50 px-3 text-xs font-bold text-emerald-900">
+                {{ isProcessingImage ? 'Memproses foto…' : 'Pilih Foto Produk' }}
+              </button>
+              <button v-if="isDemoMode && !showcaseForm.foto_produk" type="button" @click="showcaseForm.foto_produk = samplePhotos[0]"
+                class="ml-2 min-h-11 rounded-xl border border-slate-300 bg-slate-50 px-3 text-xs font-bold text-slate-700">
+                Gunakan Contoh Demo
+              </button>
               <p class="text-[11px] text-slate-500">
-                Pilih foto karya UMKM berkualitas tinggi agar menarik minat pemesan WhatsApp.
+                Foto diperkecil dan metadata EXIF dihapus lewat Canvas sebelum disimpan.
               </p>
             </div>
           </div>
@@ -486,6 +489,7 @@
 <script setup lang="ts">
 import { ref, computed, watch } from 'vue';
 import { useWasteApp } from '../composables/useWasteApp';
+import { showToast } from '../composables/useToast';
 import { JenisHarga, KategoriKreatif } from '../types';
 
 const props = defineProps<{
@@ -495,6 +499,7 @@ const props = defineProps<{
 const emit = defineEmits(['close', 'created']);
 
 const { allowedCategories, myLocations, createListing, createShowcaseProduct } = useWasteApp();
+const isDemoMode = import.meta.env.VITE_DEMO_MODE === 'true';
 
 const postMode = ref<'bahan' | 'etalase'>(props.initialMode || 'bahan');
 
@@ -507,6 +512,7 @@ const isSubmitting = ref(false);
 const isShowcaseSubmitting = ref(false);
 const isProcessingImage = ref(false);
 const fileInputRef = ref<HTMLInputElement | null>(null);
+const showcaseFileInputRef = ref<HTMLInputElement | null>(null);
 
 // Form Posting Bahan Sisa
 const form = ref({
@@ -514,9 +520,7 @@ const form = ref({
   location_slot_id: myLocations.value[0]?.id || '',
   judul: '',
   deskripsi: '',
-  foto_urls: [
-    'https://images.unsplash.com/photo-1540555700478-4be289fbecef?auto=format&fit=crop&w=600&q=80'
-  ],
+  foto_urls: [] as string[],
   stok: 10,
   satuan: 'kg',
   berat_per_satuan_kg: 1.0,
@@ -533,7 +537,7 @@ const showcaseForm = ref({
   harga: 25000,
   satuan_jual: 'pcs',
   min_order: 1,
-  foto_produk: 'https://images.unsplash.com/photo-1600585154340-be6161a56a0c?auto=format&fit=crop&w=600&q=80',
+  foto_produk: '',
   deskripsi: ''
 });
 
@@ -559,6 +563,21 @@ watch(
 function triggerFileInput() {
   if (fileInputRef.value) {
     fileInputRef.value.click();
+  }
+}
+
+async function handleShowcaseFileUpload(event: Event) {
+  const target = event.target as HTMLInputElement;
+  const file = target.files?.[0];
+  if (!file) return;
+  isProcessingImage.value = true;
+  try {
+    showcaseForm.value.foto_produk = await processImageAndStripExif(file);
+  } catch (error) {
+    showToast(error instanceof Error ? error.message : 'Foto produk gagal diproses.', 'error');
+  } finally {
+    isProcessingImage.value = false;
+    target.value = '';
   }
 }
 
@@ -589,7 +608,7 @@ async function processImageAndStripExif(file: File): Promise<string> {
         canvas.height = height;
         const ctx = canvas.getContext('2d');
         if (!ctx) {
-          resolve(e.target?.result as string);
+          reject(new Error('Browser tidak dapat memproses foto dengan Canvas. Silakan coba foto lain atau browser berbeda.'));
           return;
         }
 
@@ -621,7 +640,7 @@ async function handleFileUpload(event: Event) {
       form.value.foto_urls.push(cleanUrl);
     }
   } catch (err: any) {
-    alert('Terjadi kesalahan saat memproses gambar: ' + err.message);
+    showToast('Terjadi kesalahan saat memproses gambar: ' + err.message);
   } finally {
     isProcessingImage.value = false;
     if (fileInputRef.value) fileInputRef.value.value = '';
@@ -664,7 +683,7 @@ async function handleSubmit() {
     });
 
     if (res.success) {
-      alert('Postingan sisa Anda berhasil ditayangkan!');
+      showToast('Postingan sisa Anda berhasil ditayangkan!');
       emit('created');
       emit('close');
     }
@@ -674,8 +693,8 @@ async function handleSubmit() {
 }
 
 async function handleShowcaseSubmit() {
-  if (!showcaseForm.value.judul_produk.trim() || !showcaseForm.value.bahan_dasar_sisa.trim()) {
-    alert('Nama produk dan bahan dasar sisa wajib diisi!');
+  if (!showcaseForm.value.judul_produk.trim() || !showcaseForm.value.bahan_dasar_sisa.trim() || !showcaseForm.value.foto_produk) {
+    showToast('Nama produk, bahan dasar, dan foto produk wajib diisi.', 'error');
     return;
   }
 
@@ -693,11 +712,11 @@ async function handleShowcaseSubmit() {
     });
 
     if (res.success) {
-      alert(res.message || 'Produk karya berhasil dipajang di Etalase!');
+      showToast(res.message || 'Produk karya berhasil dipajang di Etalase!');
       emit('created');
       emit('close');
     } else {
-      alert('Gagal: ' + res.message);
+      showToast('Gagal: ' + res.message);
     }
   } finally {
     isShowcaseSubmitting.value = false;

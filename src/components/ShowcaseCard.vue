@@ -86,6 +86,7 @@
       <!-- Tombol Aksi Langsung (Public WA Chat - Tanpa Login) -->
       <div class="pt-2 flex flex-col gap-2">
         <a
+          v-if="whatsappOrderUrl"
           :href="whatsappOrderUrl"
           target="_blank"
           rel="noopener noreferrer"
@@ -94,6 +95,7 @@
           <span>💬</span>
           <span>Pesan via WhatsApp (Langsung)</span>
         </a>
+        <p v-else class="rounded-xl bg-slate-50 p-3 text-center text-xs text-slate-500">Nomor WhatsApp toko belum tersedia.</p>
 
         <div class="flex items-center justify-between text-[11px] text-slate-400 px-1">
           <span>100% Non-AI • Transaksi Terbuka</span>
@@ -124,7 +126,8 @@ defineEmits<{
 }>();
 
 const whatsappOrderUrl = computed(() => {
-  const rawWa = props.product.owner_wa || '6281234567001';
+  const rawWa = props.product.owner_wa || '';
+  if (!rawWa) return '';
   let cleanWa = rawWa.replace(/\D/g, '');
   if (cleanWa.startsWith('0')) cleanWa = '62' + cleanWa.slice(1);
   if (!cleanWa.startsWith('62')) cleanWa = '62' + cleanWa;

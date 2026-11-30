@@ -1,13 +1,16 @@
 import { ref, computed } from 'vue';
 import { UserProfile } from '../types';
 
-export type AppRoute = '/' | '/admin' | `/toko/${string}`;
+export type AppRoute = '/' | '/admin' | '/umkm' | `/toko/${string}`;
 
 function parseRouteFromLocation(): { path: AppRoute; storeSlug: string | null } {
   if (typeof window !== 'undefined') {
     const pathname = window.location.pathname;
     if (pathname.startsWith('/admin')) {
       return { path: '/admin', storeSlug: null };
+    }
+    if (pathname === '/umkm') {
+      return { path: '/umkm', storeSlug: null };
     }
     if (pathname.startsWith('/toko/')) {
       const slug = pathname.replace(/^\/toko\//, '').split('/')[0];

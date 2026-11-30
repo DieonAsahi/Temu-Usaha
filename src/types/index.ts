@@ -39,6 +39,10 @@ export interface UserProfile {
   bio_toko?: string;
   no_wa: string; // Format 628xxxxxxxxxx
   foto?: string;
+  area_kota?: string;
+  jenis_usaha?: string;
+  email_terverifikasi?: boolean;
+  lokasi_terverifikasi?: boolean;
   peran_sistem: PeranSistem;
   status_akun: StatusAkun;
   alasan_sanksi?: string;
@@ -106,6 +110,7 @@ export interface WasteListing {
   jarak_km?: number; // Jarak bulat dalam kilometer (null jika < 2 km)
   jarak_teks?: string; // "kurang dari 2 km", "5 km", "sekitar saya"
   is_following?: boolean;
+  lokasi_terverifikasi?: boolean;
 }
 
 // 5. DEALS (Transaksi antar-pengguna)

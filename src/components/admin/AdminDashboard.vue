@@ -59,6 +59,13 @@
 
           <div class="flex items-center gap-2">
             <button
+              @click="handleExportCsv"
+              class="px-3 py-1.5 text-xs font-bold bg-white/10 hover:bg-white/20 text-white rounded-xl transition flex items-center gap-1"
+            >
+              <span>⬇️</span>
+              <span>Ekspor CSV</span>
+            </button>
+            <button
               @click="handlePrintPdf"
               class="px-3 py-1.5 text-xs font-bold bg-white/10 hover:bg-white/20 text-white rounded-xl transition flex items-center gap-1"
               title="Cetak Laporan Moderasi"
@@ -278,6 +285,12 @@
               >
                 Pulihkan
               </button>
+              <button
+                @click="requestDelete('listing', item.id, item.judul)"
+                class="px-3 py-1.5 bg-rose-50 hover:bg-rose-100 text-rose-800 border border-rose-300 rounded-xl font-bold transition"
+              >
+                Hapus
+              </button>
             </div>
           </div>
         </div>
@@ -312,6 +325,17 @@
                 >
                   {{ cat.boleh_diposting ? 'Boleh Diposting' : 'Dilarang Keras' }}
                 </span>
+                <label class="mt-1 flex items-center gap-2 text-slate-600">
+                  Faktor ke kg
+                  <input
+                    type="number"
+                    min="0.01"
+                    step="0.01"
+                    :value="cat.faktor_ke_kg ?? 1"
+                    @change="handleCategoryFactor(cat.id, $event)"
+                    class="w-24 rounded-lg border border-slate-300 px-2 py-1 text-slate-900"
+                  />
+                </label>
               </div>
               <div class="text-slate-500 mt-1">
                 Masa tayang: <strong class="text-slate-900">{{ cat.masa_tayang_jam }} jam ({{ Math.round(cat.masa_tayang_jam / 24) }} hari)</strong>
@@ -321,7 +345,7 @@
 
             <div class="flex items-center gap-2 shrink-0">
               <button
-                @click="cat.boleh_diposting = !cat.boleh_diposting"
+                @click="handleCategoryPermission(cat.id, !cat.boleh_diposting)"
                 class="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold rounded-xl transition"
               >
                 Ubah Status
@@ -408,6 +432,13 @@
               >
                 {{ prod.status === 'aktif' ? 'Sembunyikan' : 'Aktifkan' }}
               </button>
+              <button
+                type="button"
+                @click="requestDelete('product', prod.id, prod.judul_produk)"
+                class="px-3 py-1.5 rounded-xl border border-rose-200 text-rose-700 hover:bg-rose-50 font-bold text-xs"
+              >
+                Hapus
+              </button>
             </div>
           </div>
         </div>
@@ -460,9 +491,15 @@
           </span>
         </div>
 
+        <input
+          v-model="auditSearch"
+          type="search"
+          placeholder="Filter log berdasarkan aksi, target, ID, atau alasan"
+          class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs"
+        />
         <div class="space-y-2">
           <div
-            v-for="act in adminActions"
+            v-for="act in filteredAdminActions"
             :key="act.id"
             class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm space-y-1 text-xs"
           >
@@ -480,12 +517,27 @@
         </div>
       </div>
     </div>
+    <div v-if="pendingDelete" class="fixed inset-0 z-[120] flex items-center justify-center bg-slate-950/60 p-4" role="alertdialog" aria-modal="true">
+      <div class="w-full max-w-md space-y-3 rounded-2xl bg-white p-5 shadow-2xl">
+        <h2 class="font-bold text-slate-900">Hapus {{ pendingDelete.type === 'listing' ? 'listing' : 'produk' }}?</h2>
+        <p class="text-sm text-slate-600">{{ pendingDelete.title }}</p>
+        <label class="block text-xs font-bold text-slate-700">
+          Alasan wajib
+          <textarea v-model="deleteReason" rows="2" class="mt-1 w-full rounded-lg border border-slate-300 p-2" />
+        </label>
+        <div class="flex justify-end gap-2">
+          <button type="button" @click="pendingDelete = null" class="rounded-lg bg-slate-100 px-3 py-2 text-sm font-bold">Batal</button>
+          <button type="button" @click="performPendingDelete" class="rounded-lg bg-rose-700 px-3 py-2 text-sm font-bold text-white">Hapus</button>
+        </div>
+      </div>
+    </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, reactive } from 'vue';
+import { ref, reactive, computed } from 'vue';
 import { useWasteApp } from '../../composables/useWasteApp';
+import { showToast } from '../../composables/useToast';
 
 defineEmits(['navigate-home']);
 
@@ -505,36 +557,116 @@ const {
   adminModerateListing,
   adminResolveReport,
   adminSanctionAccount,
-  updateShowcaseProductStatus
+  updateShowcaseProductStatus,
+  adminUpdateCategory,
+  adminDeleteListing,
+  adminDeleteShowcaseProduct
 } = useWasteApp();
 
 const activeAdminTab = ref<'laporan' | 'postingan' | 'etalase' | 'patungan' | 'kategori' | 'edukasi' | 'audit'>('laporan');
 const actionReasons = reactive<Record<string, string>>({});
+const auditSearch = ref('');
+const pendingDelete = ref<{ type: 'listing' | 'product'; id: string; title: string } | null>(null);
+const deleteReason = ref('');
 
-const adminTabs = [
-  { id: 'laporan' as const, label: 'Antrean Laporan', icon: '🚨', badge: 1 },
+const adminTabs = computed(() => [
+  { id: 'laporan' as const, label: 'Antrean Laporan', icon: '🚨', badge: adminReportsQueue.value.length },
   { id: 'postingan' as const, label: 'Moderasi Postingan', icon: '📋' },
   { id: 'etalase' as const, label: 'Etalase Karya', icon: '✨' },
   { id: 'patungan' as const, label: 'Patungan Angkut', icon: '🚚' },
   { id: 'kategori' as const, label: 'Kategori Sisa', icon: '🗂️' },
   { id: 'edukasi' as const, label: 'Artikel Edukasi', icon: '📖' },
   { id: 'audit' as const, label: 'Log Audit (Immutable)', icon: '🔒' }
-];
+]);
+const filteredAdminActions = computed(() => {
+  const query = auditSearch.value.trim().toLocaleLowerCase();
+  if (!query) return adminActions.value;
+  return adminActions.value.filter((action) =>
+    [action.aksi, action.target_type, action.target_id, action.alasan, action.admin_nama]
+      .some((value) => value?.toLocaleLowerCase().includes(query))
+  );
+});
 
 function toggleProductStatus(id: string, currentStatus: string) {
-  const newStatus = currentStatus === 'aktif' ? 'disembunyikan' : 'aktif';
-  updateShowcaseProductStatus(id, newStatus as any);
+  updateShowcaseProductStatus(id, currentStatus === 'aktif' ? 'disembunyikan' : 'aktif');
 }
 
-function handleResolveReport(reportId: string, decision: 'selesai' | 'diabaikan', terlaporId?: string) {
-  const reason = actionReasons[reportId] || 'Tindakan verifikasi laporan oleh tim pengawas';
-  adminResolveReport(reportId, decision, reason);
-
-  if (decision === 'selesai' && terlaporId) {
-    adminSanctionAccount(terlaporId, 'peringatan', reason);
+async function handleResolveReport(reportId: string, decision: 'selesai' | 'diabaikan', terlaporId?: string) {
+  const reason = actionReasons[reportId]?.trim();
+  if (!reason) {
+    showToast('Tuliskan alasan sebelum memutuskan laporan.', 'error');
+    return;
+  }
+  const resolved = await adminResolveReport(reportId, decision, reason);
+  if (!resolved) {
+    showToast('Laporan gagal diputuskan. Periksa koneksi dan coba lagi.', 'error');
+    return;
   }
 
-  alert(`Laporan berhasil diputuskan: ${decision.toUpperCase()}. Tindakan dicatat ke Log Audit.`);
+  if (decision === 'selesai' && terlaporId) {
+    const sanctioned = await adminSanctionAccount(terlaporId, 'peringatan', reason);
+    if (!sanctioned) {
+      showToast('Laporan selesai, tetapi sanksi akun gagal diterapkan.', 'error');
+      return;
+    }
+  }
+
+  showToast(`Laporan berhasil diputuskan: ${decision.toUpperCase()}. Tindakan dicatat ke Log Audit.`);
+}
+
+async function handleCategoryPermission(categoryId: string, allowed: boolean) {
+  await adminUpdateCategory(categoryId, { boleh_diposting: allowed });
+}
+
+async function handleCategoryFactor(categoryId: string, event: Event) {
+  const value = Number((event.target as HTMLInputElement).value);
+  await adminUpdateCategory(categoryId, { faktor_ke_kg: value });
+}
+
+function requestDelete(type: 'listing' | 'product', id: string, title: string) {
+  pendingDelete.value = { type, id, title };
+  deleteReason.value = '';
+}
+
+async function performPendingDelete() {
+  if (!pendingDelete.value || !deleteReason.value.trim()) {
+    showToast('Alasan penghapusan wajib diisi.', 'error');
+    return;
+  }
+  const pending = pendingDelete.value;
+  if (pending.type === 'listing') {
+    const result = await adminDeleteListing(pending.id, deleteReason.value.trim());
+    if (!result.success) {
+      showToast(result.message || 'Listing gagal dihapus.', 'error');
+      return;
+    }
+  } else if (!(await adminDeleteShowcaseProduct(pending.id, deleteReason.value.trim()))) {
+    showToast('Produk gagal dihapus.', 'error');
+    return;
+  }
+  pendingDelete.value = null;
+  showToast('Item berhasil dihapus dan dicatat di Log Audit.');
+}
+
+function handleExportCsv() {
+  const rows = filteredAdminActions.value.map((action) => [
+    action.waktu,
+    action.aksi,
+    action.target_type,
+    action.target_id,
+    action.admin_nama || '',
+    action.alasan
+  ]);
+  const csv = [
+    ['Waktu', 'Aksi', 'Jenis Target', 'ID Target', 'Admin', 'Alasan'],
+    ...rows
+  ].map((row) => row.map((field) => `"${String(field ?? '').replace(/"/g, '""')}"`).join(',')).join('\r\n');
+  const url = URL.createObjectURL(new Blob(['\uFEFF', csv], { type: 'text/csv;charset=utf-8' }));
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = 'temuusaha-log-audit.csv';
+  link.click();
+  URL.revokeObjectURL(url);
 }
 
 function handlePrintPdf() {

@@ -192,6 +192,20 @@ async function runLocalVerification() {
     return;
   }
 
+  for (const migrationName of [
+    '20261130_umkm_directory_profile_fields.sql',
+    '20261130_functional_workflows.sql'
+  ]) {
+    try {
+      const migrationPath = path.join(rootDir, 'supabase', 'migrations', migrationName);
+      await db.exec(fs.readFileSync(migrationPath, 'utf8'));
+      pass(`Migrasi ${migrationName} berhasil dieksekusi tanpa error.`);
+    } catch (err) {
+      fail(`Gagal menjalankan file migrasi ${migrationName}`, err);
+      return;
+    }
+  }
+
   // =========================================================================
   // EKSEKUSI SEED DATA (seed.sql)
   // =========================================================================
@@ -417,18 +431,17 @@ async function runLocalVerification() {
   }
 
   // =========================================================================
-  // 3. BATAS SERVER: MAKS 10 POSTINGAN AKTIF & MAKS 5 TRANSAKSI BERJALAN
+  // 3. BATAS SERVER: MAKS 3 LISTING BARU / 10 SETELAH TRANSAKSI & MAKS 5 TRANSAKSI BERJALAN
   // =========================================================================
-  section('3. Pengujian Batas Server: Maksimal 10 Postingan Aktif & 5 Transaksi Berjalan');
+  section('3. Pengujian Batas Server: Maksimal 3/10 Listing Aktif & 5 Transaksi Berjalan');
   let dealIds = [];
   try {
     await asUser(userA);
     const catId = (await db.query(`select id from public.waste_categories limit 1;`)).rows[0].id;
     const locId = (await db.query(`select id from public.user_locations where user_id = '${userA}' limit 1;`)).rows[0].id;
 
-    // User A saat ini sudah punya 1 postingan aktif (listingIdA).
-    // Tambah 9 postingan aktif lagi agar total menjadi 10 postingan aktif.
-    for (let i = 2; i <= 10; i++) {
+    // User A saat ini sudah punya 1 postingan aktif; akun baru dapat menambah 2 lagi.
+    for (let i = 2; i <= 3; i++) {
       await db.query(`
         insert into public.listings (
           user_id, category_id, location_slot_id, judul, deskripsi, foto_urls, stok, satuan,
@@ -440,10 +453,48 @@ async function runLocalVerification() {
         );
       `);
     }
-    pass(`User A berhasil memiliki 10 postingan aktif.`);
+    pass(`Akun tanpa transaksi terkonfirmasi berhasil memiliki 3 listing aktif.`);
 
-    // Coba masukkan postingan aktif ke-11 secara langsung via SQL
+    // Coba masukkan postingan aktif ke-4 sebelum transaksi terkonfirmasi.
     let listingLimitBlocked = false;
+    try {
+      await db.query(`
+        insert into public.listings (
+          user_id, category_id, location_slot_id, judul, deskripsi, foto_urls, stok, satuan,
+          berat_per_satuan_kg, jenis_harga, area_point, status
+        ) values (
+          '${userA}', '${catId}', '${locId}', 'Postingan Ke-4 Ilegal', 'Deskripsi',
+          array['https://example.com/foto.jpg'], 10.0, 'kg', 1.0, 'gratis',
+          (select area_point from public.user_locations where id = '${locId}'), 'aktif'
+        );
+      `);
+    } catch (e) {
+      listingLimitBlocked = true;
+      pass(`Batas server 3 listing untuk akun baru terbukti: Listing ke-4 ditolak (${e.message}).`);
+    }
+    if (!listingLimitBlocked) {
+      fail(`Batas server 3 listing untuk akun baru GAGAL: Listing ke-4 berhasil lolos.`);
+    }
+
+    // Simulasikan penghitung transaksi terkonfirmasi untuk menguji kenaikan batas ke 10.
+    await asSystem();
+    await db.query(`update public.profiles set jumlah_transaksi_selesai = 1 where id = '${userA}';`);
+    await asUser(userA);
+    for (let i = 4; i <= 10; i++) {
+      await db.query(`
+        insert into public.listings (
+          user_id, category_id, location_slot_id, judul, deskripsi, foto_urls, stok, satuan,
+          berat_per_satuan_kg, jenis_harga, area_point, status
+        ) values (
+          '${userA}', '${catId}', '${locId}', 'Postingan Aktif Ke-${i}', 'Deskripsi',
+          array['https://example.com/foto.jpg'], 10.0, 'kg', 1.0, 'gratis',
+          (select area_point from public.user_locations where id = '${locId}'), 'aktif'
+        );
+      `);
+    }
+    pass(`Akun dengan transaksi terkonfirmasi berhasil memiliki 10 listing aktif.`);
+
+    let listingLimitTenBlocked = false;
     try {
       await db.query(`
         insert into public.listings (
@@ -456,11 +507,11 @@ async function runLocalVerification() {
         );
       `);
     } catch (e) {
-      listingLimitBlocked = true;
-      pass(`Batas server 10 postingan aktif terbukti: Postingan ke-11 ditolak (${e.message}).`);
+      listingLimitTenBlocked = true;
+      pass(`Batas 10 listing setelah transaksi terkonfirmasi terbukti: Listing ke-11 ditolak (${e.message}).`);
     }
-    if (!listingLimitBlocked) {
-      fail(`Batas server 10 postingan aktif GAGAL: Postingan ke-11 berhasil lolos.`);
+    if (!listingLimitTenBlocked) {
+      fail(`Batas 10 listing setelah transaksi terkonfirmasi GAGAL: Listing ke-11 berhasil lolos.`);
     }
 
     // Uji batas maksimal 5 transaksi berjalan per akun

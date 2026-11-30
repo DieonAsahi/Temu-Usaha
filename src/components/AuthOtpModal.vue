@@ -162,6 +162,7 @@
 <script setup lang="ts">
 import { ref, onUnmounted } from 'vue';
 import { useWasteApp } from '../composables/useWasteApp';
+import { showToast } from '../composables/useToast';
 
 const { isAuthModalOpen, authModalMessage, sendOtpEmail, verifyOtp, loginAs } = useWasteApp();
 
@@ -236,7 +237,7 @@ async function handleVerifyOtp() {
     if (failedAttempts.value >= 5) {
       startLockout(60);
     } else {
-      alert(`Kode OTP tidak sesuai (Percobaan ${failedAttempts.value}/5). Masukkan kode 123456 untuk demo.`);
+      showToast(`Kode OTP tidak sesuai (Percobaan ${failedAttempts.value}/5). Masukkan kode 123456 untuk demo.`);
     }
   } finally {
     isVerifying.value = false;

@@ -6,6 +6,7 @@
       :current-tab="currentTab"
       @update:tab="currentTab = $event"
       @navigate-admin="handleGoAdmin"
+      @navigate-directory="navigateTo('/umkm')"
       @navigate-home="handleGoHome"
       @open-upload="handleOpenQuickPost"
       @open-settings="isSettingsOpen = true"
@@ -33,6 +34,15 @@
         @back-home="handleGoHome"
         @click-listing="openListingDetail"
         @report-target="handleReportTarget"
+      />
+    </main>
+
+    <main v-else-if="currentPath === '/umkm'" class="flex-1 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 w-full py-4">
+      <UmkmDirectoryView
+        :profiles="publicProfiles"
+        :listings="allListings"
+        :products="showcaseProducts"
+        @view-store="handleViewStore"
       />
     </main>
 
@@ -87,6 +97,9 @@
           <!-- Kolom Kiri Desktop: Pengatur Radius Slider (0-100 km) & Panduan Privasi -->
           <div class="lg:col-span-4 lg:sticky lg:top-20 space-y-3">
             <RadiusSelector />
+            <div v-if="radiusKm > 50" class="rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-950">
+              Radius pencarian lebih dari 50 km dapat meningkatkan biaya transportasi. Pastikan biaya angkut disepakati sebelum transaksi.
+            </div>
 
             <!-- Banner Privasi Geospasial Aman -->
             <div class="bg-white rounded-2xl p-4 border border-slate-200 text-xs text-slate-500 space-y-1.5 shadow-sm">
@@ -161,8 +174,7 @@
             <!-- Total Temuan -->
             <div class="flex items-center justify-between text-xs font-bold text-slate-500 px-1">
               <span>Menampilkan {{ filteredListings.length }} postingan bahan baku</span>
-              <span v-if="radiusKm === 0" class="text-emerald-700">Radius: Sekitar Saya (&lt; 2 km)</span>
-              <span v-else class="text-slate-600">Radius: {{ radiusKm }} km</span>
+              <span class="text-slate-600">Radius: {{ radiusKm }} km</span>
             </div>
 
             <!-- Daftar Kartu Listing -->
@@ -192,7 +204,7 @@
             >
               <div class="text-3xl">🔍</div>
               <div class="text-sm font-extrabold text-slate-800 font-heading">
-                Tidak ada bahan baku dalam radius {{ radiusKm === 0 ? '< 2' : radiusKm }} km
+                Tidak ada bahan baku dalam radius {{ radiusKm }} km
               </div>
               <p class="text-xs text-slate-400 max-w-sm mx-auto">
                 Coba perlebar radius pencarian menjadi 25 km atau 50 km, atau ubah filter kategori di atas.
@@ -232,6 +244,8 @@
       <section v-else-if="currentTab === 'kalkulator-kamus'">
         <HppCalculatorView
           :dictionary="dictionaryItems"
+          :allowed-categories="allowedCategories"
+          :prohibited-categories="prohibitedCategories"
           @search-material="handleSearchMaterial"
         />
       </section>
@@ -262,7 +276,7 @@
 
     <!-- Bottom Navigation Bar Mobile-First -->
     <AppBottomNav
-      v-if="!isStoreProfile && currentPath !== '/admin'"
+      v-if="!isStoreProfile && currentPath !== '/admin' && currentPath !== '/umkm'"
       :current-tab="currentTab"
       @update:tab="currentTab = $event"
       @open-upload="handleOpenQuickPost"
@@ -316,11 +330,12 @@
       v-if="isSettingsOpen"
       @close="isSettingsOpen = false"
     />
+    <AppToast />
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue';
+import { ref, computed, onMounted, watch } from 'vue';
 import { WasteListing, Deal, ShowcaseProduct, TargetLaporan } from './types';
 import { useWasteApp } from './composables/useWasteApp';
 import { useAppRouter } from './composables/useAppRouter';
@@ -346,12 +361,18 @@ import ShowcaseView from './components/ShowcaseView.vue';
 import GroupPickupsView from './components/GroupPickupsView.vue';
 import HppCalculatorView from './components/HppCalculatorView.vue';
 import StoreProfileView from './components/StoreProfileView.vue';
+import UmkmDirectoryView from './components/UmkmDirectoryView.vue';
+import AppToast from './components/AppToast.vue';
+import { showToast } from './composables/useToast';
 
 const {
   currentUser,
+  profiles: publicProfiles,
+  listings: allListings,
   isAuthenticated,
   filteredListings,
   allowedCategories,
+  prohibitedCategories,
   radiusKm,
   searchQuery,
   selectedCategoryId,
@@ -359,6 +380,7 @@ const {
   sortBy,
   isAuthModalOpen,
   requireAuth,
+  completedContextualAction,
   loginAs,
   showcaseProducts,
   groupPickups,
@@ -366,6 +388,7 @@ const {
   joinGroupPickup,
   createGroupPickup,
   getStoreBySlug,
+  fetchStoreProfile,
   getStoreProducts,
   getStoreListings
 } = useWasteApp();
@@ -425,6 +448,10 @@ const currentStoreListings = computed(() => {
   return getStoreListings(currentStoreProfile.value.id);
 });
 
+watch(currentStoreSlug, (slug) => {
+  if (slug) void fetchStoreProfile(slug);
+}, { immediate: true });
+
 onMounted(() => {
   if (typeof window !== 'undefined' && window.location.pathname.startsWith('/admin')) {
     currentPath.value = '/admin';
@@ -461,14 +488,14 @@ function openListingDetail(listing: WasteListing) {
 }
 
 function handleOpenQuickPost() {
-  if (requireAuth('mengunggah postingan')) {
+  if (requireAuth('mengunggah postingan', { type: 'open_post', payload: { mode: 'bahan' } })) {
     quickPostInitialMode.value = 'bahan';
     isQuickPostOpen.value = true;
   }
 }
 
 function handleOpenQuickPostWithTab(mode: 'bahan' | 'etalase') {
-  if (requireAuth('mengunggah produk karya')) {
+  if (requireAuth('mengunggah produk karya', { type: 'open_post', payload: { mode } })) {
     quickPostInitialMode.value = mode;
     isQuickPostOpen.value = true;
   }
@@ -480,6 +507,10 @@ function openConfirmDealModal(deal: Deal) {
 }
 
 function openReportModal(listing: WasteListing) {
+  if (!requireAuth('melaporkan postingan', {
+    type: 'open_report',
+    payload: { type: 'listing', id: listing.id, title: listing.judul }
+  })) return;
   reportTargetListing.value = listing;
   reportTargetType.value = 'listing';
   reportTargetId.value = listing.id;
@@ -488,6 +519,10 @@ function openReportModal(listing: WasteListing) {
 }
 
 function handleReportProduct(prod: ShowcaseProduct) {
+  if (!requireAuth('melaporkan produk karya', {
+    type: 'open_report',
+    payload: { type: 'product', id: prod.id, title: prod.judul_produk }
+  })) return;
   reportTargetListing.value = null;
   reportTargetType.value = 'product';
   reportTargetId.value = prod.id;
@@ -496,6 +531,7 @@ function handleReportProduct(prod: ShowcaseProduct) {
 }
 
 function handleReportTarget(type: TargetLaporan, id: string, title: string) {
+  if (!requireAuth('mengirim laporan', { type: 'open_report', payload: { type, id, title } })) return;
   reportTargetListing.value = null;
   reportTargetType.value = type;
   reportTargetId.value = id;
@@ -505,15 +541,15 @@ function handleReportTarget(type: TargetLaporan, id: string, title: string) {
 
 async function handleJoinPickup(payload: { pickupId: string; volume: number; catatan?: string }) {
   const res = await joinGroupPickup(payload.pickupId, payload.volume, payload.catatan);
-  alert(res.message);
+  showToast(res.message, res.success ? 'success' : 'error');
 }
 
 async function handleCreateKloter(payload: any) {
   const res = await createGroupPickup(payload);
   if (res.success) {
-    alert(res.message);
+    showToast(res.message, 'success');
   } else {
-    alert('Gagal membuka kloter: ' + res.message);
+    showToast('Gagal membuka kloter: ' + res.message, 'error');
   }
 }
 
@@ -529,4 +565,24 @@ function onListingCreated() {
     currentTab.value = 'cari';
   }
 }
+
+watch(completedContextualAction, (action) => {
+  if (!action) return;
+  if (action.type === 'open_post') {
+    const payload = action.payload as { mode?: 'bahan' | 'etalase' } | undefined;
+    quickPostInitialMode.value = payload?.mode || 'bahan';
+    isQuickPostOpen.value = true;
+  } else if (action.type === 'open_report') {
+    const payload = action.payload as { type: TargetLaporan; id: string; title: string } | undefined;
+    if (payload) {
+      reportTargetListing.value = null;
+      reportTargetType.value = payload.type;
+      reportTargetId.value = payload.id;
+      reportTargetTitle.value = payload.title;
+      isReportOpen.value = true;
+    }
+  } else if (action.type === 'submit_report') {
+    isReportOpen.value = false;
+  }
+});
 </script>

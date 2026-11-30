@@ -54,6 +54,12 @@
         <span>Sisa kuota: <strong>{{ Math.max(0, pickup.target_volume - pickup.volume_terkumpul) }} {{ pickup.satuan }}</strong></span>
         <span>{{ (pickup.members || []).length }} UMKM bergabung</span>
       </div>
+      <ul v-if="pickup.members?.length" class="space-y-1 border-t border-slate-200 pt-2 text-[11px] text-slate-600">
+        <li v-for="member in pickup.members" :key="member.id" class="flex justify-between gap-2">
+          <span class="truncate">{{ member.user_nama || 'Anggota UMKM' }}</span>
+          <strong class="shrink-0">{{ member.volume_diambil }} {{ pickup.satuan }}</strong>
+        </li>
+      </ul>
     </div>
 
     <!-- Detail Rencana & Biaya -->

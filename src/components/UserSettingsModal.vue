@@ -87,6 +87,21 @@
               class="w-full mt-1 bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-xs font-medium text-slate-900 outline-none"
             />
           </div>
+          <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <label class="text-xs font-bold text-slate-700">
+              Area / Kota
+              <input v-model="profileForm.area_kota" type="text" placeholder="Kecamatan, Kota"
+                class="mt-1 w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2 text-xs font-medium text-slate-900">
+            </label>
+            <label class="text-xs font-bold text-slate-700">
+              Jenis Usaha
+              <select v-model="profileForm.jenis_usaha" class="mt-1 w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2 text-xs font-medium text-slate-900">
+                <option>Penghasil</option>
+                <option>Pengolah/Kreatif</option>
+                <option>Keduanya</option>
+              </select>
+            </label>
+          </div>
 
           <div>
             <label class="text-xs font-bold text-slate-700">Nomor WhatsApp <strong class="text-red-500">*</strong></label>
@@ -209,11 +224,18 @@
               Tindakan ini akan menghapus akun, seluruh postingan aktif, slot lokasi, dan riwayat transaksi Anda secara permanen sesuai ketentuan UU Perlindungan Data Pribadi (UU PDP).
             </p>
             <button
-              @click="handleDeleteAccount"
+              @click="showDeleteConfirm = true"
               class="py-2.5 px-4 bg-red-600 hover:bg-red-700 active:scale-95 text-white font-black text-xs rounded-xl shadow transition"
             >
               Hapus Akun & Data Pribadi Saya
             </button>
+            <div v-if="showDeleteConfirm" role="alertdialog" aria-modal="true" class="rounded-xl border border-red-300 bg-white p-3 text-xs text-red-950">
+              <p>Hapus akun dan data profil secara permanen? Tindakan ini tidak dapat dibatalkan.</p>
+              <div class="mt-2 flex justify-end gap-2">
+                <button type="button" @click="showDeleteConfirm = false" class="rounded-lg bg-slate-100 px-3 py-2 font-bold text-slate-700">Batal</button>
+                <button type="button" @click="handleDeleteAccount" class="rounded-lg bg-red-700 px-3 py-2 font-bold text-white">Hapus Permanen</button>
+              </div>
+            </div>
           </div>
         </div>
       </div>
@@ -224,6 +246,7 @@
 <script setup lang="ts">
 import { ref, reactive } from 'vue';
 import { useWasteApp } from '../composables/useWasteApp';
+import { showToast } from '../composables/useToast';
 
 const emit = defineEmits(['close']);
 
@@ -231,10 +254,13 @@ const { currentUser, myLocationSlots, updateProfile, saveLocationSlot, deleteAcc
 
 const activeSubTab = ref<'profil' | 'lokasi' | 'privasi'>('profil');
 const locatingSlot = ref<number | null>(null);
+const showDeleteConfirm = ref(false);
 
 const profileForm = reactive({
   nama_tampilan: currentUser.value?.nama_tampilan || '',
   nama_toko_profesi: currentUser.value?.nama_toko_profesi || '',
+  area_kota: currentUser.value?.area_kota || '',
+  jenis_usaha: currentUser.value?.jenis_usaha || 'Penghasil',
   no_wa: currentUser.value?.no_wa || '',
   foto: currentUser.value?.foto || ''
 });
@@ -249,54 +275,55 @@ function getSlot(slotNum: 1 | 2 | 3) {
   return myLocationSlots.value.find((s) => s.slot_nomor === slotNum);
 }
 
-function handleSaveProfile() {
-  updateProfile({
+async function handleSaveProfile() {
+  const updated = await updateProfile({
     nama_tampilan: profileForm.nama_tampilan,
     nama_toko_profesi: profileForm.nama_toko_profesi,
+    area_kota: profileForm.area_kota,
+    jenis_usaha: profileForm.jenis_usaha,
     no_wa: profileForm.no_wa,
     foto: profileForm.foto
   });
-  alert('Profil berhasil diperbarui!');
-  emit('close');
+  if (updated) {
+    showToast('Profil berhasil diperbarui.', 'success');
+    emit('close');
+  }
 }
 
 function handleSetLocationFromGps(slotNum: 1 | 2 | 3) {
   if (!navigator.geolocation) {
-    alert('Perangkat Anda tidak mendukung GPS.');
+    showToast('Perangkat Anda tidak mendukung GPS.', 'error');
     return;
   }
 
   locatingSlot.value = slotNum;
   navigator.geolocation.getCurrentPosition(
-    (pos) => {
-      locatingSlot.value = null;
+    async (pos) => {
       try {
-        saveLocationSlot(
+        await saveLocationSlot(
           slotNum,
           slotLabels[slotNum],
           pos.coords.latitude,
           pos.coords.longitude
         );
-        alert(`Slot Lokasi ${slotNum} berhasil disetel! Titik acak tetap telah disimpan dan koordinat asli dibuang.`);
+        showToast(`Slot Lokasi ${slotNum} berhasil disetel.`, 'success');
       } catch (err: any) {
-        alert(err.message || 'Gagal menyimpan lokasi.');
+        showToast(err.message || 'Gagal menyimpan lokasi.', 'error');
+      } finally {
+        locatingSlot.value = null;
       }
     },
     (err) => {
       locatingSlot.value = null;
-      // Fallback simulasi jika GPS browser ditolak
-      const dummyLat = -7.2655 + (slotNum * 0.01);
-      const dummyLng = 112.7480 + (slotNum * 0.01);
-      saveLocationSlot(slotNum, slotLabels[slotNum], dummyLat, dummyLng);
-      alert(`GPS tidak dapat diakses (${err.message}). Slot Lokasi ${slotNum} disetel menggunakan titik acak Surabaya.`);
+      showToast(`GPS tidak dapat diakses (${err.message}). Izinkan lokasi atau coba lagi.`, 'error');
     },
     { enableHighAccuracy: true, timeout: 8000 }
   );
 }
 
-function handleDeleteAccount() {
-  if (confirm('YAKIN INGIN MENGHAPUS AKUN? Tindakan ini tidak dapat dibatalkan.')) {
-    deleteAccount();
+async function handleDeleteAccount() {
+  const deleted = await deleteAccount();
+  if (deleted) {
     emit('close');
   }
 }

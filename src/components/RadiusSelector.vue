@@ -7,16 +7,10 @@
           Radius Pencarian Sisa
         </label>
         <div class="flex items-baseline gap-1.5 mt-0.5">
-          <span v-if="radiusKm === 0" class="text-2xl font-black text-brand-700">
-            Sekitar Saya
-          </span>
-          <span v-else class="text-2xl font-black text-brand-700">
+          <span class="text-2xl font-black text-brand-700">
             {{ radiusKm }}
           </span>
-          <span v-if="radiusKm === 0" class="text-xs font-semibold text-slate-500">
-            (&lt; 2 km)
-          </span>
-          <span v-else class="text-sm font-bold text-slate-600">
+          <span class="text-sm font-bold text-slate-600">
             Kilometer
           </span>
         </div>
@@ -43,9 +37,16 @@
 
     <!-- Slider Bar (0 - 100 km, default 10 km) -->
     <div class="space-y-2">
+      <label class="block text-xs font-bold text-slate-600">
+        Atur angka radius (1–100 km)
+        <input v-model="radiusInput" type="number" min="1" max="100" step="1"
+          @change="applyRadiusInput"
+          class="mt-1 min-h-10 w-full rounded-xl border border-slate-300 bg-slate-50 px-3 text-sm text-slate-900">
+      </label>
+      <p v-if="validationMessage" class="text-xs font-bold text-rose-700" role="alert">{{ validationMessage }}</p>
       <input
         type="range"
-        min="0"
+        min="1"
         max="100"
         step="1"
         v-model.number="radiusKm"
@@ -53,7 +54,7 @@
       />
 
       <div class="flex justify-between text-[11px] font-semibold text-slate-400">
-        <span>Sekitar saya</span>
+        <span>1 km</span>
         <span>10 km (Default)</span>
         <span>50 km</span>
         <span>100 km</span>
@@ -86,15 +87,16 @@
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue';
+import { ref, watch } from 'vue';
 import { useWasteApp } from '../composables/useWasteApp';
+import { showToast } from '../composables/useToast';
 
 const { radiusKm, viewerCoords } = useWasteApp();
 
 const isLocating = ref(false);
 
 const presets = [
-  { label: 'Sekitar saya', value: 0 },
+  { label: '1 km', value: 1 },
   { label: '5 km', value: 5 },
   { label: '10 km', value: 10 },
   { label: '25 km', value: 25 },
@@ -102,9 +104,27 @@ const presets = [
   { label: '100 km', value: 100 }
 ];
 
+const radiusInput = ref(String(radiusKm.value));
+const validationMessage = ref('');
+
+function applyRadiusInput() {
+  const value = Number(radiusInput.value);
+  if (!Number.isInteger(value) || value < 1 || value > 100) {
+    validationMessage.value = 'Radius harus berupa angka bulat antara 1 dan 100 km.';
+    radiusInput.value = String(radiusKm.value);
+    return;
+  }
+  validationMessage.value = '';
+  radiusKm.value = value;
+}
+
+watch(radiusKm, (value) => {
+  radiusInput.value = String(value);
+});
+
 async function handleDetectGps() {
   if (!navigator.geolocation) {
-    alert('Perangkat Anda tidak mendukung fitur deteksi GPS.');
+    showToast('Perangkat Anda tidak mendukung fitur deteksi GPS.');
     return;
   }
   isLocating.value = true;
@@ -116,11 +136,11 @@ async function handleDetectGps() {
         lng: pos.coords.longitude
       };
       isLocating.value = false;
-      alert('Lokasi acuan pencarian berhasil disesuaikan dengan GPS perangkat Anda.');
+      showToast('Lokasi acuan pencarian berhasil disesuaikan dengan GPS perangkat Anda.');
     },
     (err) => {
       isLocating.value = false;
-      alert('Tidak dapat membaca GPS: ' + (err.message || 'Izin lokasi belum diberikan.'));
+      showToast('Tidak dapat membaca GPS: ' + (err.message || 'Izin lokasi belum diberikan.'));
     },
     { enableHighAccuracy: true, timeout: 10000 }
   );

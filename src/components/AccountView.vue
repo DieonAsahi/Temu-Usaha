@@ -99,7 +99,7 @@
       </div>
     </div>
 
-    <!-- 3. POSTINGAN SAYA (BATAS: 10 AKTIF) -->
+    <!-- 3. POSTINGAN SAYA -->
     <div class="bg-white rounded-3xl p-5 border border-slate-200 shadow-sm space-y-3">
       <div class="flex items-center justify-between">
         <div>
@@ -107,7 +107,7 @@
             <span>📑</span> Postingan Sisa Saya
           </h3>
           <p class="text-xs text-slate-500 font-medium">
-            {{ myActiveListingsCount }} dari maksimal 10 postingan aktif
+            {{ myActiveListingsCount }} postingan aktif
           </p>
         </div>
         <button
@@ -148,20 +148,31 @@
             </div>
           </div>
 
-          <div class="flex items-center gap-2 shrink-0">
+          <div v-if="editingListingId === item.id" class="grid w-full gap-2 sm:grid-cols-2">
+            <input v-model="editTitle" aria-label="Judul listing" class="min-h-10 rounded-lg border border-slate-300 px-2 text-xs">
+            <input v-model="editDescription" aria-label="Deskripsi listing" class="min-h-10 rounded-lg border border-slate-300 px-2 text-xs">
+            <button type="button" @click="saveListing(item.id)" class="rounded-lg bg-emerald-700 px-3 py-2 text-xs font-bold text-white">Simpan Edit</button>
+            <button type="button" @click="editingListingId = null" class="rounded-lg bg-slate-100 px-3 py-2 text-xs font-bold text-slate-700">Batal</button>
+          </div>
+          <div v-else class="flex flex-wrap items-center gap-2 shrink-0">
+            <button v-if="item.status === 'aktif'" @click="startEdit(item)"
+              class="rounded-lg border border-slate-300 px-2.5 py-1 text-xs font-bold text-slate-700 hover:bg-slate-100">
+              Edit
+            </button>
             <button
               v-if="item.status === 'aktif'"
               @click="handleCloseListing(item.id)"
               class="px-2.5 py-1 text-xs font-bold text-red-600 hover:bg-red-50 rounded-lg border border-red-200 transition"
             >
-              Tutup Postingan
+              Tutup
             </button>
-            <button
-              v-else-if="item.status === 'habis' || item.status === 'kedaluwarsa'"
-              @click="handleReopenListing(item.id)"
-              class="px-2.5 py-1 text-xs font-bold text-emerald-700 hover:bg-emerald-50 rounded-lg border border-emerald-300 transition"
-            >
-              Aktifkan Lagi
+            <button v-if="item.status === 'aktif'" @click="extendListing(item)"
+              class="rounded-lg border border-emerald-300 px-2.5 py-1 text-xs font-bold text-emerald-700 hover:bg-emerald-50">
+              Perpanjang +14 hari
+            </button>
+            <button v-if="item.status === 'aktif'" @click="markListingDone(item.id)"
+              class="rounded-lg border border-amber-300 px-2.5 py-1 text-xs font-bold text-amber-800 hover:bg-amber-50">
+              Tandai Dipesan / Selesai
             </button>
           </div>
         </div>
@@ -175,7 +186,9 @@
 </template>
 
 <script setup lang="ts">
+import { ref } from 'vue';
 import { useWasteApp } from '../composables/useWasteApp';
+import { showToast } from '../composables/useToast';
 
 defineEmits(['open-settings', 'open-upload']);
 
@@ -187,23 +200,46 @@ const {
   myPersonalImpact,
   updateListing
 } = useWasteApp();
+const editingListingId = ref<string | null>(null);
+const editTitle = ref('');
+const editDescription = ref('');
 
 function getSlot(slotNum: 1 | 2 | 3) {
   return myLocationSlots.value.find((s) => s.slot_nomor === slotNum);
 }
 
-function handleCloseListing(id: string) {
-  if (confirm('Tutup postingan ini sehingga tidak muncul lagi di pencarian?')) {
-    updateListing(id, { status: 'habis' });
+function startEdit(item: { id: string; judul: string; deskripsi: string }) {
+  editingListingId.value = item.id;
+  editTitle.value = item.judul;
+  editDescription.value = item.deskripsi;
+}
+
+async function saveListing(id: string) {
+  if (!editTitle.value.trim() || !editDescription.value.trim()) {
+    showToast('Judul dan deskripsi listing wajib diisi.', 'error');
+    return;
+  }
+  if (await updateListing(id, { judul: editTitle.value.trim(), deskripsi: editDescription.value.trim() })) {
+    editingListingId.value = null;
+    showToast('Listing berhasil diperbarui.', 'success');
   }
 }
 
-function handleReopenListing(id: string) {
-  if (myActiveListingsCount.value >= 10) {
-    alert('Maksimal 10 postingan aktif tercapai!');
-    return;
+async function handleCloseListing(id: string) {
+  if (await updateListing(id, { status: 'disembunyikan' })) showToast('Listing ditutup dari pencarian.', 'success');
+}
+
+async function extendListing(item: { id: string; dibuat_pada: string; masa_tayang_jam?: number }) {
+  const duration = (item.masa_tayang_jam || 168) * 3600000;
+  const expiration = new Date(item.dibuat_pada).getTime() + duration;
+  const renewedStart = Math.max(Date.now(), expiration) - duration + 14 * 24 * 3600000;
+  if (await updateListing(item.id, { status: 'aktif', dibuat_pada: new Date(renewedStart).toISOString() })) {
+    showToast('Masa tayang listing diperpanjang 14 hari.', 'success');
   }
-  updateListing(id, { status: 'aktif' });
+}
+
+async function markListingDone(id: string) {
+  if (await updateListing(id, { status: 'habis' })) showToast('Listing ditandai dipesan / selesai.', 'success');
 }
 
 function formatDate(dateStr?: string): string {

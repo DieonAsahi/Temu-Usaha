@@ -114,6 +114,18 @@
           </div>
         </div>
 
+        <div v-if="contactDetails?.alamatPresisi || (contactDetails?.latitude != null && contactDetails?.longitude != null)" class="rounded-2xl border border-emerald-300 bg-emerald-50 p-4 text-xs text-emerald-950">
+          <strong class="block">Detail lokasi pemasok</strong>
+          <p v-if="contactDetails.alamatPresisi" class="mt-1">{{ contactDetails.alamatPresisi }}</p>
+          <a
+            v-if="contactDetails.latitude != null && contactDetails.longitude != null"
+            :href="`https://www.google.com/maps/search/?api=1&query=${contactDetails.latitude},${contactDetails.longitude}`"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="mt-2 inline-flex font-bold underline"
+          >Buka lokasi di peta</a>
+        </div>
+
         <!-- Profil Pemasok & Tanda Kepercayaan (PRD) -->
         <div class="p-4 bg-emerald-50/70 border border-emerald-200 rounded-2xl space-y-2">
           <div class="flex items-center justify-between gap-2">
@@ -231,6 +243,7 @@ const { contactSupplierViaWa, toggleFollowSupplier } = useWasteApp();
 
 const activePhotoIdx = ref(0);
 const requestedQty = ref(1);
+const contactDetails = ref<{ alamatPresisi?: string; latitude?: number; longitude?: number } | null>(null);
 
 const activePhoto = computed(() => {
   if (props.listing.foto_urls && props.listing.foto_urls.length > 0) {
@@ -242,7 +255,8 @@ const activePhoto = computed(() => {
 async function handleContactWa() {
   const res = await contactSupplierViaWa(props.listing, requestedQty.value);
   if (res.success) {
-    emit('close');
+    contactDetails.value = res;
+    if (!res.alamatPresisi && (res.latitude == null || res.longitude == null)) emit('close');
   }
 }
 

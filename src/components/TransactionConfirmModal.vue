@@ -63,7 +63,7 @@
           </p>
 
           <!-- Toggle Simulasi Kedua Pihak (Untuk Kemudahan Uji Coba Demo) -->
-          <div class="pt-2 border-t border-emerald-200/60 flex items-center justify-between">
+          <div v-if="isDemoMode" class="pt-2 border-t border-emerald-200/60 flex items-center justify-between">
             <label class="text-[11px] font-bold text-emerald-950 flex items-center gap-1.5 cursor-pointer">
               <input type="checkbox" v-model="simulateBoth" class="rounded accent-emerald-600" />
               <span>Simulasi konfirmasi kedua pihak sekaligus (Demo Cepat)</span>
@@ -89,11 +89,19 @@
               ⚠️ Ajukan Aduan Transaksi
             </button>
             <button
-              @click="handleCancel"
+              @click="showCancelConfirm = true"
               class="text-xs text-slate-500 hover:text-slate-800 font-medium"
             >
               Batalkan Transaksi
             </button>
+          </div>
+
+          <div v-if="showCancelConfirm" role="alertdialog" aria-modal="true" class="rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs text-amber-950">
+            <p>Batalkan transaksi ini? Stok postingan tidak akan berubah.</p>
+            <div class="mt-2 flex justify-end gap-2">
+              <button type="button" @click="showCancelConfirm = false" class="rounded-lg bg-white px-3 py-2 font-bold">Kembali</button>
+              <button type="button" @click="handleCancel" class="rounded-lg bg-rose-700 px-3 py-2 font-bold text-white">Ya, Batalkan</button>
+            </div>
           </div>
 
           <!-- Form Aduan -->
@@ -140,7 +148,9 @@
 import { ref } from 'vue';
 import { Deal } from '../types';
 import { useWasteApp } from '../composables/useWasteApp';
+import { showToast } from '../composables/useToast';
 
+const isDemoMode = import.meta.env.VITE_DEMO_MODE === 'true';
 const props = defineProps<{
   deal: Deal;
 }>();
@@ -150,21 +160,22 @@ const emit = defineEmits(['close']);
 const { confirmDealCompletion, disputeDeal, cancelDeal } = useWasteApp();
 
 const actualQty = ref(props.deal.jumlah_akhir || props.deal.jumlah_diminta || 1);
-const simulateBoth = ref(true);
+const simulateBoth = ref(isDemoMode);
 const isDisputeFormOpen = ref(false);
 const disputeReason = ref('');
+const showCancelConfirm = ref(false);
 
 async function handleConfirm() {
   const ok = await confirmDealCompletion(props.deal.id, actualQty.value, simulateBoth.value);
   if (ok) {
-    alert('Konfirmasi berhasil disimpan!');
+    showToast('Konfirmasi berhasil disimpan!');
     emit('close');
   }
 }
 
 async function handleDispute() {
   if (!disputeReason.value.trim()) {
-    alert('Harap tuliskan alasan aduan secara jelas.');
+    showToast('Harap tuliskan alasan aduan secara jelas.');
     return;
   }
   const ok = await disputeDeal(props.deal.id, disputeReason.value);
@@ -174,9 +185,7 @@ async function handleDispute() {
 }
 
 async function handleCancel() {
-  if (confirm('Apakah Anda yakin ingin membatalkan transaksi ini? Stok postingan tidak akan berubah.')) {
-    await cancelDeal(props.deal.id);
-    emit('close');
-  }
+  const cancelled = await cancelDeal(props.deal.id);
+  if (cancelled) emit('close');
 }
 </script>
