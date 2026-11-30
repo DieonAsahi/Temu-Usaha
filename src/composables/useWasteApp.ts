@@ -58,24 +58,25 @@ export function formatSafeDistance(distanceKm: number): string {
 
 // Global Reactive States (Single Store Pattern)
 const isDemoModeDefault = typeof import.meta !== 'undefined' && import.meta.env?.VITE_DEMO_MODE === 'true';
+const useMockData = isDemoModeDefault || !isSupabaseConfigured;
 const isInitialAdminRoute = typeof window !== 'undefined' && window.location.pathname.startsWith('/admin');
 
 const currentUser = ref<UserProfile | null>(
   isInitialAdminRoute && isDemoModeDefault ? { ...MOCK_ADMIN_USER } : null
 );
 
-const userLocations = ref<UserLocation[]>(isDemoModeDefault ? [...INITIAL_LOCATIONS] : []);
-const profiles = ref<UserProfile[]>(isDemoModeDefault ? [...INITIAL_PROFILES] : []);
-const categories = ref<WasteCategory[]>(isDemoModeDefault ? [...INITIAL_CATEGORIES] : []);
-const listings = ref<WasteListing[]>(isDemoModeDefault ? [...INITIAL_LISTINGS] : []);
-const deals = ref<Deal[]>(isDemoModeDefault ? [...INITIAL_DEALS] : []);
-const follows = ref<Follow[]>(isDemoModeDefault ? [...INITIAL_FOLLOWS] : []);
-const notifications = ref<AppNotification[]>(isDemoModeDefault ? [...INITIAL_NOTIFICATIONS] : []);
-const reports = ref<ReportItem[]>(isDemoModeDefault ? [...INITIAL_REPORTS] : []);
-const adminActions = ref<AdminAction[]>(isDemoModeDefault ? [...INITIAL_ADMIN_ACTIONS] : []);
-const educationArticles = ref<EducationArticle[]>(isDemoModeDefault ? [...INITIAL_ARTICLES] : []);
+const userLocations = ref<UserLocation[]>(useMockData ? [...INITIAL_LOCATIONS] : []);
+const profiles = ref<UserProfile[]>(useMockData ? [...INITIAL_PROFILES] : []);
+const categories = ref<WasteCategory[]>(useMockData ? [...INITIAL_CATEGORIES] : []);
+const listings = ref<WasteListing[]>(useMockData ? [...INITIAL_LISTINGS] : []);
+const deals = ref<Deal[]>(useMockData ? [...INITIAL_DEALS] : []);
+const follows = ref<Follow[]>(useMockData ? [...INITIAL_FOLLOWS] : []);
+const notifications = ref<AppNotification[]>(useMockData ? [...INITIAL_NOTIFICATIONS] : []);
+const reports = ref<ReportItem[]>(useMockData ? [...INITIAL_REPORTS] : []);
+const adminActions = ref<AdminAction[]>(useMockData ? [...INITIAL_ADMIN_ACTIONS] : []);
+const educationArticles = ref<EducationArticle[]>(useMockData ? [...INITIAL_ARTICLES] : []);
 const impactMetrics = ref<ImpactMetrics>(
-  isDemoModeDefault
+  useMockData
     ? { ...INITIAL_IMPACT }
     : {
         total_kg_dialihkan: 0,
@@ -87,16 +88,16 @@ const impactMetrics = ref<ImpactMetrics>(
 
 // 12. TABEL TEMUUSAHA (Etalase, Patungan, Kalkulator HPP, Kamus)
 const showcaseProducts = ref<ShowcaseProduct[]>(
-  isDemoModeDefault ? [...INITIAL_SHOWCASE_PRODUCTS] : []
+  useMockData ? [...INITIAL_SHOWCASE_PRODUCTS] : []
 );
 const groupPickups = ref<GroupPickup[]>(
-  isDemoModeDefault ? [...INITIAL_GROUP_PICKUPS] : []
+  useMockData ? [...INITIAL_GROUP_PICKUPS] : []
 );
 const hppComparisons = ref<HppComparison[]>(
-  isDemoModeDefault ? [...INITIAL_HPP_COMPARISONS] : []
+  useMockData ? [...INITIAL_HPP_COMPARISONS] : []
 );
 const dictionaryItems = ref<DictionaryItem[]>(
-  isDemoModeDefault ? [...INITIAL_DICTIONARY] : []
+  useMockData ? [...INITIAL_DICTIONARY] : []
 );
 
 // Tab Navigasi Aktif

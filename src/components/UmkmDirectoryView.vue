@@ -17,7 +17,7 @@
       <label class="text-xs font-bold text-slate-600">
         Jenis usaha
         <select v-model="roleFilter" class="mt-1 min-h-11 w-full rounded-xl border border-slate-300 bg-slate-50 px-3 text-sm text-slate-900">
-          <option value="Semua">Semua</option>
+          <option value="semua">Semua</option>
           <option value="Penghasil">Penghasil</option>
           <option value="Pengolah/Kreatif">Pengolah/Kreatif</option>
           <option value="Keduanya">Keduanya</option>
@@ -26,7 +26,7 @@
       <label class="text-xs font-bold text-slate-600">
         Area / kota
         <select v-model="areaFilter" class="mt-1 min-h-11 w-full rounded-xl border border-slate-300 bg-slate-50 px-3 text-sm text-slate-900">
-          <option value="Semua">Semua area</option>
+          <option value="semua">Semua area</option>
           <option v-for="area in areas" :key="area" :value="area">{{ area }}</option>
         </select>
       </label>
@@ -81,8 +81,8 @@ const props = defineProps<{
 defineEmits<{ (event: 'view-store', slugOrId: string): void }>();
 
 const search = ref('');
-const roleFilter = ref('Semua');
-const areaFilter = ref('Semua');
+const roleFilter = ref('semua');
+const areaFilter = ref('semua');
 const areas = computed(() => [...new Set(props.profiles.map((profile) => profile.area_kota).filter((area): area is string => Boolean(area)))].sort());
 
 const filteredProfiles = computed(() => props.profiles
@@ -105,8 +105,8 @@ const filteredProfiles = computed(() => props.profiles
       role,
     };
   })
-  .filter((entry) => roleFilter.value === 'Semua' || entry.role === roleFilter.value)
-  .filter((entry) => areaFilter.value === 'Semua' || (entry.profile.area_kota || 'Belum dibagikan') === areaFilter.value)
+  .filter((entry) => roleFilter.value === 'semua' || entry.role === roleFilter.value)
+  .filter((entry) => areaFilter.value === 'semua' || (entry.profile.area_kota || 'Belum dibagikan') === areaFilter.value)
   .filter((entry) => {
     const query = search.value.trim().toLocaleLowerCase();
     return !query || `${entry.storeName} ${entry.profile.nama_tampilan}`.toLocaleLowerCase().includes(query);

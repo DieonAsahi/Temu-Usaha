@@ -4,7 +4,8 @@
     <AppHeader
       :is-current-admin-route="currentPath === '/admin'"
       :current-tab="currentTab"
-      @update:tab="currentTab = $event"
+      :current-path="currentPath"
+      @update:tab="handleTabClick"
       @navigate-admin="handleGoAdmin"
       @navigate-directory="navigateTo('/umkm')"
       @navigate-home="handleGoHome"
@@ -240,7 +241,7 @@
         />
       </section>
 
-      <!-- 4. TAB: KALKULATOR HPP & KAMUS SISA USAHA (V5) -->
+      <!-- 4. TAB: HITUNG HPP, KAMUS SISA USAHA & EDUKASI -->
       <section v-else-if="currentTab === 'kalkulator-kamus'">
         <HppCalculatorView
           :dictionary="dictionaryItems"
@@ -248,6 +249,9 @@
           :prohibited-categories="prohibitedCategories"
           @search-material="handleSearchMaterial"
         />
+        <div class="mt-4">
+          <EducationView />
+        </div>
       </section>
 
       <!-- 5. TAB: AKTIVITAS (DEALS BERJALAN & NOTIFIKASI REALTIME) -->
@@ -255,12 +259,7 @@
         <ActivityView @open-confirm="openConfirmDealModal" />
       </section>
 
-      <!-- 6. TAB: EDUKASI (PANDUAN PEMANFAATAN BERSUMBER) -->
-      <section v-else-if="currentTab === 'edukasi'">
-        <EducationView />
-      </section>
-
-      <!-- 7. TAB: DAMPAK LINGKUNGAN (SDG 12 & 8) -->
+      <!-- 6. TAB: DAMPAK LINGKUNGAN (SDG 12 & 8) -->
       <section v-else-if="currentTab === 'dampak'">
         <ImpactDashboardView />
       </section>
@@ -276,11 +275,36 @@
 
     <!-- Bottom Navigation Bar Mobile-First -->
     <AppBottomNav
-      v-if="!isStoreProfile && currentPath !== '/admin' && currentPath !== '/umkm'"
+      v-if="!isStoreProfile"
       :current-tab="currentTab"
-      @update:tab="currentTab = $event"
+      :current-path="currentPath"
+      @update:tab="handleTabClick"
+      @navigate-home="handleGoHome"
       @open-upload="handleOpenQuickPost"
     />
+
+    <div
+      v-if="canInstall && !isPwaBannerDismissed"
+      class="md:hidden fixed bottom-20 left-3 right-3 z-40 flex items-center gap-3 rounded-2xl border border-amber-300 bg-amber-50 p-3 shadow-lg"
+    >
+      <span class="text-xl" aria-hidden="true">📲</span>
+      <p class="min-w-0 flex-1 text-xs font-semibold text-amber-950">Pasang TemuUsaha di layar utama</p>
+      <button
+        type="button"
+        @click="promptInstall"
+        class="min-h-9 rounded-lg bg-amber-500 px-3 text-xs font-black text-amber-950 hover:bg-amber-400"
+      >
+        Pasang
+      </button>
+      <button
+        type="button"
+        @click="dismissPwaBanner"
+        aria-label="Tutup banner pemasangan"
+        class="min-h-9 min-w-9 rounded-lg text-sm font-bold text-slate-600 hover:bg-amber-100"
+      >
+        ✕
+      </button>
+    </div>
 
     <!-- MODAL LENGKAP -->
     <!-- Modal Detail Postingan Sisa -->
@@ -364,6 +388,7 @@ import StoreProfileView from './components/StoreProfileView.vue';
 import UmkmDirectoryView from './components/UmkmDirectoryView.vue';
 import AppToast from './components/AppToast.vue';
 import { showToast } from './composables/useToast';
+import { usePwaInstall } from './composables/usePwaInstall';
 
 const {
   currentUser,
@@ -402,6 +427,8 @@ const {
 } = useAppRouter(() => currentUser.value);
 
 const currentTab = ref<string>('cari');
+const isPwaBannerDismissed = ref(false);
+const { canInstall, promptInstall } = usePwaInstall();
 const quickPostInitialMode = ref<'bahan' | 'etalase'>('bahan');
 
 // Paginasi
@@ -453,6 +480,14 @@ watch(currentStoreSlug, (slug) => {
 }, { immediate: true });
 
 onMounted(() => {
+  if (typeof window !== 'undefined') {
+    try {
+      isPwaBannerDismissed.value = window.sessionStorage.getItem('temuusaha-pwa-banner-dismissed') === 'true';
+    } catch (error) {
+      console.warn('Gagal membaca status banner PWA:', error);
+    }
+  }
+
   if (typeof window !== 'undefined' && window.location.pathname.startsWith('/admin')) {
     currentPath.value = '/admin';
     const isDemo = typeof import.meta !== 'undefined' && import.meta.env?.VITE_DEMO_MODE !== 'false';
@@ -461,6 +496,22 @@ onMounted(() => {
     }
   }
 });
+
+function dismissPwaBanner() {
+  isPwaBannerDismissed.value = true;
+  if (typeof window !== 'undefined') {
+    try {
+      window.sessionStorage.setItem('temuusaha-pwa-banner-dismissed', 'true');
+    } catch (error) {
+      console.warn('Gagal menyimpan status banner PWA:', error);
+    }
+  }
+}
+
+function handleTabClick(tab: string) {
+  if (currentPath.value !== '/') navigateTo('/');
+  currentTab.value = tab;
+}
 
 function handleGoAdmin() {
   const isDemo = typeof import.meta !== 'undefined' && import.meta.env?.VITE_DEMO_MODE !== 'false';
