@@ -7,10 +7,10 @@
           Pengambilan Bersama
         </div>
         <h1 class="text-xl sm:text-2xl font-extrabold font-heading tracking-tight text-slate-900">
-          Patungan Angkut Bahan Baku Lokal
+          Pengambilan Bersama Bahan Sisa Lokal
         </h1>
         <p class="text-xs sm:text-sm text-slate-600 leading-relaxed">
-          Bagi biaya angkutan dengan UMKM lain saat mengambil bahan baku dalam rute yang sama.
+          Bagi biaya angkutan dengan UMKM lain saat mengambil bahan sisa layak pakai pada rute yang sama.
         </p>
 
         <div class="pt-2">
@@ -188,14 +188,14 @@
         <form @submit.prevent="submitNewKloter" class="space-y-3">
           <div>
             <label class="block text-xs font-bold text-slate-700 mb-1">
-              Pilih Listing Bahan Baku Sisa *
+              Pilih Pasokan Bahan Sisa *
             </label>
             <select
               v-model="newKloterListingId"
               required
               class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-emerald-600 min-h-[44px]"
             >
-              <option value="" disabled>-- Pilih bahan baku aktif yang ingin diangkut --</option>
+              <option value="" disabled>-- Pilih bahan sisa aktif untuk diangkut --</option>
               <option
                 v-for="l in activeListings"
                 :key="l.id"
@@ -402,7 +402,7 @@ function openNewKloterModal() {
 function submitNewKloter() {
   const selectedListing = props.activeListings.find(l => l.id === newKloterListingId.value);
   if (!selectedListing) {
-    newKloterError.value = 'Silakan pilih bahan baku yang valid.';
+    newKloterError.value = 'Silakan pilih pasokan bahan sisa yang valid.';
     return;
   }
 

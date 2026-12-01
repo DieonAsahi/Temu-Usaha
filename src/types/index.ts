@@ -1,5 +1,5 @@
 // ============================================================================
-// DEFINISI TIPE DATA TEMUUSAHA (12 TABEL INTI PRD SUB-TEMA 2 SDG 8 - 100% NON-AI)
+// Definisi tipe data inti TemuUsaha.
 // ============================================================================
 
 export type PeranSistem = 'pengguna' | 'admin';
@@ -10,7 +10,7 @@ export type StatusDeal = 'berjalan' | 'menunggu_otomatis' | 'selesai' | 'dalam_a
 export type TargetLaporan = 'listing' | 'profile' | 'deal' | 'product';
 export type StatusLaporan = 'terbuka' | 'dalam_tinjauan' | 'selesai' | 'diabaikan';
 
-export type AppNavTab = 'bahan-baku' | 'etalase' | 'patungan' | 'kalkulator-kamus' | 'aktivitas' | 'akun';
+export type AppNavTab = 'bahan-baku' | 'etalase' | 'pesan' | 'patungan' | 'kalkulator-kamus' | 'aktivitas' | 'akun';
 
 // SRS FR-NOT-JENIS (Daftar tipe resmi notifikasi)
 export type JenisNotifikasi =
@@ -67,7 +67,7 @@ export interface WasteCategory {
   id: string;
   nama: string;
   kelompok: string;
-  masa_tayang_jam: number; // PRD: Masa tayang dalam jam (sisa dapur 24 jam, kayu 336 jam)
+  masa_tayang_jam: number; // Masa tayang maksimum dalam jam.
   boleh_diposting: boolean;
   satuan_default: string;
   faktor_ke_kg?: number; // Nilai awal isian di form pengunggah
@@ -210,7 +210,7 @@ export interface EducationArticle {
   sumber: string; // Wajib bersumber
   url_sumber: string; // URL resmi nyata
   perlu_verifikasi?: boolean;
-  terverifikasi_manual?: boolean; // Default false (PRD: jangan nyatakan terverifikasi kecuali ada penanda manual)
+  terverifikasi_manual?: boolean; // Bernilai true hanya setelah pemeriksaan manual.
   ikon: string;
   dibuat_pada: string;
 }
@@ -230,7 +230,10 @@ export type KategoriKreatif =
   | 'Pupuk & Media Tanam'
   | 'Briket & Bioenergi'
   | 'Material & Furnitur'
-  | 'Kuliner & Jamur';
+  | 'Kuliner & Jamur'
+  | 'Kuliner'
+  | 'Mode & Tekstil'
+  | 'Kerajinan';
 
 export type StatusShowcase = 'aktif' | 'habis' | 'disembunyikan';
 
@@ -245,8 +248,9 @@ export interface ShowcaseProduct {
   owner_bergabung_pada?: string;
   judul_produk: string;
   kategori_kreatif: KategoriKreatif;
-  bahan_dasar_sisa: string;
+  bahan_dasar_sisa: string | null;
   harga: number;
+  available_stock: number;
   satuan_jual: string;
   min_order: number;
   foto_produk: string;
@@ -311,5 +315,81 @@ export interface DictionaryItem {
   definisi: string;
   contoh_aplikasi: string;
   potensi_hemat: string;
+}
+
+export type ChatRoomType = 'direct' | 'community';
+export interface ChatRoom {
+  id: string;
+  type: ChatRoomType;
+  listing_id?: string | null;
+  product_id?: string | null;
+  community_id?: string | null;
+  participant_one_id?: string | null;
+  participant_two_id?: string | null;
+  created_at: string;
+}
+
+export interface ChatMessage {
+  id: string;
+  room_id: string;
+  sender_id: string;
+  message: string;
+  shared_wa_number?: string | null;
+  is_pinned?: boolean;
+  created_at: string;
+}
+
+export type CommunityMemberStatus = 'pending' | 'approved' | 'rejected' | 'invited';
+export interface CommunityGroup {
+  id: string;
+  name: string;
+  description: string;
+  leader_id: string;
+  created_at: string;
+}
+
+export interface CommunityMember {
+  id: string;
+  community_id: string;
+  user_id: string;
+  status: CommunityMemberStatus;
+  user_name?: string;
+  created_at: string;
+}
+
+export interface CommunityGroupBuy {
+  id: string;
+  community_id: string;
+  title: string;
+  product_name: string;
+  unit: string;
+  unit_price: number;
+  listing_id?: string | null;
+  product_id?: string | null;
+  seller_id?: string | null;
+  available_stock?: number | null;
+  is_finalized?: boolean;
+  created_by: string;
+  created_at: string;
+}
+
+export interface CommunityGroupBuyItem {
+  id: string;
+  group_buy_id: string;
+  user_id: string;
+  user_name?: string;
+  quantity: number;
+  created_at: string;
+}
+
+export type CashbookEntryType = 'pemasukan' | 'pengeluaran';
+export interface CashbookEntry {
+  id: string;
+  user_id: string;
+  entry_type: CashbookEntryType;
+  title: string;
+  amount: number;
+  units_produced: number;
+  entry_date: string;
 }
 

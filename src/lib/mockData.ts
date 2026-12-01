@@ -28,7 +28,7 @@ export const MOCK_ADMIN_USER: UserProfile = {
   slug_toko: 'admin-temuusaha',
   area_kota: 'Surabaya',
   jenis_usaha: 'Pengolah/Kreatif',
-  bio_toko: 'Pusat moderasi resmi TemuUsaha untuk kurasi bahan baku & etalase karya UMKM.',
+  bio_toko: 'Pusat moderasi TemuUsaha untuk kurasi bahan sisa dan produk UMKM.',
   no_wa: '6281100000001',
   foto: 'https://images.unsplash.com/photo-1497366216548-37526070297c?auto=format&fit=crop&w=400&q=80',
   peran_sistem: 'admin',
@@ -81,7 +81,7 @@ export const MOCK_SUSPENDED_USER: UserProfile = {
   no_wa: '6281999999999',
   peran_sistem: 'pengguna',
   status_akun: 'ditangguhkan',
-  alasan_sanksi: 'Memposting limbah B3 aki bekas yang dilarang dan tidak merespons aduan pembeli.',
+  alasan_sanksi: 'Memposting aki bekas yang dilarang dan tidak merespons aduan pembeli.',
   jumlah_transaksi_selesai: 0,
   dibuat_pada: '2026-10-01T12:00:00Z'
 };
@@ -270,7 +270,7 @@ export const INITIAL_CATEGORIES: WasteCategory[] = [
     satuan_default: 'unit',
     slug: 'barang-terlarang',
     ikon: 'AlertTriangle',
-    deskripsi: 'DILARANG: Limbah B3, aki/baterai, obat-obatan, elektronik rusak, daging mentah, dan makanan matang konsumsi manusia.'
+    deskripsi: 'DILARANG: Bahan Kimia Berbahaya / Medis, aki/baterai, obat-obatan, elektronik rusak, daging mentah, dan makanan matang konsumsi manusia.'
   }
 ];
 
@@ -520,7 +520,7 @@ export const INITIAL_ADMIN_ACTIONS: AdminAction[] = [
     aksi: 'tangguhkan_akun',
     target_type: 'profile',
     target_id: 'b1000000-0000-0000-0000-000000000006',
-    alasan: 'Terbukti mengunggah limbah B3 aki bekas yang melanggar syarat penggunaan.',
+    alasan: 'Terbukti mengunggah aki bekas yang melanggar syarat penggunaan.',
     waktu: '2026-10-20T14:30:00Z'
   }
 ];
@@ -587,7 +587,7 @@ export const INITIAL_IMPACT: ImpactMetrics = {
 
 // ============================================================================
 // 12. ETALASE KARYA UMKM (SHOWCASE_PRODUCTS)
-// Produk bernilai tambah hasil daur ulang; WA Langsung Aktif Tanpa Login
+// Produk UMKM siap jual; pengunjung dapat menjelajahi katalog tanpa login.
 // ============================================================================
 export const INITIAL_SHOWCASE_PRODUCTS: ShowcaseProduct[] = [
   {
@@ -599,14 +599,15 @@ export const INITIAL_SHOWCASE_PRODUCTS: ShowcaseProduct[] = [
     owner_wa: '6281234567003',
     owner_transaksi_selesai: 3,
     owner_bergabung_pada: '2026-10-05T14:20:00Z',
-    judul_produk: 'Keset Tenun Estetik Katun',
-    kategori_kreatif: 'Kriya & Aksesoris',
-    bahan_dasar_sisa: 'Kain Perca Katun Rayon',
-    harga: 25000,
-    satuan_jual: 'pcs',
+    judul_produk: 'Pizza Rumahan Mozzarella',
+    kategori_kreatif: 'Kuliner',
+    bahan_dasar_sisa: null,
+    harga: 65000,
+    available_stock: 20,
+    satuan_jual: 'kotak',
     min_order: 1,
-    foto_produk: 'https://images.unsplash.com/photo-1600585154340-be6161a56a0c?auto=format&fit=crop&w=600&q=80',
-    deskripsi: 'Keset anyam tenun manual tebal dari perca katun garmen. Daya serap tinggi, empuk, dan motif warna eksklusif ramah lingkungan.',
+    foto_produk: 'https://images.unsplash.com/photo-1513104890138-7c749659a591?auto=format&fit=crop&w=600&q=80',
+    deskripsi: 'Pizza rumahan dengan saus tomat segar, keju mozzarella, dan adonan yang dipanggang setelah pesanan dikonfirmasi.',
     status: 'aktif',
     dibuat_pada: '2026-11-20T10:00:00Z'
   },
@@ -619,14 +620,15 @@ export const INITIAL_SHOWCASE_PRODUCTS: ShowcaseProduct[] = [
     owner_wa: '6281234567005',
     owner_transaksi_selesai: 15,
     owner_bergabung_pada: '2026-08-25T11:00:00Z',
-    judul_produk: 'Pakan Maggot Kering Oven 42% Protein',
-    kategori_kreatif: 'Pakan Ternak & Maggot',
-    bahan_dasar_sisa: 'Sisa Sayuran & Buah Pasar',
-    harga: 35000,
-    satuan_jual: 'kg',
-    min_order: 2,
-    foto_produk: 'https://images.unsplash.com/photo-1542601906990-b4d3fb778b09?auto=format&fit=crop&w=600&q=80',
-    deskripsi: 'Larva BSF kering oven steril. Sangat kaya asam amino esensial untuk mempercepat warna dan pertumbuhan ikan koi, arwana, dan burung ocehan.',
+    judul_produk: 'Batik Tulis Madura',
+    kategori_kreatif: 'Mode & Tekstil',
+    bahan_dasar_sisa: null,
+    harga: 325000,
+    available_stock: 12,
+    satuan_jual: 'lembar',
+    min_order: 1,
+    foto_produk: 'https://images.unsplash.com/photo-1596755094514-f87e34085b2c?auto=format&fit=crop&w=600&q=80',
+    deskripsi: 'Kain batik tulis dengan motif khas Madura, dikerjakan manual oleh perajin lokal.',
     status: 'aktif',
     dibuat_pada: '2026-11-22T08:30:00Z'
   },
@@ -639,14 +641,15 @@ export const INITIAL_SHOWCASE_PRODUCTS: ShowcaseProduct[] = [
     owner_wa: '6281234567004',
     owner_transaksi_selesai: 6,
     owner_bergabung_pada: '2026-09-12T07:30:00Z',
-    judul_produk: 'Jamur Tiram Putih Segar Super',
-    kategori_kreatif: 'Kuliner & Jamur',
-    bahan_dasar_sisa: 'Serbuk Kayu Jati Halus Bersih',
-    harga: 18000,
-    satuan_jual: 'kg',
+    judul_produk: 'Lilin Aromaterapi Kopi',
+    kategori_kreatif: 'Kerajinan',
+    bahan_dasar_sisa: 'Ampas seduhan kopi',
+    harga: 45000,
+    available_stock: 40,
+    satuan_jual: 'pcs',
     min_order: 1,
-    foto_produk: 'https://images.unsplash.com/photo-1591857177580-dc82b9ac4e1e?auto=format&fit=crop&w=600&q=80',
-    deskripsi: 'Dipetik segar setiap pagi dari kumbung alami menggunakan baglog serbuk kayu sengon/jati pilihan tanpa pestisida kimia.',
+    foto_produk: 'https://images.unsplash.com/photo-1603006905003-be475563bc59?auto=format&fit=crop&w=600&q=80',
+    deskripsi: 'Lilin aromaterapi berbahan wax nabati dengan aroma kopi yang lembut.',
     status: 'aktif',
     dibuat_pada: '2026-11-25T06:00:00Z'
   },
@@ -659,14 +662,15 @@ export const INITIAL_SHOWCASE_PRODUCTS: ShowcaseProduct[] = [
     owner_wa: '6281234567002',
     owner_transaksi_selesai: 12,
     owner_bergabung_pada: '2026-09-20T09:15:00Z',
-    judul_produk: 'Lilin Aromaterapi Ampas Kopi Java',
-    kategori_kreatif: 'Kriya & Aksesoris',
-    bahan_dasar_sisa: 'Ampas Seduhan Kopi Espresso',
-    harga: 28000,
+    judul_produk: 'Tas Perca Jahit Tangan',
+    kategori_kreatif: 'Mode & Tekstil',
+    bahan_dasar_sisa: 'Kain perca pilihan',
+    harga: 85000,
+    available_stock: 15,
     satuan_jual: 'pcs',
     min_order: 1,
-    foto_produk: 'https://images.unsplash.com/photo-1603006905003-be475563bc59?auto=format&fit=crop&w=600&q=80',
-    deskripsi: 'Lilin soy wax dipadu ampas kopi murni dan essential oil vanila. Mengeliminasi bau apek ruangan dan memberikan nuansa rileks kafe.',
+    foto_produk: 'https://images.unsplash.com/photo-1548036328-c9fa89d128fa?auto=format&fit=crop&w=600&q=80',
+    deskripsi: 'Tas serbaguna dengan kombinasi kain perca pilihan, dijahit satu per satu oleh penjahit lokal.',
     status: 'aktif',
     dibuat_pada: '2026-11-26T14:00:00Z'
   }

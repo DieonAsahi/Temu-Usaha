@@ -1,10 +1,10 @@
 <template>
   <div class="space-y-5 pb-12">
-    <!-- Header Banner Etalase Karya UMKM -->
+    <!-- Header banner produk UMKM -->
     <div class="rounded-2xl border border-slate-200 bg-white p-5 sm:p-6">
       <div class="max-w-2xl space-y-2">
         <div class="text-xs font-bold text-emerald-800">
-          Etalase UMKM
+          Produk UMKM
         </div>
         <h1 class="text-xl sm:text-2xl font-extrabold font-heading tracking-tight text-slate-900">
           Produk Lokal, Langsung dari Pembuatnya
@@ -95,7 +95,10 @@
       <div v-for="product in filteredProducts" :key="product.id" class="space-y-2">
         <ShowcaseCard
           :product="product"
+          :current-user-id="currentUserId"
           @view-store="(slug) => $emit('view-store', slug)"
+          @contact-product="(item) => $emit('contact-product', item)"
+          @share-product="(item) => $emit('share-product', item)"
           @report="(prod) => $emit('report-product', prod)"
         />
         <div v-if="product.owner_id === currentUserId" class="flex gap-2">
@@ -171,6 +174,8 @@ const props = defineProps<{
 const emit = defineEmits<{
   (e: 'view-store', slugOrId: string): void;
   (e: 'open-add-product'): void;
+  (e: 'contact-product', product: ShowcaseProduct): void;
+  (e: 'share-product', product: ShowcaseProduct): void;
   (e: 'edit-product', product: ShowcaseProduct): void;
   (e: 'report-product', product: ShowcaseProduct): void;
   (e: 'update-status', productId: string, status: StatusShowcase): void;
@@ -191,7 +196,10 @@ const categoryOptions: string[] = [
   'Pupuk & Media Tanam',
   'Briket & Bioenergi',
   'Material & Furnitur',
-  'Kuliner & Jamur'
+  'Kuliner & Jamur',
+  'Kuliner',
+  'Mode & Tekstil',
+  'Kerajinan'
 ];
 
 function resetFilter() {
@@ -221,7 +229,7 @@ const filteredProducts = computed(() => {
     const q = searchQuery.value.toLowerCase().trim();
     list = list.filter(p =>
       p.judul_produk.toLowerCase().includes(q) ||
-      p.bahan_dasar_sisa.toLowerCase().includes(q) ||
+      (p.bahan_dasar_sisa || '').toLowerCase().includes(q) ||
       p.kategori_kreatif.toLowerCase().includes(q) ||
       (p.owner_toko && p.owner_toko.toLowerCase().includes(q))
     );

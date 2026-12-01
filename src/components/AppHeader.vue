@@ -15,7 +15,7 @@
             </h1>
           </div>
           <p class="text-[11px] text-slate-500 font-medium leading-none mt-0.5 hidden sm:block lg:hidden">
-            {{ isCurrentAdminRoute ? 'Panel Pengawas /admin' : 'Kolaborasi Bahan Baku & Pasar UMKM' }}
+            {{ isCurrentAdminRoute ? 'Panel Pengawas /admin' : 'Kolaborasi Bahan Sisa & Pasar UMKM' }}
           </p>
         </div>
       </div>
@@ -29,7 +29,7 @@
         >
           <span>List UMKM</span>
         </button>
-        <!-- 1. Bahan Baku -->
+        <!-- 1. Bahan Sisa -->
         <button
           @click="handleTabClick('cari')"
           :class="[
@@ -39,10 +39,10 @@
               : 'text-slate-600 hover:text-slate-900 hover:bg-white/60'
           ]"
         >
-          <span>Bahan Baku</span>
+          <span>Bahan Sisa</span>
         </button>
 
-        <!-- 2. Etalase Karya -->
+        <!-- 2. Produk -->
         <button
           @click="handleTabClick('etalase')"
           :class="[
@@ -52,10 +52,27 @@
               : 'text-slate-600 hover:text-slate-900 hover:bg-white/60'
           ]"
         >
-          <span>Etalase Karya</span>
+          <span>Produk</span>
         </button>
 
-        <!-- 3. Patungan Angkut -->
+        <!-- 3. Pesan -->
+        <button
+          @click="handleTabClick('pesan')"
+          :class="[
+            'px-1 py-1.5 rounded-xl text-[11px] xl:text-xs 2xl:text-[13px] font-bold transition flex items-center gap-1 min-h-[36px] whitespace-nowrap',
+            currentTab === 'pesan'
+              ? 'bg-white text-emerald-800 shadow-sm font-extrabold'
+              : 'text-slate-600 hover:text-slate-900 hover:bg-white/60'
+          ]"
+        >
+          <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.75" aria-hidden="true">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 5.75A2.75 2.75 0 0 1 6.75 3h10.5A2.75 2.75 0 0 1 20 5.75v8.5A2.75 2.75 0 0 1 17.25 17H9l-5 4V5.75Z" />
+            <path stroke-linecap="round" d="M8 8h8M8 12h5" />
+          </svg>
+          <span>Pesan</span>
+        </button>
+
+        <!-- 4. Patungan Angkut -->
         <button
           @click="handleTabClick('patungan')"
           :class="[
@@ -68,7 +85,7 @@
           <span>Patungan</span>
         </button>
 
-        <!-- 4. Kalkulator HPP & Kamus -->
+        <!-- 4. Buku Kas & HPP -->
         <button
           @click="handleTabClick('kalkulator-kamus')"
           :class="[
@@ -78,7 +95,7 @@
               : 'text-slate-600 hover:text-slate-900 hover:bg-white/60'
           ]"
         >
-          <span>Hitung HPP & Kamus</span>
+          <span>Buku Kas & HPP</span>
         </button>
 
         <!-- 5. Aktivitas (jika login) -->
@@ -165,8 +182,8 @@
 
         <!-- Tombol Masuk OTP jika Tamu -->
         <button
-          v-if="!isAuthenticated"
-          @click="openAuthModal"
+          v-if="!isAuthenticated && !isAuthRoute"
+          @click="$emit('navigate-login')"
           class="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-bold text-white bg-brand-600 hover:bg-brand-700 active:scale-95 rounded-xl shadow-sm transition"
         >
           <span>Masuk</span>
@@ -258,6 +275,7 @@ const isDemoMode = computed(() => import.meta.env.VITE_DEMO_MODE === 'true');
 
 const props = defineProps<{
   isCurrentAdminRoute?: boolean;
+  isAuthRoute?: boolean;
   currentTab?: string;
   currentPath: string;
 }>();
@@ -269,7 +287,8 @@ const emit = defineEmits([
   'update:tab',
   'open-upload',
   'open-settings',
-  'open-help'
+  'open-help',
+  'navigate-login'
 ]);
 
 const {
@@ -277,7 +296,6 @@ const {
   isAuthenticated,
   isAdmin,
   unreadNotificationsCount,
-  isAuthModalOpen,
   loginAs,
   logout
 } = useWasteApp();
@@ -285,10 +303,6 @@ const {
 function handleTabClick(tab: string) {
   if (props.currentPath !== '/') emit('navigate-home');
   emit('update:tab', tab);
-}
-
-function openAuthModal() {
-  isAuthModalOpen.value = true;
 }
 
 function handleSwitchRole(type: 'tamu' | 'pengguna' | 'admin' | 'disanksi') {

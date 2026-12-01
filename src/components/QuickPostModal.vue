@@ -7,7 +7,7 @@
       <div class="sticky top-0 z-10 bg-white/95 backdrop-blur px-5 py-3.5 border-b border-slate-100 flex items-center justify-between">
         <div>
           <h2 class="text-base sm:text-lg font-black text-slate-900 font-heading">
-            <span>{{ postMode === 'bahan' ? 'Posting Bahan Sisa Usaha' : editProduct ? 'Edit Produk Etalase' : 'Tambah Produk Etalase Karya' }}</span>
+            <span>{{ postMode === 'bahan' ? 'Posting Bahan Sisa' : editProduct ? 'Edit Produk' : 'Tambah Produk' }}</span>
           </h2>
           <p class="text-[11px] text-slate-500 font-medium">
             {{ postMode === 'bahan' ? 'Salurkan bahan layak pakai kepada usaha yang membutuhkannya.' : editProduct ? 'Perbarui informasi produk yang ditampilkan di etalase.' : 'Pajang produk buatan Anda untuk dipesan pembeli melalui WhatsApp.' }}
@@ -25,7 +25,7 @@
         </button>
       </div>
 
-      <!-- Mode Switcher Tabs: Bahan Sisa vs Etalase Karya -->
+      <!-- Mode switcher: bahan sisa atau produk -->
       <div v-if="!editProduct" class="px-5 pt-3 pb-1 border-b border-slate-100 flex items-center gap-2">
         <button
           type="button"
@@ -50,7 +50,7 @@
               : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
           ]"
         >
-          <span>Produk Etalase Karya</span>
+          <span>Produk</span>
         </button>
       </div>
 
@@ -334,17 +334,17 @@
             :disabled="isSubmitting"
             class="w-full py-3.5 px-4 bg-[#065F46] hover:bg-[#064E3B] text-white font-bold text-xs sm:text-sm rounded-xl transition disabled:opacity-60 flex items-center justify-center gap-2 min-h-[44px]"
           >
-            <span>Tayangkan Postingan Sisa</span>
+            <span>Tayangkan Bahan Sisa</span>
           </button>
         </div>
       </form>
 
-      <!-- FORM 2: TAMBAH PRODUK ETALASE KARYA UMKM -->
+      <!-- FORM 2: PRODUK UMKM -->
       <form v-if="postMode === 'etalase'" @submit.prevent="handleShowcaseSubmit" class="p-5 space-y-4">
         <!-- Judul Produk -->
         <div class="space-y-1">
           <label class="text-xs font-bold text-slate-700">
-            Nama Produk Olahan Kreatif <strong class="text-red-500">*</strong>
+            Nama Produk <strong class="text-red-500">*</strong>
           </label>
           <input
             v-model="showcaseForm.judul_produk"
@@ -372,25 +372,27 @@
               <option value="Briket & Bioenergi">Briket & Bioenergi</option>
               <option value="Material & Furnitur">Material & Furnitur</option>
               <option value="Kuliner & Jamur">Kuliner & Jamur</option>
+              <option value="Kuliner">Kuliner</option>
+              <option value="Mode & Tekstil">Mode & Tekstil</option>
+              <option value="Kerajinan">Kerajinan</option>
             </select>
           </div>
 
           <div class="space-y-1">
             <label class="text-xs font-bold text-slate-700">
-              Bahan Dasar Sisa yang Digunakan <strong class="text-red-500">*</strong>
+              Bahan dasar sisa (opsional)
             </label>
             <input
               v-model="showcaseForm.bahan_dasar_sisa"
               type="text"
-              required
-              placeholder="Contoh: Kain perca garmen / Ampas seduhan espresso"
+              placeholder="Isi jika produk menggunakan bahan sisa layak pakai"
               class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-xs font-medium text-slate-900 outline-none focus:ring-2 focus:ring-emerald-600 min-h-[44px]"
             />
           </div>
         </div>
 
-        <!-- Harga, Satuan & Min Order -->
-        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <!-- Harga, Stok, Satuan & Min Order -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
           <div class="space-y-1">
             <label class="text-xs font-bold text-slate-700">
               Harga Jual (Rp) <strong class="text-red-500">*</strong>
@@ -400,6 +402,20 @@
               type="number"
               min="0"
               step="500"
+              required
+              class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-xs font-bold text-slate-900 outline-none focus:ring-2 focus:ring-emerald-600 min-h-[44px]"
+            />
+          </div>
+
+          <div class="space-y-1">
+            <label class="text-xs font-bold text-slate-700">
+              Stok Tersedia <strong class="text-red-500">*</strong>
+            </label>
+            <input
+              v-model.number="showcaseForm.available_stock"
+              type="number"
+              min="0"
+              step="any"
               required
               class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-xs font-bold text-slate-900 outline-none focus:ring-2 focus:ring-emerald-600 min-h-[44px]"
             />
@@ -482,7 +498,7 @@
             :disabled="isShowcaseSubmitting"
             class="w-full py-3.5 px-4 bg-[#065F46] hover:bg-[#064E3B] text-white font-bold text-xs sm:text-sm rounded-xl transition disabled:opacity-60 flex items-center justify-center gap-2 min-h-[44px]"
           >
-            <span>{{ editProduct ? 'Simpan Perubahan Produk' : 'Pajang di Etalase Karya UMKM' }}</span>
+            <span>{{ editProduct ? 'Simpan Perubahan Produk' : 'Pajang Produk' }}</span>
           </button>
         </div>
       </form>
@@ -538,12 +554,13 @@ const form = ref({
   keterangan_barter: ''
 });
 
-// Form Produk Etalase Karya
+// Form produk UMKM
 const showcaseForm = ref({
   judul_produk: props.editProduct?.judul_produk || '',
   kategori_kreatif: props.editProduct?.kategori_kreatif || 'Kriya & Aksesoris' as KategoriKreatif,
   bahan_dasar_sisa: props.editProduct?.bahan_dasar_sisa || '',
   harga: props.editProduct?.harga ?? 25000,
+  available_stock: props.editProduct?.available_stock ?? 0,
   satuan_jual: props.editProduct?.satuan_jual || 'pcs',
   min_order: props.editProduct?.min_order ?? 1,
   foto_produk: props.editProduct?.foto_produk || '',
@@ -702,8 +719,8 @@ async function handleSubmit() {
 }
 
 async function handleShowcaseSubmit() {
-  if (!showcaseForm.value.judul_produk.trim() || !showcaseForm.value.bahan_dasar_sisa.trim() || !showcaseForm.value.foto_produk) {
-    showToast('Nama produk, bahan dasar, dan foto produk wajib diisi.', 'error');
+  if (!showcaseForm.value.judul_produk.trim() || !showcaseForm.value.foto_produk) {
+    showToast('Nama dan foto produk wajib diisi.', 'error');
     return;
   }
 
@@ -712,8 +729,9 @@ async function handleShowcaseSubmit() {
     const payload = {
       judul_produk: showcaseForm.value.judul_produk,
       kategori_kreatif: showcaseForm.value.kategori_kreatif,
-      bahan_dasar_sisa: showcaseForm.value.bahan_dasar_sisa,
+      bahan_dasar_sisa: showcaseForm.value.bahan_dasar_sisa.trim() || null,
       harga: showcaseForm.value.harga,
+      available_stock: showcaseForm.value.available_stock,
       satuan_jual: showcaseForm.value.satuan_jual,
       min_order: showcaseForm.value.min_order,
       foto_produk: showcaseForm.value.foto_produk,

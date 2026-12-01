@@ -1,0 +1,77 @@
+<template>
+  <section class="mb-5 rounded-2xl border border-slate-200 bg-white p-4 sm:p-5">
+    <header class="flex items-center justify-between gap-3">
+      <div>
+        <h2 class="font-bold text-slate-900">Pesan</h2>
+        <p class="mt-1 text-xs text-slate-500">Tanya jawab dengan pembeli dan pemasok tetap berada di TemuUsaha.</p>
+      </div>
+      <button v-if="user" type="button" @click="refresh" class="min-h-9 rounded-lg border border-slate-300 px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50">Muat ulang</button>
+    </header>
+    <p v-if="error" class="mt-3 rounded-lg border border-rose-200 bg-rose-50 p-3 text-xs text-rose-800">{{ error }}</p>
+    <p v-else-if="!user" class="mt-3 text-xs text-slate-500">Masuk untuk melihat dan membalas pesan.</p>
+    <div v-else-if="rooms.length" class="mt-3 divide-y divide-slate-100">
+      <button
+        v-for="room in rooms"
+        :key="room.id"
+        type="button"
+        @click="open(room)"
+        class="flex min-h-14 w-full items-center justify-between gap-3 py-3 text-left hover:bg-slate-50"
+      >
+        <span class="min-w-0">
+          <strong class="block truncate text-sm text-slate-900">{{ contextTitle(room) }}</strong>
+          <span class="block truncate text-xs text-slate-500">{{ partnerName(room) }}</span>
+        </span>
+        <span class="shrink-0 text-xs font-bold text-emerald-800">Buka Chat</span>
+      </button>
+    </div>
+    <p v-else class="mt-3 text-xs text-slate-500">Belum ada percakapan. Gunakan tombol Hubungi Penjual atau Hubungi Pemasok pada produk dan bahan sisa.</p>
+  </section>
+</template>
+
+<script setup lang="ts">
+import { computed, onMounted, ref, watch } from 'vue';
+import { ChatRoom, ShowcaseProduct, UserProfile, WasteListing } from '../types';
+import { useTemuFeatures } from '../composables/useTemuFeatures';
+
+const props = defineProps<{
+  user: UserProfile | null;
+  profiles: UserProfile[];
+  products: ShowcaseProduct[];
+  listings: WasteListing[];
+}>();
+const emit = defineEmits<{
+  (event: 'open-chat', room: ChatRoom, name: string, sellerId: string): void;
+}>();
+const { directRooms, loadMyDirectRooms } = useTemuFeatures();
+const error = ref('');
+const rooms = computed(() => directRooms.value);
+
+onMounted(() => { void refresh(); });
+watch(() => props.user?.id, () => { void refresh(); });
+
+async function refresh() {
+  if (!props.user) {
+    directRooms.value = [];
+    return;
+  }
+  error.value = '';
+  try { await loadMyDirectRooms(props.user); }
+  catch (cause) { error.value = cause instanceof Error ? cause.message : 'Pesan gagal dimuat.'; }
+}
+function open(room: ChatRoom) {
+  const otherId = room.participant_one_id === props.user?.id ? room.participant_two_id || '' : room.participant_one_id || '';
+  const product = props.products.find((item) => item.id === room.product_id);
+  const listing = props.listings.find((item) => item.id === room.listing_id);
+  emit('open-chat', room, partnerName(room), product?.owner_id || listing?.user_id || otherId);
+}
+function partnerName(room: ChatRoom) {
+  const otherId = room.participant_one_id === props.user?.id ? room.participant_two_id : room.participant_one_id;
+  const profile = props.profiles.find((item) => item.id === otherId);
+  return profile?.nama_toko_profesi || profile?.nama_tampilan || 'Pengguna TemuUsaha';
+}
+function contextTitle(room: ChatRoom) {
+  const product = props.products.find((item) => item.id === room.product_id);
+  const listing = props.listings.find((item) => item.id === room.listing_id);
+  return product?.judul_produk || listing?.judul || 'Percakapan langsung';
+}
+</script>

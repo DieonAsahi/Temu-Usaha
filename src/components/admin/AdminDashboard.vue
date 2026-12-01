@@ -85,7 +85,7 @@
       <!-- 1. STATISTIK RINGKAS PLATFORM (A2) -->
       <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
         <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm">
-          <div class="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Bahan Baku</div>
+          <div class="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Bahan Sisa</div>
           <div class="text-2xl font-black text-slate-900 mt-0.5">{{ impactMetrics.total_postingan_aktif }}</div>
           <span class="text-[10px] text-emerald-800 font-bold">Postingan Aktif</span>
         </div>
@@ -109,7 +109,7 @@
         </div>
 
         <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm">
-          <div class="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Etalase Karya</div>
+          <div class="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Produk</div>
           <div class="text-2xl font-black text-slate-900 mt-0.5">{{ showcaseProducts.length }}</div>
           <span class="text-[10px] text-slate-600 font-bold">Produk UMKM Aktif</span>
         </div>
@@ -374,11 +374,11 @@
         </div>
       </div>
 
-      <!-- TAB D2: MODERASI ETALASE KARYA UMKM -->
+      <!-- TAB D2: MODERASI PRODUK UMKM -->
       <div v-else-if="activeAdminTab === 'etalase'" class="space-y-3">
         <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm flex items-center justify-between">
           <div>
-            <h3 class="text-sm font-extrabold text-slate-900">Moderasi Etalase Karya UMKM</h3>
+            <h3 class="text-sm font-extrabold text-slate-900">Moderasi Produk UMKM</h3>
             <p class="text-xs text-slate-500 font-medium">Verifikasi dan kurasi produk olahan sirkular yang dipajang untuk publik.</p>
           </div>
           <span class="text-xs font-bold px-2 py-0.5 bg-emerald-100 text-emerald-800 rounded-lg">
@@ -588,7 +588,7 @@ const deleteReason = ref('');
 const adminTabs = computed(() => [
   { id: 'laporan' as const, label: 'Antrean Laporan', badge: adminReportsQueue.value.length },
   { id: 'postingan' as const, label: 'Moderasi Postingan' },
-  { id: 'etalase' as const, label: 'Etalase Karya' },
+  { id: 'etalase' as const, label: 'Produk' },
   { id: 'patungan' as const, label: 'Patungan Angkut' },
   { id: 'kategori' as const, label: 'Kategori Bahan' },
   { id: 'edukasi' as const, label: 'Artikel Edukasi' },

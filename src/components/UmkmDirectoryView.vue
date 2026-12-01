@@ -48,7 +48,7 @@
         </div>
         <p class="text-xs text-slate-600">Area: {{ entry.profile.area_kota || 'Belum dibagikan' }}</p>
         <div class="grid grid-cols-2 gap-2 text-xs">
-          <div class="rounded-lg bg-slate-50 p-2">Bahan baku: <strong>{{ entry.listingCount }}</strong></div>
+          <div class="rounded-lg bg-slate-50 p-2">Bahan sisa: <strong>{{ entry.listingCount }}</strong></div>
           <div class="rounded-lg bg-slate-50 p-2">Produk karya: <strong>{{ entry.productCount }}</strong></div>
         </div>
         <div class="flex flex-wrap gap-1.5 text-[10px] font-bold">

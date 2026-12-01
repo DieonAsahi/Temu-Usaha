@@ -9,7 +9,7 @@
           Akun Usaha Anda Sedang {{ currentUser.status_akun === 'diblokir' ? 'DIBLOKIR PERMANEN' : 'DITANGGUHKAN SEMENTARA' }}
         </h3>
         <p class="text-xs text-red-100 mt-1 leading-relaxed">
-          Semua postingan sisa limbah Anda disembunyikan dari katalog publik untuk sementara waktu.
+          Semua postingan Bahan Sisa Anda disembunyikan dari katalog publik untuk sementara waktu.
         </p>
       </div>
     </div>
@@ -25,7 +25,7 @@
     </div>
 
     <div class="text-[11px] text-red-200 text-right">
-      Hubungi admin pengawas melalui email <strong>bantuan@bursa-limbah.id</strong> jika ingin mengajukan peninjauan ulang.
+      Hubungi admin melalui pusat bantuan jika ingin mengajukan peninjauan ulang.
     </div>
   </div>
 </template>

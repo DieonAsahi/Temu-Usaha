@@ -129,7 +129,7 @@ let authSyncSequence = 0;
 let authProfileSyncPromise: Promise<void> | null = null;
 let authProfileSyncUserId = '';
 const pendingContextualAction = ref<{
-  type: 'contact_listing' | 'open_post' | 'open_report' | 'follow_supplier' | 'submit_report' | 'join_pickup' | 'create_pickup';
+  type: 'contact_listing' | 'contact_product' | 'open_post' | 'open_report' | 'follow_supplier' | 'submit_report' | 'join_pickup' | 'create_pickup';
   payload?: any;
 } | null>(null);
 
@@ -210,7 +210,7 @@ export function useWasteApp() {
         // 1. Status harus aktif & stok > 0
         if (l.status !== 'aktif' || l.stok <= 0) return false;
 
-        // 2. Filter kedaluwarsa dinamis saat membaca data (PRD S3 dalam jam)
+        // 2. Filter kedaluwarsa dinamis berdasarkan masa tayang.
         const expiryHours = l.masa_tayang_jam || 168;
         const isExpired =
           new Date(l.dibuat_pada).getTime() + expiryHours * 3600 * 1000 <= Date.now();
@@ -390,13 +390,13 @@ export function useWasteApp() {
 
         if (error) {
           listings.value = [];
-          showToast(`Gagal mencari bahan baku: ${error.message}`, 'error');
+          showToast(`Gagal mencari bahan sisa: ${error.message}`, 'error');
         } else if (data) {
           listings.value = data as WasteListing[];
         }
       } catch (err: any) {
         listings.value = [];
-        showToast(`Gagal memuat bahan baku: ${err.message}`, 'error');
+        showToast(`Gagal memuat bahan sisa: ${err.message}`, 'error');
       }
     }
   }
@@ -471,7 +471,7 @@ export function useWasteApp() {
         if (dealsError) throw dealsError;
         if (dealsData) deals.value = dealsData.map((deal: any) => ({
           ...deal,
-          listing_judul: deal.listing?.judul || 'Bahan baku',
+          listing_judul: deal.listing?.judul || 'Bahan sisa',
           satuan: deal.listing?.satuan || 'kg',
           berat_per_satuan_kg: deal.listing?.berat_per_satuan_kg,
           category_nama: deal.listing?.category?.nama || '',
@@ -661,7 +661,7 @@ export function useWasteApp() {
   // ============================================================================
   // PEMBERSIHAN NOTIFIKASI SECARA BERKALA (FR-NOT-JENIS)
   // Perubahan status transaksi otomatis & kedaluwarsa HANYA dijalankan oleh fungsi
-  // database (SECURITY DEFINER), bukan di klien (Audit PRD S4 & Butir 4).
+  // database (SECURITY DEFINER), bukan di klien.
   // ============================================================================
   function cleanOldNotifications() {
     const thirtyDaysAgo = Date.now() - 30 * 24 * 3600 * 1000;
@@ -692,7 +692,7 @@ export function useWasteApp() {
   // ============================================================================
   function requireAuth(
     actionName: string,
-    action?: { type: 'contact_listing' | 'open_post' | 'open_report' | 'follow_supplier' | 'submit_report' | 'join_pickup' | 'create_pickup'; payload?: any }
+    action?: { type: 'contact_listing' | 'contact_product' | 'open_post' | 'open_report' | 'follow_supplier' | 'submit_report' | 'join_pickup' | 'create_pickup'; payload?: any }
   ): boolean {
     if (!isAuthenticated.value) {
       authModalMessage.value = `Silakan masuk dengan kode yang dikirim ke email untuk ${actionName}.`;
@@ -711,7 +711,17 @@ export function useWasteApp() {
     pendingContextualAction.value = null;
 
     if (action.type === 'contact_listing' && action.payload) {
-      await contactSupplierViaWa(action.payload.listing, action.payload.jumlah);
+      completedContextualAction.value = {
+        type: 'contact_listing_chat',
+        payload: action.payload,
+        sequence: ++contextualActionSequence
+      };
+    } else if (action.type === 'contact_product' && action.payload) {
+      completedContextualAction.value = {
+        type: 'contact_product_chat',
+        payload: action.payload,
+        sequence: ++contextualActionSequence
+      };
     } else if (action.type === 'follow_supplier' && action.payload) {
       await toggleFollowSupplier(action.payload.supplierId);
     } else if (action.type === 'open_post' || action.type === 'open_report') {
@@ -2158,6 +2168,7 @@ Apakah masih tersedia untuk saya ambil? Terima kasih.`;
             kategori_kreatif: item.kategori_kreatif,
             bahan_dasar_sisa: item.bahan_dasar_sisa,
             harga: Number(item.harga),
+            available_stock: Number(item.available_stock ?? 0),
             satuan_jual: item.satuan_jual,
             min_order: item.min_order,
             foto_produk: item.foto_produk,
@@ -2167,7 +2178,7 @@ Apakah masih tersedia untuk saya ambil? Terima kasih.`;
           }));
         }
       } catch (err: any) {
-        showToast(`Gagal memuat Etalase Karya: ${err.message}`, 'error');
+        showToast(`Gagal memuat Produk: ${err.message}`, 'error');
       }
     }
     return showcaseProducts.value;
@@ -2176,8 +2187,9 @@ Apakah masih tersedia untuk saya ambil? Terima kasih.`;
   async function createShowcaseProduct(payload: {
     judul_produk: string;
     kategori_kreatif: KategoriKreatif;
-    bahan_dasar_sisa: string;
+    bahan_dasar_sisa: string | null;
     harga: number;
+    available_stock: number;
     satuan_jual: string;
     min_order: number;
     foto_produk: string;
@@ -2199,9 +2211,10 @@ Apakah masih tersedia untuk saya ambil? Terima kasih.`;
     let photoUrl = payload.foto_produk;
     if (!photoUrl) return { success: false, message: 'Foto produk wajib dipilih.' };
     const price = Number(payload.harga);
+    const availableStock = Number(payload.available_stock);
     const minOrder = Number(payload.min_order);
-    if (!Number.isFinite(price) || price < 0 || !Number.isInteger(minOrder) || minOrder < 1) {
-      return { success: false, message: 'Harga atau jumlah minimum pemesanan tidak valid.' };
+    if (!Number.isFinite(price) || price < 0 || !Number.isFinite(availableStock) || availableStock < 0 || !Number.isInteger(minOrder) || minOrder < 1) {
+      return { success: false, message: 'Harga, stok, atau jumlah minimum pemesanan tidak valid.' };
     }
 
     const newProduct: ShowcaseProduct = {
@@ -2215,8 +2228,9 @@ Apakah masih tersedia untuk saya ambil? Terima kasih.`;
       owner_bergabung_pada: currentUser.value.dibuat_pada,
       judul_produk: payload.judul_produk.trim(),
       kategori_kreatif: payload.kategori_kreatif,
-      bahan_dasar_sisa: payload.bahan_dasar_sisa.trim(),
+      bahan_dasar_sisa: payload.bahan_dasar_sisa?.trim() || null,
       harga: price,
+      available_stock: availableStock,
       satuan_jual: payload.satuan_jual.trim() || 'pcs',
       min_order: minOrder,
       foto_produk: photoUrl,
@@ -2244,6 +2258,7 @@ Apakah masih tersedia untuk saya ambil? Terima kasih.`;
             kategori_kreatif: newProduct.kategori_kreatif,
             bahan_dasar_sisa: newProduct.bahan_dasar_sisa,
             harga: newProduct.harga,
+            available_stock: newProduct.available_stock,
             satuan_jual: newProduct.satuan_jual,
             min_order: newProduct.min_order,
             foto_produk: photoUrl,
@@ -2262,7 +2277,7 @@ Apakah masih tersedia untuk saya ambil? Terima kasih.`;
     }
 
     showcaseProducts.value.unshift(newProduct);
-    return { success: true, message: 'Produk berhasil ditambahkan ke Etalase Karya!', product: newProduct };
+    return { success: true, message: 'Produk berhasil ditambahkan.', product: newProduct };
   }
 
   async function updateShowcaseProduct(
@@ -2270,8 +2285,9 @@ Apakah masih tersedia untuk saya ambil? Terima kasih.`;
     payload: {
       judul_produk: string;
       kategori_kreatif: KategoriKreatif;
-      bahan_dasar_sisa: string;
+      bahan_dasar_sisa: string | null;
       harga: number;
+      available_stock: number;
       satuan_jual: string;
       min_order: number;
       foto_produk: string;
@@ -2287,13 +2303,15 @@ Apakah masih tersedia untuk saya ambil? Terima kasih.`;
     }
 
     const price = Number(payload.harga);
+    const availableStock = Number(payload.available_stock);
     const minOrder = Number(payload.min_order);
     if (
       !payload.judul_produk.trim() ||
-      !payload.bahan_dasar_sisa.trim() ||
       !payload.foto_produk ||
       !Number.isFinite(price) ||
       price < 0 ||
+      !Number.isFinite(availableStock) ||
+      availableStock < 0 ||
       !Number.isInteger(minOrder) ||
       minOrder < 1
     ) {
@@ -2317,8 +2335,9 @@ Apakah masih tersedia untuk saya ambil? Terima kasih.`;
           .update({
             judul_produk: payload.judul_produk.trim(),
             kategori_kreatif: payload.kategori_kreatif,
-            bahan_dasar_sisa: payload.bahan_dasar_sisa.trim(),
+            bahan_dasar_sisa: payload.bahan_dasar_sisa?.trim() || null,
             harga: price,
+            available_stock: availableStock,
             satuan_jual: payload.satuan_jual.trim() || 'pcs',
             min_order: minOrder,
             foto_produk: photoUrl,
@@ -2339,8 +2358,9 @@ Apakah masih tersedia untuk saya ambil? Terima kasih.`;
     Object.assign(product, {
       judul_produk: payload.judul_produk.trim(),
       kategori_kreatif: payload.kategori_kreatif,
-      bahan_dasar_sisa: payload.bahan_dasar_sisa.trim(),
+      bahan_dasar_sisa: payload.bahan_dasar_sisa?.trim() || null,
       harga: price,
+      available_stock: availableStock,
       satuan_jual: payload.satuan_jual.trim() || 'pcs',
       min_order: minOrder,
       foto_produk: photoUrl,
@@ -2371,7 +2391,7 @@ Apakah masih tersedia untuk saya ambil? Terima kasih.`;
           status === 'aktif' ? 'pulihkan_produk_etalase' : 'sembunyikan_produk_etalase',
           'product',
           productId,
-          'Moderasi produk Etalase Karya oleh admin'
+          'Moderasi produk oleh admin'
         );
       }
     } else {
@@ -2483,7 +2503,7 @@ Apakah masih tersedia untuk saya ambil? Terima kasih.`;
             return {
               id: item.id,
               listing_id: item.listing_id,
-              listing_judul: item.listing?.judul || 'Bahan Baku Sisa',
+              listing_judul: item.listing?.judul || 'Bahan Sisa',
               category_nama: item.listing?.category?.nama || 'Kategori',
               creator_id: item.creator_id,
               creator_nama: item.creator?.nama_tampilan || 'Penggagas',
@@ -2550,8 +2570,8 @@ Apakah masih tersedia untuk saya ambil? Terima kasih.`;
     const newPickup: GroupPickup = {
       id: newId,
       listing_id: payload.listing_id,
-      listing_judul: listing?.judul || 'Bahan Baku Sisa',
-      category_nama: listing?.category_nama || 'Bahan Baku',
+      listing_judul: listing?.judul || 'Bahan Sisa',
+      category_nama: listing?.category_nama || 'Bahan Sisa',
       creator_id: currentUser.value.id,
       creator_nama: currentUser.value.nama_tampilan,
       creator_toko: currentUser.value.nama_toko_profesi || '',

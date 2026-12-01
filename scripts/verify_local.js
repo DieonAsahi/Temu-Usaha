@@ -1,6 +1,5 @@
 /**
- * VERIFIKASI NYATA SECARA LOKAL - BURSA LIMBAH ANTAR-UMKM
- * Berdasarkan PRD Baru (Nov 2026) & SRS FR-NOT-JENIS
+ * Verifikasi database lokal TemuUsaha menggunakan PostgreSQL WASM.
  *
  * Pilihan B: In-Process PostgreSQL 16 (PGlite WASM) + Minimal Mock Auth & PostGIS
  * Berjalan murni dengan role non-superuser (authenticated/anon) untuk menguji RLS secara nyata.
@@ -200,16 +199,78 @@ async function runLocalVerification() {
 
   for (const migrationName of [
     '20261130_01_umkm_directory_profile_fields.sql',
-    '20261130_02_functional_workflows.sql'
+    '20261130_02_functional_workflows.sql',
+    '20261201_01_temuusaha_chat_community_cashbook.sql',
+    '20261201_02_community_orders_and_pins.sql'
   ]) {
     try {
       const migrationPath = path.join(rootDir, 'supabase', 'migrations', migrationName);
-      await db.exec(fs.readFileSync(migrationPath, 'utf8'));
+      let migrationSql = fs.readFileSync(migrationPath, 'utf8');
+      if (migrationName === '20261201_01_temuusaha_chat_community_cashbook.sql') {
+        if (!/alter publication supabase_realtime add table public\.chat_messages/i.test(migrationSql)) {
+          throw new Error('Migrasi tidak mengaktifkan chat_messages pada publikasi Supabase Realtime.');
+        }
+        migrationSql = migrationSql.replace(
+          /do \$\$[\s\S]*?alter publication supabase_realtime add table public\.chat_messages;[\s\S]*?end;\s*\$\$;/i,
+          '-- Realtime publication is Supabase-managed and unavailable in PGlite.'
+        );
+      }
+      if (migrationName === '20261201_02_community_orders_and_pins.sql') {
+        if (!/community_group_buy_items/i.test(migrationSql) || !/chat_messages/i.test(migrationSql)) {
+          throw new Error('Migrasi stok, fiksasi, atau sematan pesan tidak lengkap.');
+        }
+        migrationSql = migrationSql.replace(
+          /do \$\$[\s\S]*?foreach target_table in array[\s\S]*?end;\s*\$\$;/i,
+          '-- Realtime publication is Supabase-managed and unavailable in PGlite.'
+        );
+      }
+      await db.exec(migrationSql);
       pass(`Migrasi ${migrationName} berhasil dieksekusi tanpa error.`);
     } catch (err) {
       fail(`Gagal menjalankan file migrasi ${migrationName}`, err);
       return;
     }
+  }
+
+  try {
+    const newTables = await db.query(`
+      select table_name from information_schema.tables
+      where table_schema = 'public'
+        and table_name in (
+          'community_groups', 'community_members', 'community_group_buys',
+          'community_group_buy_items', 'chat_rooms', 'chat_messages', 'cashbook_entries'
+        );
+    `);
+    const nullableMaterial = await db.query(`
+      select is_nullable from information_schema.columns
+      where table_schema = 'public' and table_name = 'showcase_products'
+        and column_name = 'bahan_dasar_sisa';
+    `);
+    const securedTables = await db.query(`
+      select count(*)::int as count
+      from pg_class c join pg_namespace n on n.oid = c.relnamespace
+      where n.nspname = 'public' and c.relrowsecurity
+        and c.relname in (
+          'community_groups', 'community_members', 'community_group_buys',
+          'community_group_buy_items', 'chat_rooms', 'chat_messages', 'cashbook_entries'
+        );
+    `);
+    const newColumns = await db.query(`
+      select table_name, column_name from information_schema.columns
+      where table_schema = 'public'
+        and ((table_name = 'community_group_buys' and column_name in ('listing_id', 'product_id', 'seller_id', 'available_stock', 'is_finalized'))
+          or (table_name = 'chat_messages' and column_name = 'is_pinned')
+          or (table_name = 'showcase_products' and column_name = 'available_stock'));
+    `);
+    if (newTables.rows.length === 7 && nullableMaterial.rows[0]?.is_nullable === 'YES' && securedTables.rows[0]?.count === 7 && newColumns.rows.length === 7) {
+      pass('Migrasi fitur chat dan komunitas mengaktifkan RLS serta skema stok, fiksasi, dan sematan.');
+    } else {
+      fail('Skema chat, komunitas, buku kas, atau nullable produk tidak sesuai.', {
+        message: JSON.stringify({ tables: newTables.rows.length, nullable: nullableMaterial.rows[0]?.is_nullable, rls: securedTables.rows[0]?.count, featureColumns: newColumns.rows.length })
+      });
+    }
+  } catch (err) {
+    fail('Pemeriksaan skema migrasi fitur baru gagal.', err);
   }
 
   // =========================================================================
@@ -299,6 +360,210 @@ async function runLocalVerification() {
       set session "request.jwt.claim.sub" = '';
       set session "request.jwt.claim.role" = 'postgres';
     `);
+  }
+
+  section('Uji Fitur Komunitas, Chat, dan Buku Kas');
+  try {
+    await asUser(userA);
+    const createdGroup = await db.query(`
+      insert into public.community_groups (name, description, leader_id)
+      values ('Komunitas Uji', 'Pembelian bersama', '${userA}')
+      returning id;
+    `);
+    const communityId = createdGroup.rows[0].id;
+    const leaderMembership = await db.query(`
+      select status from public.community_members
+      where community_id = '${communityId}' and user_id = '${userA}';
+    `);
+    const communityRoom = await db.query(`
+      select id from public.chat_rooms where type = 'community' and community_id = '${communityId}';
+    `);
+    if (leaderMembership.rows[0]?.status === 'approved' && communityRoom.rows.length === 1) {
+      pass('Pembuat komunitas otomatis menjadi ketua/anggota dan ruang chat grup dibuat.');
+    } else {
+      fail('Pembuatan komunitas tidak menyiapkan keanggotaan ketua atau chat grup.');
+    }
+
+    await db.query(`
+      insert into public.cashbook_entries (user_id, entry_type, title, amount, units_produced)
+      values ('${userA}', 'pengeluaran', 'Bahan produksi', 120000, 10);
+    `);
+    await asUser(userB);
+    const privateCashbook = await db.query(`select id from public.cashbook_entries;`);
+    if (privateCashbook.rows.length === 0) {
+      pass('Buku kas pemilik tidak terbaca oleh akun lain.');
+    } else {
+      fail('Kebocoran: akun lain dapat membaca buku kas.');
+    }
+    let otherCashbookWriteBlocked = false;
+    try {
+      await db.query(`
+        insert into public.cashbook_entries (user_id, entry_type, title, amount)
+        values ('${userA}', 'pemasukan', 'Tidak berhak', 1);
+      `);
+    } catch {
+      otherCashbookWriteBlocked = true;
+    }
+    if (otherCashbookWriteBlocked) pass('RLS menolak penulisan buku kas milik pengguna lain.');
+    else fail('Kebocoran: akun lain dapat menulis ke buku kas pemilik.');
+
+    await db.query(`
+      insert into public.community_members (community_id, user_id, status)
+      values ('${communityId}', '${userB}', 'pending');
+    `);
+    const hiddenRoom = await db.query(`select id from public.chat_rooms where id = '${communityRoom.rows[0].id}';`);
+    if (hiddenRoom.rows.length === 0) pass('Permintaan anggota yang belum disetujui tidak dapat membaca chat komunitas.');
+    else fail('Kebocoran: pemohon yang belum disetujui dapat membaca chat komunitas.');
+    let pendingMessageBlocked = false;
+    try {
+      await db.query(`
+        insert into public.chat_messages (room_id, sender_id, message)
+        values ('${communityRoom.rows[0].id}', '${userB}', 'Pesan sebelum diterima');
+      `);
+    } catch {
+      pendingMessageBlocked = true;
+    }
+    if (pendingMessageBlocked) pass('RLS menolak pesan dari pemohon komunitas yang belum disetujui.');
+    else fail('Kebocoran: pemohon yang belum disetujui dapat mengirim pesan komunitas.');
+
+    await asUser(userA);
+    await db.query(`update public.community_members set status = 'rejected' where community_id = '${communityId}' and user_id = '${userB}';`);
+    await asUser(userB);
+    let selfApprovalBlocked = false;
+    try {
+      await db.query(`update public.community_members set status = 'approved' where community_id = '${communityId}' and user_id = '${userB}';`);
+    } catch {
+      selfApprovalBlocked = true;
+    }
+    if (selfApprovalBlocked) pass('Anggota tidak dapat menyetujui permintaannya sendiri setelah ditolak.');
+    else fail('Kebocoran: pengguna dapat menyetujui keanggotaannya sendiri.');
+    await db.query(`update public.community_members set status = 'pending' where community_id = '${communityId}' and user_id = '${userB}';`);
+    await asUser(userA);
+    await db.query(`update public.community_members set status = 'approved' where community_id = '${communityId}' and user_id = '${userB}';`);
+    await db.query(`
+      insert into public.community_group_buys (community_id, title, product_name, unit, unit_price, created_by)
+      values ('${communityId}', 'Pasokan bersama', 'Ampas tahu', 'kg', 4000, '${userA}')
+      returning id;
+    `).then(async (buy) => {
+      await asUser(userB);
+      await db.query(`
+        insert into public.community_group_buy_items (group_buy_id, user_id, quantity)
+        values ('${buy.rows[0].id}', '${userB}', 3);
+      `);
+      const allocation = await db.query(`
+        select item.quantity * plan.unit_price as total
+        from public.community_group_buy_items item
+        join public.community_group_buys plan on plan.id = item.group_buy_id
+        where item.group_buy_id = '${buy.rows[0].id}' and item.user_id = '${userB}';
+      `);
+      if (Number(allocation.rows[0]?.total) === 12000) pass('Alokasi pembelian anggota menghasilkan pembagian biaya sesuai jumlah dan harga satuan.');
+      else fail('Perhitungan biaya alokasi pembelian tidak sesuai.');
+    });
+
+    await asUser(userA);
+    const productResult = await db.query(`
+      insert into public.showcase_products (
+        owner_id, judul_produk, kategori_kreatif, harga, available_stock,
+        satuan_jual, min_order, foto_produk, status
+      ) values (
+        '${userA}', 'Produk Uji Stok', 'Kuliner', 2000, 4,
+        'pcs', 1, 'https://example.test/produk.jpg', 'aktif'
+      ) returning id;
+    `);
+    const productId = productResult.rows[0].id;
+    const sharedBuyResult = await db.query(`
+      insert into public.community_group_buys (
+        community_id, title, product_name, unit, unit_price, created_by,
+        product_id, seller_id, available_stock
+      ) values (
+        '${communityId}', 'Pesanan Produk Uji', 'Produk Uji Stok', 'pcs', 2000, '${userA}',
+        '${productId}', '${userA}', 4
+      ) returning id;
+    `);
+    const sharedBuyId = sharedBuyResult.rows[0].id;
+    await asUser(userB);
+    await db.query(`
+      insert into public.community_group_buy_items (group_buy_id, user_id, quantity)
+      values ('${sharedBuyId}', '${userB}', 3);
+    `);
+    let excessAllocationBlocked = false;
+    try {
+      await db.query(`
+        update public.community_group_buy_items set quantity = 5
+        where group_buy_id = '${sharedBuyId}' and user_id = '${userB}';
+      `);
+    } catch {
+      excessAllocationBlocked = true;
+    }
+    if (excessAllocationBlocked) pass('Validasi stok menolak alokasi anggota yang melampaui stok tersedia.');
+    else fail('Kebocoran stok: alokasi dapat melebihi stok tersedia.');
+    const remaining = await db.query(`
+      select buy.available_stock - sum(item.quantity) as remaining
+      from public.community_group_buys buy
+      join public.community_group_buy_items item on item.group_buy_id = buy.id
+      where buy.id = '${sharedBuyId}'
+      group by buy.available_stock;
+    `);
+    if (Number(remaining.rows[0]?.remaining) === 1) pass('Sisa stok setelah pengajuan dihitung akurat.');
+    else fail('Sisa stok yang dihitung tidak sesuai.');
+    await asUser(userA);
+    await db.query(`select public.finalize_community_group_buy('${sharedBuyId}');`);
+    const finalized = await db.query(`select is_finalized from public.community_group_buys where id = '${sharedBuyId}';`);
+    if (finalized.rows[0]?.is_finalized === true) pass('Ketua komunitas dapat memfiks pesanan dan mengunci alokasi.');
+    else fail('Fiksasi pesanan komunitas gagal.');
+    await asUser(userB);
+    let finalizedAllocationBlocked = false;
+    try {
+      await db.query(`
+        update public.community_group_buy_items set quantity = 2
+        where group_buy_id = '${sharedBuyId}' and user_id = '${userB}';
+      `);
+    } catch {
+      finalizedAllocationBlocked = true;
+    }
+    if (finalizedAllocationBlocked) pass('Alokasi tidak dapat diubah setelah pesanan difiks.');
+    else fail('Kebocoran: alokasi dapat diubah setelah fiksasi.');
+
+    await asUser(userB);
+    await db.query(`
+      insert into public.chat_messages (room_id, sender_id, message)
+      values ('${communityRoom.rows[0].id}', '${userB}', 'Saya ikut pembelian bersama.');
+    `);
+    await asUser(userA);
+    const visibleMessages = await db.query(`select id from public.chat_messages where room_id = '${communityRoom.rows[0].id}';`);
+    if (visibleMessages.rows.length === 1) pass('Anggota yang disetujui dapat mengirim dan membaca pesan chat komunitas.');
+    else fail('Anggota komunitas yang disetujui tidak dapat bertukar pesan.');
+    let memberPinBlocked = false;
+    await asUser(userB);
+    try {
+      await db.query(`select public.pin_community_message('${visibleMessages.rows[0].id}', true);`);
+    } catch {
+      memberPinBlocked = true;
+    }
+    if (memberPinBlocked) pass('Sematan pesan hanya dapat dikelola ketua komunitas.');
+    else fail('Kebocoran: anggota biasa dapat menyematkan pesan.');
+    await asUser(userA);
+    await db.query(`select public.pin_community_message('${visibleMessages.rows[0].id}', true);`);
+    const replacementMessage = await db.query(`
+      insert into public.chat_messages (room_id, sender_id, message)
+      values ('${communityRoom.rows[0].id}', '${userA}', 'Info terbaru dari ketua.')
+      returning id;
+    `);
+    await db.query(`select public.pin_community_message('${replacementMessage.rows[0].id}', true);`);
+    const pinState = await db.query(`
+      select count(*) filter (where is_pinned)::int as pinned,
+        bool_or(id = '${replacementMessage.rows[0].id}' and is_pinned) as latest_is_pinned
+      from public.chat_messages where room_id = '${communityRoom.rows[0].id}';
+    `);
+    if (pinState.rows[0]?.pinned === 1 && pinState.rows[0]?.latest_is_pinned) {
+      pass('Mengganti sematan menonaktifkan pesan lama dan mempertahankan satu sematan aktif.');
+    } else {
+      fail('Sematan pesan tidak terganti secara tunggal.', { message: JSON.stringify(pinState.rows[0]) });
+    }
+  } catch (err) {
+    fail('Uji RLS dan workflow fitur baru gagal.', err);
+  } finally {
+    await asSystem();
   }
 
   // Verify public-safe profile reads and protect privileged profile fields.

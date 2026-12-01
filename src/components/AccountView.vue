@@ -45,7 +45,7 @@
         </div>
 
         <div class="p-3 bg-slate-50 rounded-xl border border-slate-200">
-          <span class="text-slate-400 block text-[10px] font-bold uppercase">Limbah Dialihkan</span>
+          <span class="text-slate-400 block text-[10px] font-bold uppercase">Bahan Sisa Dialihkan</span>
           <span class="text-base font-black text-brand-700 mt-0.5 block">
             {{ myPersonalImpact.total_kg }} kg
           </span>

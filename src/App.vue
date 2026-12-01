@@ -3,6 +3,7 @@
     <!-- Header Aplikasi & Pengalih Rute -->
     <AppHeader
       :is-current-admin-route="currentPath === '/admin'"
+      :is-auth-route="currentPath === '/login' || currentPath === '/register'"
       :current-tab="currentTab"
       :current-path="currentPath"
       @update:tab="handleTabClick"
@@ -12,6 +13,7 @@
       @open-upload="handleOpenQuickPost"
       @open-settings="isSettingsOpen = true"
       @open-help="isHelpOpen = true"
+      @navigate-login="navigateTo('/login')"
     />
 
     <div
@@ -30,8 +32,15 @@
     </div>
 
     <!-- MAIN BODY -->
+    <!-- RUTE AUTH -->
+    <AuthPage
+      v-if="currentPath === '/login' || currentPath === '/register'"
+      :mode="currentPath === '/register' ? 'register' : 'login'"
+      @navigate="navigateTo"
+    />
+
     <!-- RUTE 1: /admin (Panel Moderasi & Pengawas) -->
-    <main v-if="currentPath === '/admin'" class="flex-1 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 w-full py-4">
+    <main v-else-if="currentPath === '/admin'" class="flex-1 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 w-full py-4">
       <AdminDashboard @navigate-home="handleGoHome" />
     </main>
 
@@ -42,8 +51,10 @@
         :store="currentStoreProfile"
         :store-products="currentStoreProducts"
         :store-listings="currentStoreListings"
+        :current-user-id="currentUser?.id || null"
         @back-home="handleGoHome"
         @click-listing="openListingDetail"
+        @contact-product="handleProductChat"
         @report-target="handleReportTarget"
       />
     </main>
@@ -70,7 +81,7 @@
           </div>
 
           <h2 class="text-2xl sm:text-3xl font-black leading-tight text-slate-900 font-heading">
-            Jejaring Bahan Baku & Pasar UMKM Lokal
+            Jejaring Bahan Sisa & Pasar UMKM Lokal
           </h2>
 
           <p class="text-sm text-slate-600 font-medium leading-relaxed">
@@ -88,19 +99,19 @@
               @click="currentTab = 'etalase'"
               class="min-h-[44px] rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-800 transition hover:bg-slate-50"
             >
-              Lihat Etalase Karya
+              Lihat Produk
             </button>
             <button
               @click="currentTab = 'kalkulator-kamus'"
               class="min-h-[44px] px-1 py-2 text-sm font-semibold text-emerald-800 underline-offset-4 hover:underline"
             >
-              Kalkulator HPP
+              Buku Kas & HPP
             </button>
           </div>
         </div>
       </div>
 
-      <!-- 1. TAB: BAHAN BAKU & PETA (U6 - TANPA PETA, RADIUS SLIDER) -->
+      <!-- 1. TAB: BAHAN SISA & PENCARIAN RADIUS -->
       <section v-if="currentTab === 'cari'">
         <div class="lg:grid lg:grid-cols-12 lg:gap-6 items-start space-y-4 lg:space-y-0">
           <!-- Kolom Kiri Desktop: Pengatur Radius Slider (0-100 km) & Panduan Privasi -->
@@ -122,7 +133,7 @@
             </div>
           </div>
 
-          <!-- Kolom Kanan Desktop: Filter & Daftar Kartu Bahan Baku -->
+          <!-- Kolom Kanan Desktop: Filter & Daftar Bahan Sisa -->
           <div class="lg:col-span-8 space-y-3">
             <!-- Filter Bar: Kata Kunci, Kategori, Harga, Urutkan -->
             <div class="bg-white rounded-2xl p-3.5 border border-slate-200 shadow-sm space-y-2.5">
@@ -132,7 +143,7 @@
                   <input
                     type="text"
                     v-model="searchQuery"
-                    placeholder="Cari bahan baku: ampas kopi, serbuk kayu, kain perca..."
+                    placeholder="Cari bahan sisa: ampas kopi, serbuk kayu, kain perca..."
                     class="w-full bg-slate-50 border border-slate-200 rounded-xl pl-9 pr-3 py-2 text-xs font-bold text-slate-800 outline-none focus:ring-2 focus:ring-emerald-600 min-h-[44px]"
                   />
                   <svg class="absolute left-3 top-3 h-4 w-4 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.75" aria-hidden="true">
@@ -160,7 +171,7 @@
                   v-model="selectedCategoryId"
                   class="w-full bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1.5 text-xs font-bold text-slate-800 outline-none min-h-[40px]"
                 >
-                  <option value="semua">Semua Kategori Bahan Baku</option>
+                  <option value="semua">Semua Kategori Bahan Sisa</option>
                   <option
                     v-for="cat in allowedCategories"
                     :key="cat.id"
@@ -185,7 +196,7 @@
 
             <!-- Total Temuan -->
             <div class="flex items-center justify-between text-xs font-bold text-slate-500 px-1">
-              <span>Menampilkan {{ filteredListings.length }} postingan bahan baku</span>
+              <span>Menampilkan {{ filteredListings.length }} pasokan bahan sisa</span>
               <span class="text-slate-600">Radius: {{ radiusKm }} km</span>
             </div>
 
@@ -215,7 +226,7 @@
               class="bg-white rounded-3xl p-8 text-center border border-slate-200 text-slate-500 space-y-2 shadow-sm"
             >
               <div class="text-sm font-extrabold text-slate-800 font-heading">
-                Tidak ada bahan baku dalam radius {{ radiusKm }} km
+                Tidak ada bahan sisa dalam radius {{ radiusKm }} km
               </div>
               <p class="text-xs text-slate-400 max-w-sm mx-auto">
                 Coba perlebar radius pencarian menjadi 25 km atau 50 km, atau ubah filter kategori di atas.
@@ -231,13 +242,15 @@
         </div>
       </section>
 
-      <!-- 2. TAB: ETALASE KARYA UMKM (V3, U6) -->
+      <!-- 2. TAB: PRODUK UMKM -->
       <section v-else-if="currentTab === 'etalase'">
         <ShowcaseView
           :products="showcaseProducts"
           :current-user-id="currentUser?.id || null"
           @view-store="handleViewStore"
           @open-add-product="handleOpenQuickPostWithTab('etalase')"
+          @contact-product="handleProductChat"
+          @share-product="openProductShare"
           @edit-product="handleEditShowcaseProduct"
           @report-product="handleReportProduct"
           @update-status="handleShowcaseStatusChange"
@@ -245,36 +258,53 @@
         />
       </section>
 
-      <!-- 3. TAB: PATUNGAN ANGKUT (U5) -->
-      <section v-else-if="currentTab === 'patungan'">
-        <GroupPickupsView
-          :pickups="groupPickups"
-          :active-listings="filteredListings"
-          @join-pickup="handleJoinPickup"
-          @leave-pickup="handleLeavePickup"
-          @create-kloter="handleCreateKloter"
+      <!-- 3. TAB: PESAN -->
+      <section v-else-if="currentTab === 'pesan'">
+        <ChatInboxView
+          :user="currentUser"
+          :profiles="publicProfiles"
+          :products="showcaseProducts"
+          :listings="allListings"
+          @open-chat="openCommunityChat"
         />
       </section>
 
-      <!-- 4. TAB: HITUNG HPP, KAMUS SISA USAHA & EDUKASI -->
+      <!-- 4. TAB: KOMUNITAS PATUNGAN -->
+      <section v-else-if="currentTab === 'patungan'">
+        <CommunityView
+          :user="currentUser"
+          :profiles="publicProfiles"
+          @open-chat="openCommunityChat"
+          @contact-seller="handleFinalizedSellerOrder"
+        />
+        <details class="rounded-2xl border border-slate-200 bg-white p-4">
+          <summary class="cursor-pointer text-sm font-bold text-slate-800">Pengambilan dan angkutan bersama</summary>
+          <GroupPickupsView
+            class="mt-4"
+            :pickups="groupPickups"
+            :active-listings="filteredListings"
+            @join-pickup="handleJoinPickup"
+            @leave-pickup="handleLeavePickup"
+            @create-kloter="handleCreateKloter"
+          />
+        </details>
+      </section>
+
+      <!-- 5. TAB: BUKU KAS & HPP -->
       <section v-else-if="currentTab === 'kalkulator-kamus'">
-        <HppCalculatorView
-          :dictionary="dictionaryItems"
+        <CashbookView
+          :user="currentUser"
           :allowed-categories="allowedCategories"
           :prohibited-categories="prohibitedCategories"
-          @search-material="handleSearchMaterial"
         />
-        <div class="mt-4">
-          <EducationView />
-        </div>
       </section>
 
-      <!-- 5. TAB: AKTIVITAS (DEALS BERJALAN & NOTIFIKASI REALTIME) -->
+      <!-- 6. TAB: AKTIVITAS (DEALS BERJALAN & NOTIFIKASI REALTIME) -->
       <section v-else-if="currentTab === 'aktivitas'">
         <ActivityView @open-confirm="openConfirmDealModal" />
       </section>
 
-      <!-- 6. TAB: DAMPAK -->
+      <!-- 7. TAB: DAMPAK -->
       <section v-else-if="currentTab === 'dampak'">
         <ImpactDashboardView />
       </section>
@@ -290,7 +320,7 @@
 
     <!-- Bottom Navigation Bar Mobile-First -->
     <AppBottomNav
-      v-if="!isStoreProfile"
+      v-if="!isStoreProfile && currentPath !== '/login' && currentPath !== '/register'"
       :current-tab="currentTab"
       :current-path="currentPath"
       @update:tab="handleTabClick"
@@ -327,11 +357,14 @@
     <ListingDetailModal
       v-if="selectedListing"
       :listing="selectedListing"
+      :current-user-id="currentUser?.id || null"
       @close="selectedListing = null"
+      @contact-chat="handleListingChat"
+      @share-listing="openListingShare"
       @open-report="openReportModal"
     />
 
-    <!-- Modal Form Unggah (Posting Bahan Sisa atau Produk Etalase Karya) -->
+    <!-- Modal form posting bahan sisa atau produk -->
     <QuickPostModal
       v-if="isQuickPostOpen"
       :initial-mode="quickPostInitialMode"
@@ -373,13 +406,32 @@
       @close="isSettingsOpen = false; isProfileModalOpen = false"
       @profile-updated="handleProfileUpdated"
     />
+    <ChatModal
+      v-if="activeChatRoom && currentUser"
+      :room="activeChatRoom"
+      :user="currentUser"
+      :profiles="publicProfiles"
+      :other-name="activeChatName"
+      :seller-id="activeChatSellerId"
+      :can-pin="activeChatCanPin"
+      :initial-message="activeChatInitialMessage"
+      @close="closeChat"
+    />
+    <ShareToCommunityModal
+      v-if="isShareCommunityOpen && currentUser"
+      :user="currentUser"
+      :listing="shareListing"
+      :product="shareProduct"
+      @close="closeShareCommunity"
+      @shared="showToast('Barang berhasil dibagikan ke komunitas.', 'success')"
+    />
     <AppToast />
   </div>
 </template>
 
 <script setup lang="ts">
 import { ref, computed, onMounted, watch } from 'vue';
-import { WasteListing, Deal, ShowcaseProduct, TargetLaporan, StatusShowcase } from './types';
+import { WasteListing, Deal, ShowcaseProduct, TargetLaporan, StatusShowcase, ChatRoom } from './types';
 import { useWasteApp } from './composables/useWasteApp';
 import { useAppRouter } from './composables/useAppRouter';
 
@@ -396,18 +448,23 @@ import AuthOtpModal from './components/AuthOtpModal.vue';
 import HelpLegalModal from './components/HelpLegalModal.vue';
 import UserSettingsModal from './components/UserSettingsModal.vue';
 import ActivityView from './components/ActivityView.vue';
-import EducationView from './components/EducationView.vue';
 import ImpactDashboardView from './components/ImpactDashboardView.vue';
 import AccountView from './components/AccountView.vue';
 import AdminDashboard from './components/admin/AdminDashboard.vue';
 import ShowcaseView from './components/ShowcaseView.vue';
 import GroupPickupsView from './components/GroupPickupsView.vue';
-import HppCalculatorView from './components/HppCalculatorView.vue';
+import CashbookView from './components/CashbookView.vue';
+import CommunityView from './components/CommunityView.vue';
+import ChatModal from './components/ChatModal.vue';
+import ChatInboxView from './components/ChatInboxView.vue';
+import ShareToCommunityModal from './components/ShareToCommunityModal.vue';
 import StoreProfileView from './components/StoreProfileView.vue';
 import UmkmDirectoryView from './components/UmkmDirectoryView.vue';
 import AppToast from './components/AppToast.vue';
+import AuthPage from './components/AuthPage.vue';
 import { showToast } from './composables/useToast';
 import { usePwaInstall } from './composables/usePwaInstall';
+import { useTemuFeatures } from './composables/useTemuFeatures';
 
 const {
   currentUser,
@@ -429,7 +486,6 @@ const {
   loginAs,
   showcaseProducts,
   groupPickups,
-  dictionaryItems,
   joinGroupPickup,
   leaveGroupPickup,
   createGroupPickup,
@@ -440,6 +496,7 @@ const {
   getStoreProducts,
   getStoreListings
 } = useWasteApp();
+const { openDirectRoom, loadRoomMessages, sendChatMessage } = useTemuFeatures();
 
 const {
   currentPath,
@@ -456,6 +513,14 @@ const showBackendConfigWarning = import.meta.env.VITE_DEMO_MODE !== 'true'
   && (!import.meta.env.VITE_SUPABASE_URL || !import.meta.env.VITE_SUPABASE_ANON_KEY);
 const quickPostInitialMode = ref<'bahan' | 'etalase'>('bahan');
 const selectedShowcaseProduct = ref<ShowcaseProduct | null>(null);
+const activeChatRoom = ref<ChatRoom | null>(null);
+const activeChatName = ref('');
+const activeChatSellerId = ref('');
+const activeChatInitialMessage = ref('');
+const activeChatCanPin = ref(false);
+const isShareCommunityOpen = ref(false);
+const shareListing = ref<WasteListing | null>(null);
+const shareProduct = ref<ShowcaseProduct | null>(null);
 
 // Paginasi
 const displayLimit = ref(10);
@@ -607,6 +672,90 @@ function handleOpenQuickPostWithTab(mode: 'bahan' | 'etalase') {
   }
 }
 
+async function openDirectChat(otherUserId: string, context: { listingId?: string; productId?: string }, name: string, initialMessage = '', sendImmediately = false) {
+  if (!currentUser.value || !otherUserId) {
+    showToast('Informasi akun penjual belum tersedia untuk membuka chat.', 'error');
+    return;
+  }
+  try {
+    const room = await openDirectRoom(currentUser.value, otherUserId, context);
+    if (sendImmediately && initialMessage.trim()) {
+      await loadRoomMessages(room.id);
+      await sendChatMessage(currentUser.value, room, initialMessage);
+    }
+    activeChatRoom.value = room;
+    activeChatName.value = name;
+    activeChatSellerId.value = otherUserId;
+    activeChatInitialMessage.value = sendImmediately ? '' : initialMessage;
+  } catch (error) {
+    showToast(error instanceof Error ? error.message : 'Ruang chat gagal dibuka.', 'error');
+  }
+}
+
+function handleListingChat(payload: { listing: WasteListing; quantity: number }) {
+  if (!requireAuth('menghubungi pemasok melalui chat', { type: 'contact_listing', payload })) return;
+  void openDirectChat(
+    payload.listing.user_id,
+    { listingId: payload.listing.id },
+    payload.listing.nama_toko_profesi || payload.listing.nama_tampilan,
+    `Saya ingin bertanya mengenai ${payload.listing.judul}. Apakah ${payload.quantity} ${payload.listing.satuan} masih tersedia?`
+  );
+}
+
+function handleProductChat(product: ShowcaseProduct) {
+  if (!requireAuth('menghubungi penjual melalui chat', { type: 'contact_product', payload: { product } })) return;
+  void openDirectChat(
+    product.owner_id,
+    { productId: product.id },
+    product.owner_toko || product.owner_nama || 'Penjual',
+    `Saya ingin bertanya mengenai ${product.judul_produk}. Apakah produk ini masih tersedia?`
+  );
+}
+
+function openCommunityChat(room: ChatRoom, name: string, sellerId: string, canPin = false) {
+  activeChatRoom.value = room;
+  activeChatName.value = name;
+  activeChatSellerId.value = sellerId;
+  activeChatInitialMessage.value = '';
+  activeChatCanPin.value = canPin;
+}
+
+function handleFinalizedSellerOrder(payload: { buy: import('./types').CommunityGroupBuy; sellerName: string; initialMessage: string }) {
+  const buy = payload.buy;
+  if (!buy.seller_id) return;
+  void openDirectChat(
+    buy.seller_id,
+    { listingId: buy.listing_id || undefined, productId: buy.product_id || undefined },
+    payload.sellerName,
+    payload.initialMessage,
+    true
+  );
+}
+
+function openListingShare(listing: WasteListing) {
+  shareListing.value = listing;
+  shareProduct.value = null;
+  isShareCommunityOpen.value = true;
+}
+
+function openProductShare(product: ShowcaseProduct) {
+  shareProduct.value = product;
+  shareListing.value = null;
+  isShareCommunityOpen.value = true;
+}
+
+function closeShareCommunity() {
+  isShareCommunityOpen.value = false;
+  shareListing.value = null;
+  shareProduct.value = null;
+}
+
+function closeChat() {
+  activeChatRoom.value = null;
+  activeChatInitialMessage.value = '';
+  activeChatCanPin.value = false;
+}
+
 function handleEditShowcaseProduct(product: ShowcaseProduct) {
   if (!requireAuth('mengubah produk etalase')) return;
   selectedShowcaseProduct.value = product;
@@ -666,11 +815,6 @@ async function handleCreateKloter(payload: any) {
   }
 }
 
-function handleSearchMaterial(keyword: string) {
-  searchQuery.value = keyword;
-  currentTab.value = 'cari';
-}
-
 function onListingCreated() {
   if (quickPostInitialMode.value === 'etalase') {
     currentTab.value = 'etalase';
@@ -697,6 +841,22 @@ watch(completedContextualAction, (action) => {
     }
   } else if (action.type === 'submit_report') {
     isReportOpen.value = false;
+  } else if (action.type === 'contact_listing_chat') {
+    const payload = action.payload as { listing: WasteListing; quantity: number } | undefined;
+    if (payload) void openDirectChat(
+      payload.listing.user_id,
+      { listingId: payload.listing.id },
+      payload.listing.nama_toko_profesi || payload.listing.nama_tampilan,
+      `Saya ingin bertanya mengenai ${payload.listing.judul}. Apakah ${payload.quantity} ${payload.listing.satuan} masih tersedia?`
+    );
+  } else if (action.type === 'contact_product_chat') {
+    const payload = action.payload as { product: ShowcaseProduct } | undefined;
+    if (payload) void openDirectChat(
+      payload.product.owner_id,
+      { productId: payload.product.id },
+      payload.product.owner_toko || payload.product.owner_nama || 'Penjual',
+      `Saya ingin bertanya mengenai ${payload.product.judul_produk}. Apakah produk ini masih tersedia?`
+    );
   }
 });
 </script>

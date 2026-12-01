@@ -36,7 +36,7 @@
             Platform TemuUsaha secara tegas melarang posting dan transaksi sisa berbahaya berikut:
           </p>
           <ul class="list-disc list-inside space-y-1 text-red-900 text-[11px] pl-1 font-semibold">
-            <li><strong>Limbah B3:</strong> Oli bekas, aki, bahan kimia industri beracun, jarum medis.</li>
+            <li><strong>Bahan Kimia Berbahaya / Medis:</strong> Oli bekas, aki, bahan kimia industri beracun, dan jarum medis.</li>
             <li><strong>Elektronik & Baterai:</strong> Baterai lithium, PCB elektronik bekas rusak.</li>
             <li><strong>Obat-obatan & Farmasi:</strong> Obat kedaluwarsa, kosmetik kimia berbahaya.</li>
             <li><strong>Daging Mentah & Bangkai:</strong> Sisa daging mentah hewan, kotoran infeksius.</li>

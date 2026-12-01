@@ -1,7 +1,7 @@
 <template>
   <nav class="lg:hidden fixed bottom-0 left-0 right-0 z-30 bg-white/95 backdrop-blur border-t border-slate-200 shadow-lg px-1 py-1 max-w-xl mx-auto">
-    <div class="grid grid-cols-6 items-center text-center">
-      <!-- 1. Bahan Baku -->
+    <div class="grid grid-cols-7 items-center text-center">
+      <!-- 1. Bahan Sisa -->
       <button
         type="button"
         @click="handleTabClick('cari')"
@@ -13,10 +13,10 @@
         <svg class="h-4 w-4 mb-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.75" aria-hidden="true">
           <path stroke-linecap="round" stroke-linejoin="round" d="m4 7 8-4 8 4v10l-8 4-8-4V7Z" /><path stroke-linecap="round" stroke-linejoin="round" d="m4 7 8 4 8-4M12 11v10" />
         </svg>
-        <span class="text-[10px] leading-tight">Bahan</span>
+        <span class="text-[10px] leading-tight">Bahan Sisa</span>
       </button>
 
-      <!-- 2. Etalase Karya -->
+      <!-- 2. Produk -->
       <button
         type="button"
         @click="handleTabClick('etalase')"
@@ -28,10 +28,26 @@
         <svg class="h-4 w-4 mb-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.75" aria-hidden="true">
           <path stroke-linecap="round" stroke-linejoin="round" d="M4 5h16v14H4zM8 9h8M8 13h5" />
         </svg>
-        <span class="text-[10px] leading-tight">Karya</span>
+        <span class="text-[10px] leading-tight">Produk</span>
       </button>
 
-      <!-- 3. Patungan Angkut -->
+      <!-- 3. Pesan -->
+      <button
+        type="button"
+        @click="handleTabClick('pesan')"
+        :class="[
+          'flex flex-col items-center py-1 px-0.5 rounded-xl transition min-h-[44px] justify-center',
+          currentTab === 'pesan' ? 'text-emerald-700 font-extrabold' : 'text-slate-500 font-medium hover:text-slate-800'
+        ]"
+      >
+        <svg class="h-4 w-4 mb-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.75" aria-hidden="true">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M4 5.75A2.75 2.75 0 0 1 6.75 3h10.5A2.75 2.75 0 0 1 20 5.75v8.5A2.75 2.75 0 0 1 17.25 17H9l-5 4V5.75Z" />
+          <path stroke-linecap="round" d="M8 8h8M8 12h5" />
+        </svg>
+        <span class="text-[10px] leading-tight">Pesan</span>
+      </button>
+
+      <!-- 4. Patungan Angkut -->
       <button
         type="button"
         @click="handleTabClick('patungan')"
@@ -46,7 +62,7 @@
         <span class="text-[10px] leading-tight">Patungan</span>
       </button>
 
-      <!-- 4. Kalkulator HPP & Kamus -->
+      <!-- 4. Buku Kas & HPP -->
       <button
         type="button"
         @click="handleTabClick('kalkulator-kamus')"
@@ -58,7 +74,7 @@
         <svg class="h-4 w-4 mb-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.75" aria-hidden="true">
           <rect x="5" y="3" width="14" height="18" rx="2" /><path stroke-linecap="round" d="M8 7h8M8 12h2m4 0h2m-8 4h2m4 0h2" />
         </svg>
-        <span class="text-[10px] leading-tight">HPP</span>
+        <span class="text-[10px] leading-tight">Kas</span>
       </button>
 
       <!-- 5. Aktivitas (Transaksi & Notif) -->

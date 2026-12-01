@@ -26,7 +26,7 @@
         {{ pickup.judul_kloter }}
       </h3>
 
-      <!-- Bahan Baku Terkait -->
+      <!-- Bahan sisa terkait -->
       <p class="text-xs text-slate-600 flex items-center gap-1.5">
         <span class="font-medium text-slate-700">Bahan: {{ pickup.listing_judul }}</span>
       </p>

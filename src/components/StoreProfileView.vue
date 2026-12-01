@@ -61,18 +61,6 @@
           </p>
         </div>
 
-        <!-- Tombol Chat WA Toko (Langsung Aktif Tanpa Login) -->
-        <div class="w-full sm:w-auto shrink-0 pt-2 sm:pt-0">
-          <a
-            v-if="whatsappStoreUrl"
-            :href="whatsappStoreUrl"
-            target="_blank"
-            rel="noopener noreferrer"
-            class="w-full sm:w-auto bg-[#065F46] hover:bg-[#064E3B] text-white font-bold text-xs sm:text-sm py-2.5 px-4 rounded-xl min-h-[44px] flex items-center justify-center gap-2 transition"
-          >
-            <span>Chat WhatsApp Penjual</span>
-          </a>
-        </div>
       </div>
 
       <!-- 3 Lencana Kepercayaan (Trust Badges) -->
@@ -113,7 +101,7 @@
       </button>
     </div>
 
-    <!-- Tabs Katalog Toko: Produk Olahan vs Bahan Baku -->
+    <!-- Tab katalog toko: produk atau bahan sisa -->
     <div v-if="store" class="space-y-4">
       <div class="flex items-center gap-2 border-b border-slate-200 pb-2">
         <button
@@ -126,7 +114,7 @@
               : 'text-slate-600 hover:bg-slate-100'
           ]"
         >
-          <span>Produk Karya ({{ storeProducts.length }})</span>
+          <span>Produk ({{ storeProducts.length }})</span>
         </button>
 
         <button
@@ -159,7 +147,9 @@
             v-for="prod in filteredStoreProducts"
             :key="prod.id"
             :product="prod"
+            :current-user-id="currentUserId"
             @view-store="(s) => {}"
+            @contact-product="(product) => $emit('contact-product', product)"
             @report="(p) => $emit('report-target', 'product', p.id, p.judul_produk)"
           />
         </div>
@@ -216,7 +206,6 @@ import ShowcaseCard from './ShowcaseCard.vue';
 import ListingCard from './ListingCard.vue';
 import { createQrMatrix } from '../lib/qrCode';
 import { showToast } from '../composables/useToast';
-import { normalizeWhatsAppNumber } from '../lib/whatsapp';
 import { useModalDismiss } from '../composables/useModalDismiss';
 
 const props = defineProps<{
@@ -224,11 +213,13 @@ const props = defineProps<{
   store: UserProfile | null;
   storeProducts: ShowcaseProduct[];
   storeListings: WasteListing[];
+  currentUserId?: string | null;
 }>();
 
 defineEmits<{
   (e: 'back-home'): void;
   (e: 'click-listing', listing: WasteListing): void;
+  (e: 'contact-product', product: ShowcaseProduct): void;
   (e: 'report-target', type: 'product' | 'profile' | 'listing', id: string, name: string): void;
 }>();
 
@@ -243,7 +234,10 @@ const creativeCategories: KategoriKreatif[] = [
   'Pupuk & Media Tanam',
   'Briket & Bioenergi',
   'Material & Furnitur',
-  'Kuliner & Jamur'
+  'Kuliner & Jamur',
+  'Kuliner',
+  'Mode & Tekstil',
+  'Kerajinan'
 ];
 const filteredStoreProducts = computed(() => selectedCreativeCategory.value === 'Semua'
   ? props.storeProducts
@@ -291,13 +285,4 @@ async function copyStoreLink() {
   }
 }
 
-const whatsappStoreUrl = computed(() => {
-  const rawWa = props.store?.no_wa || '';
-  if (!rawWa) return '';
-  const cleanWa = normalizeWhatsAppNumber(rawWa);
-  if (!cleanWa) return '';
-
-  const msg = `Halo ${props.store?.nama_toko_profesi || props.store?.nama_tampilan}, saya melihat katalog toko Anda di TemuUsaha dan ingin berdiskusi mengenai produk atau bahan baku yang tersedia.`;
-  return `https://wa.me/${cleanWa}?text=${encodeURIComponent(msg)}`;
-});
 </script>

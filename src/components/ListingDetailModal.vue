@@ -117,18 +117,6 @@
           </div>
         </div>
 
-        <div v-if="contactDetails?.alamatPresisi || (contactDetails?.latitude != null && contactDetails?.longitude != null)" class="rounded-2xl border border-emerald-300 bg-emerald-50 p-4 text-xs text-emerald-950">
-          <strong class="block">Detail lokasi pemasok</strong>
-          <p v-if="contactDetails.alamatPresisi" class="mt-1">{{ contactDetails.alamatPresisi }}</p>
-          <a
-            v-if="contactDetails.latitude != null && contactDetails.longitude != null"
-            :href="`https://www.google.com/maps/search/?api=1&query=${contactDetails.latitude},${contactDetails.longitude}`"
-            target="_blank"
-            rel="noopener noreferrer"
-            class="mt-2 inline-flex font-bold underline"
-          >Buka lokasi di peta</a>
-        </div>
-
         <!-- Profil pemasok dan informasi kepercayaan -->
         <div class="p-4 bg-emerald-50/70 border border-emerald-200 rounded-2xl space-y-2">
           <div class="flex items-center justify-between gap-2">
@@ -202,19 +190,27 @@
 
         <!-- Action Buttons -->
         <div class="space-y-2 pt-1">
-          <!-- Tombol Hubungi via WhatsApp -->
           <button
-            @click="handleContactWa"
+            v-if="listing.user_id === currentUserId"
+            type="button"
+            @click="$emit('share-listing', listing)"
+            class="w-full min-h-11 rounded-xl border border-slate-300 bg-white px-4 text-xs font-bold text-slate-800 hover:bg-slate-50"
+          >
+            Bagikan ke Komunitas
+          </button>
+          <!-- Tanya jawab melalui chat sebelum koordinasi lanjutan -->
+          <button
+            @click="$emit('contact-chat', { listing, quantity: requestedQty })"
             class="w-full py-3.5 px-4 bg-[#065F46] hover:bg-[#064E3B] text-white font-bold text-xs sm:text-sm rounded-xl transition flex items-center justify-center gap-2"
           >
-            <span>Hubungi via WhatsApp</span>
+            <span>Hubungi Pemasok</span>
             <span>({{ requestedQty }} {{ listing.satuan }})</span>
           </button>
 
           <!-- Tombol Laporkan Postingan -->
           <div class="flex justify-between items-center pt-2">
             <span class="text-[11px] text-slate-400">
-              Menemukan limbah B3 atau pelanggaran?
+              Menemukan Bahan Kimia Berbahaya / Medis atau pelanggaran?
             </span>
             <button
               @click="$emit('open-report', listing)"
@@ -238,17 +234,17 @@ import { useModalDismiss } from '../composables/useModalDismiss';
 
 const props = defineProps<{
   listing: WasteListing;
+  currentUserId?: string | null;
 }>();
 
-const emit = defineEmits(['close', 'open-report']);
+const emit = defineEmits(['close', 'open-report', 'contact-chat', 'share-listing']);
 const isOpen = ref(true);
 useModalDismiss(isOpen, () => emit('close'));
 
-const { contactSupplierViaWa, toggleFollowSupplier } = useWasteApp();
+const { toggleFollowSupplier } = useWasteApp();
 
 const activePhotoIdx = ref(0);
 const requestedQty = ref(1);
-const contactDetails = ref<{ alamatPresisi?: string; latitude?: number; longitude?: number } | null>(null);
 
 const activePhoto = computed(() => {
   if (props.listing.foto_urls && props.listing.foto_urls.length > 0) {
@@ -256,14 +252,6 @@ const activePhoto = computed(() => {
   }
   return 'https://images.unsplash.com/photo-1540555700478-4be289fbecef?auto=format&fit=crop&w=600&q=80';
 });
-
-async function handleContactWa() {
-  const res = await contactSupplierViaWa(props.listing, requestedQty.value);
-  if (res.success) {
-    contactDetails.value = res;
-    if (!res.alamatPresisi && (res.latitude == null || res.longitude == null)) emit('close');
-  }
-}
 
 function handleToggleFollow() {
   toggleFollowSupplier(props.listing.user_id);

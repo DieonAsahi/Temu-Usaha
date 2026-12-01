@@ -49,7 +49,7 @@
             class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-xs font-bold text-slate-800 outline-none focus:ring-2 focus:ring-red-500"
           >
             <option value="" disabled>-- Pilih Alasan Pelanggaran --</option>
-            <option value="Limbah B3 / Barang Terlarang">Limbah B3 / Barang Terlarang (Baterai, Aki, Obat, dll)</option>
+            <option value="Bahan Kimia Berbahaya / Medis">Bahan Kimia Berbahaya / Medis (Baterai, Aki, Obat, dan sejenisnya)</option>
             <option value="Barang Tidak Sesuai Deskripsi / Rusak">Barang Tidak Sesuai Deskripsi / Rusak / Bercampur Sampah</option>
             <option value="Alamat Fiktif / Tidak Bisa Ditemui">Alamat Fiktif / Rekan Tidak Bisa Ditemui</option>
             <option value="Perilaku Mengganggu / Penipuan">Perilaku Kasar / Meminta Uang Transfer di Muka</option>
@@ -109,7 +109,7 @@
                 @click="setSamplePhoto('https://images.unsplash.com/photo-1532996122724-e3c354a0b15b?auto=format&fit=crop&w=600&q=80')"
                 class="px-3 py-1.5 bg-white border border-slate-300 hover:border-red-400 rounded-xl text-xs font-bold text-slate-700 hover:bg-slate-100 transition"
               >
-                + Foto Limbah Berbahaya
+                + Foto Bahan Terlarang
               </button>
             </div>
             <p class="text-[11px] text-slate-500 leading-relaxed">

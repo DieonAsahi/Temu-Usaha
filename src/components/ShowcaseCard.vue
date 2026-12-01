@@ -28,7 +28,7 @@
     <div class="p-4 flex-1 flex flex-col justify-between space-y-3">
       <div class="space-y-2">
         <!-- Badge Bahan Dasar Sisa (Highlight Sirkular) -->
-        <div class="inline-flex items-center gap-1.5 bg-amber-50 border border-amber-200 text-amber-900 text-xs font-semibold px-2.5 py-1 rounded-lg">
+        <div v-if="product.bahan_dasar_sisa" class="inline-flex items-center gap-1.5 bg-slate-50 border border-slate-200 text-slate-800 text-xs font-semibold px-2.5 py-1 rounded-lg">
           <span class="text-amber-600 font-bold">Bahan Sisa Layak Pakai:</span>
           <span class="truncate max-w-[200px]">{{ product.bahan_dasar_sisa }}</span>
         </div>
@@ -61,6 +61,7 @@
         <div class="bg-slate-50 rounded-xl p-2.5 flex items-center justify-between gap-2 border border-slate-100">
           <div class="min-w-0">
             <button
+              v-if="product.owner_id !== currentUserId"
               type="button"
               @click="$emit('view-store', product.owner_slug || product.owner_id)"
               class="text-xs font-bold text-slate-800 hover:text-emerald-700 truncate block text-left transition"
@@ -85,16 +86,21 @@
 
       <!-- Tombol Aksi Langsung (Public WA Chat - Tanpa Login) -->
       <div class="pt-2 flex flex-col gap-2">
-        <a
-          v-if="whatsappOrderUrl"
-          :href="whatsappOrderUrl"
-          target="_blank"
-          rel="noopener noreferrer"
+        <button
+          v-if="product.owner_id === currentUserId"
+          type="button"
+          @click="$emit('share-product', product)"
+          class="w-full min-h-[40px] rounded-xl border border-slate-300 bg-white px-3 text-xs font-bold text-slate-800 hover:bg-slate-50"
+        >
+          Bagikan ke Komunitas
+        </button>
+        <button
+          type="button"
+          @click="$emit('contact-product', product)"
           class="w-full bg-[#065F46] hover:bg-[#064E3B] text-white font-bold text-sm py-2.5 px-4 rounded-xl min-h-[44px] flex items-center justify-center gap-2 transition"
         >
-          <span>Pesan via WhatsApp (Langsung)</span>
-        </a>
-        <p v-else class="rounded-xl bg-slate-50 p-3 text-center text-xs text-slate-500">Nomor WhatsApp toko belum tersedia.</p>
+          <span>Hubungi Penjual</span>
+        </button>
 
         <div class="flex items-center justify-between text-[11px] text-slate-400 px-1">
           <span>Hubungi penjual secara langsung</span>
@@ -112,27 +118,17 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue';
 import { ShowcaseProduct } from '../types';
-import { normalizeWhatsAppNumber } from '../lib/whatsapp';
 
-const props = defineProps<{
+defineProps<{
   product: ShowcaseProduct;
+  currentUserId?: string | null;
 }>();
 
 defineEmits<{
   (e: 'view-store', slugOrId: string): void;
   (e: 'report', product: ShowcaseProduct): void;
+  (e: 'contact-product', product: ShowcaseProduct): void;
+  (e: 'share-product', product: ShowcaseProduct): void;
 }>();
-
-const whatsappOrderUrl = computed(() => {
-  const rawWa = props.product.owner_wa || '';
-  if (!rawWa) return '';
-  const cleanWa = normalizeWhatsAppNumber(rawWa);
-  if (!cleanWa) return '';
-
-  const msg = `Halo ${props.product.owner_toko || props.product.owner_nama}, saya tertarik memesan produk "${props.product.judul_produk}" (dibuat dari ${props.product.bahan_dasar_sisa}) di TemuUsaha seharga Rp ${(props.product.harga || 0).toLocaleString('id-ID')}/${props.product.satuan_jual}. Apakah masih tersedia?`;
-
-  return `https://wa.me/${cleanWa}?text=${encodeURIComponent(msg)}`;
-});
 </script>
