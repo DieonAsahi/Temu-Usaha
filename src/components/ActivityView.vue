@@ -100,8 +100,8 @@
             <div class="flex items-center gap-2">
               <!-- Tombol WhatsApp -->
               <a
-                v-if="deal.pemasok_wa"
-                :href="`https://wa.me/${deal.pemasok_wa.replace(/\D/g, '')}`"
+                v-if="normalizeWhatsAppNumber(deal.pemasok_wa)"
+                :href="`https://wa.me/${normalizeWhatsAppNumber(deal.pemasok_wa)}`"
                 target="_blank"
                 class="px-3 py-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-300 rounded-xl text-xs font-bold transition flex items-center gap-1"
               >
@@ -210,6 +210,7 @@
 <script setup lang="ts">
 import { ref } from 'vue';
 import { useWasteApp } from '../composables/useWasteApp';
+import { normalizeWhatsAppNumber } from '../lib/whatsapp';
 
 defineEmits(['open-confirm']);
 

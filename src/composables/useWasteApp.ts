@@ -46,6 +46,8 @@ import {
   INITIAL_DICTIONARY
 } from '../lib/mockData';
 import { supabase, isSupabaseConfigured, uploadImageToStorage } from '../lib/supabase';
+import { normalizeWhatsAppNumber } from '../lib/whatsapp';
+import { normalizeStoreSlug } from '../lib/slug';
 import { showToast } from './useToast';
 
 // Format teks jarak aman: di bawah 2 km tampil 'kurang dari 2 km' (S2)
@@ -58,7 +60,7 @@ export function formatSafeDistance(distanceKm: number): string {
 
 // Global Reactive States (Single Store Pattern)
 const isDemoModeDefault = typeof import.meta !== 'undefined' && import.meta.env?.VITE_DEMO_MODE === 'true';
-const useMockData = isDemoModeDefault || !isSupabaseConfigured;
+const useMockData = isDemoModeDefault;
 const isInitialAdminRoute = typeof window !== 'undefined' && window.location.pathname.startsWith('/admin');
 
 const currentUser = ref<UserProfile | null>(
@@ -93,7 +95,7 @@ const showcaseProducts = ref<ShowcaseProduct[]>(
 const groupPickups = ref<GroupPickup[]>(
   useMockData ? [...INITIAL_GROUP_PICKUPS] : []
 );
-const hppComparisons = ref<HppComparison[]>([...INITIAL_HPP_COMPARISONS]);
+const hppComparisons = ref<HppComparison[]>(useMockData ? [...INITIAL_HPP_COMPARISONS] : []);
 const dictionaryItems = ref<DictionaryItem[]>(
   useMockData ? [...INITIAL_DICTIONARY] : []
 );
@@ -331,11 +333,11 @@ export function useWasteApp() {
           .from('waste_categories')
           .select('*')
           .order('nama');
-        if (!error && data && data.length > 0) {
-          categories.value = data as WasteCategory[];
-        }
+        if (error) throw error;
+        categories.value = (data || []) as WasteCategory[];
       } catch (err: any) {
-        console.warn('Gagal memuat kategori dari Supabase:', err.message);
+        categories.value = [];
+        showToast(`Gagal memuat kategori bahan: ${err.message}`, 'error');
       }
     }
   }
@@ -343,13 +345,14 @@ export function useWasteApp() {
   async function fetchPublicProfiles() {
     if (!isDemoModeDefault && isSupabaseConfigured && supabase) {
       const { data, error } = await supabase
-        .from('profiles')
+        .from('public_profiles')
         .select('id,nama_tampilan,nama_toko_profesi,slug_toko,bio_toko,foto,peran_sistem,status_akun,jumlah_transaksi_selesai,dibuat_pada,area_kota,jenis_usaha,email_terverifikasi,lokasi_terverifikasi')
         .eq('status_akun', 'aktif')
         .neq('peran_sistem', 'admin')
         .order('nama_tampilan');
       if (error) {
-        console.warn('Gagal memuat direktori UMKM:', error.message);
+        profiles.value = [];
+        showToast(`Gagal memuat direktori UMKM: ${error.message}`, 'error');
         return;
       }
       profiles.value = (data || []) as UserProfile[];
@@ -363,11 +366,11 @@ export function useWasteApp() {
           .from('education_articles')
           .select('*')
           .order('dibuat_pada', { ascending: false });
-        if (!error && data && data.length > 0) {
-          educationArticles.value = data as EducationArticle[];
-        }
+        if (error) throw error;
+        educationArticles.value = (data || []) as EducationArticle[];
       } catch (err: any) {
-        console.warn('Gagal memuat artikel edukasi dari Supabase:', err.message);
+        educationArticles.value = [];
+        showToast(`Gagal memuat artikel edukasi: ${err.message}`, 'error');
       }
     }
   }
@@ -380,29 +383,20 @@ export function useWasteApp() {
           p_viewer_lat: viewerCoords.value.lat,
           p_viewer_lng: viewerCoords.value.lng,
           p_category_id: selectedCategoryId.value !== 'semua' ? selectedCategoryId.value : null,
-          p_search_query: searchQuery.value.trim() || null,
-          p_max_radius_km: radiusKm.value
+          p_jenis_harga: selectedPriceType.value !== 'semua' ? selectedPriceType.value : null,
+          p_search: searchQuery.value.trim() || null,
+          p_radius_km: radiusKm.value
         });
 
         if (error) {
-          // Fallback aman ke view active_listings (tanpa kolom area_point)
-          const { data: viewData, error: viewError } = await supabase
-            .from('active_listings')
-            .select('*')
-            .order('dibuat_pada', { ascending: false });
-          if (!viewError && viewData) {
-            listings.value = viewData.map((item: any) => ({
-              ...item,
-              nama_tampilan: item.nama_tampilan || 'Pengguna',
-              transaksi_selesai: item.transaksi_selesai || 0,
-              jarak_teks: 'Lokasi UMKM'
-            })) as WasteListing[];
-          }
+          listings.value = [];
+          showToast(`Gagal mencari bahan baku: ${error.message}`, 'error');
         } else if (data) {
           listings.value = data as WasteListing[];
         }
       } catch (err: any) {
-        console.warn('Gagal memuat postingan publik dari Supabase:', err.message);
+        listings.value = [];
+        showToast(`Gagal memuat bahan baku: ${err.message}`, 'error');
       }
     }
   }
@@ -410,35 +404,24 @@ export function useWasteApp() {
   async function fetchImpactMetrics() {
     if (!isDemoModeDefault && isSupabaseConfigured && supabase) {
       try {
-        const { count: activeCount } = await supabase
-          .from('listings')
-          .select('*', { count: 'exact', head: true })
-          .eq('status', 'aktif');
-
-        const { data: completedDeals } = await supabase
-          .from('deals')
-          .select('jumlah_akhir, berat_per_satuan_kg')
-          .eq('status', 'selesai');
-
-        let totalKg = 0;
-        let totalDeals = 0;
-        if (completedDeals) {
-          totalDeals = completedDeals.length;
-          completedDeals.forEach((d: any) => {
-            const qty = Number(d.jumlah_akhir) || 0;
-            const berat = Number(d.berat_per_satuan_kg) || 0;
-            if (berat > 0) totalKg += qty * berat;
-          });
-        }
+        const { data, error } = await supabase.rpc('get_public_impact_metrics');
+        if (error) throw error;
+        const metrics = Array.isArray(data) ? data[0] : data;
 
         impactMetrics.value = {
-          total_kg_dialihkan: totalKg,
-          total_transaksi_selesai: totalDeals,
-          total_postingan_aktif: activeCount || 0,
-          total_laporan_terbuka: reports.value.filter((r) => r.status === 'terbuka').length
+          total_kg_dialihkan: Number(metrics?.total_kg_dialihkan) || 0,
+          total_transaksi_selesai: Number(metrics?.total_transaksi_selesai) || 0,
+          total_postingan_aktif: Number(metrics?.total_postingan_aktif) || 0,
+          total_laporan_terbuka: Number(metrics?.total_laporan_terbuka) || 0
         };
       } catch (err: any) {
-        console.warn('Gagal memuat metrik dampak dari Supabase:', err.message);
+        impactMetrics.value = {
+          total_kg_dialihkan: 0,
+          total_transaksi_selesai: 0,
+          total_postingan_aktif: 0,
+          total_laporan_terbuka: 0
+        };
+        showToast(`Gagal memuat metrik dampak: ${err.message}`, 'error');
       }
     }
   }
@@ -475,12 +458,28 @@ export function useWasteApp() {
         if (locData) userLocations.value = locData as UserLocation[];
 
         // 2. Transaksi Deals
-        const { data: dealsData } = await supabase
+        const { data: dealsData, error: dealsError } = await supabase
           .from('deals')
-          .select('*')
+          .select(`
+            *,
+            listing:listings (judul, satuan, berat_per_satuan_kg, category:waste_categories(nama)),
+            seeker:profiles!deals_pencari_id_fkey (nama_tampilan, no_wa),
+            supplier:profiles!deals_pemasok_id_fkey (nama_tampilan, no_wa)
+          `)
           .or(`pencari_id.eq.${userId},pemasok_id.eq.${userId}`)
           .order('dibuat_pada', { ascending: false });
-        if (dealsData) deals.value = dealsData as Deal[];
+        if (dealsError) throw dealsError;
+        if (dealsData) deals.value = dealsData.map((deal: any) => ({
+          ...deal,
+          listing_judul: deal.listing?.judul || 'Bahan baku',
+          satuan: deal.listing?.satuan || 'kg',
+          berat_per_satuan_kg: deal.listing?.berat_per_satuan_kg,
+          category_nama: deal.listing?.category?.nama || '',
+          pencari_nama: deal.seeker?.nama_tampilan || 'Pengguna',
+          pencari_wa: deal.seeker?.no_wa || '',
+          pemasok_nama: deal.supplier?.nama_tampilan || 'Pemasok',
+          pemasok_wa: deal.supplier?.no_wa || ''
+        })) as Deal[];
 
         // 3. Notifikasi
         const { data: notifData } = await supabase
@@ -543,6 +542,9 @@ export function useWasteApp() {
         if (!profile.nama_toko_profesi?.trim() || !profile.no_wa?.trim()) {
           isProfileModalOpen.value = true;
         }
+        const { data: emailVerified, error: verificationError } = await supabase.rpc('sync_my_email_verification');
+        if (verificationError) throw verificationError;
+        if (currentUser.value) currentUser.value.email_terverifikasi = Boolean(emailVerified);
         await fetchUserData(userId);
       } else {
         const defaultProfile: UserProfile = {
@@ -568,6 +570,9 @@ export function useWasteApp() {
         currentUser.value = defaultProfile;
         profiles.value.push(defaultProfile);
         isProfileModalOpen.value = true;
+        const { data: emailVerified, error: verificationError } = await supabase.rpc('sync_my_email_verification');
+        if (verificationError) throw verificationError;
+        currentUser.value.email_terverifikasi = Boolean(emailVerified);
       }
     } catch (err: any) {
       console.warn('Gagal sinkronisasi profil pengguna:', err.message);
@@ -578,6 +583,12 @@ export function useWasteApp() {
   async function syncAuthSessionUser(user?: { id: string; email?: string }) {
     const requestId = ++authSyncSequence;
     if (!user) {
+      userLocations.value = [];
+      deals.value = [];
+      follows.value = [];
+      notifications.value = [];
+      reports.value = [];
+      adminActions.value = [];
       currentUser.value = null;
       isProfileModalOpen.value = false;
       authProfileSyncUserId = '';
@@ -586,6 +597,14 @@ export function useWasteApp() {
     }
 
     if (currentUser.value?.id === user.id) return;
+    if (currentUser.value && currentUser.value.id !== user.id) {
+      userLocations.value = [];
+      deals.value = [];
+      follows.value = [];
+      notifications.value = [];
+      reports.value = [];
+      adminActions.value = [];
+    }
     if (authProfileSyncUserId === user.id && authProfileSyncPromise) {
       await authProfileSyncPromise;
       if (requestId === authSyncSequence && currentUser.value?.id === user.id && !isProfileModalOpen.value) {
@@ -748,12 +767,6 @@ export function useWasteApp() {
         if (error) throw error;
         if (data?.user) {
           await syncUserProfile(data.user.id, data.user.email || email);
-          const { error: emailVerificationError } = await supabase
-            .from('profiles')
-            .update({ email_terverifikasi: true })
-            .eq('id', data.user.id);
-          if (emailVerificationError) throw emailVerificationError;
-          if (currentUser.value) currentUser.value.email_terverifikasi = true;
           isAuthModalOpen.value = false;
           if (!isProfileModalOpen.value) await executePendingAction();
           return { success: true };
@@ -834,6 +847,22 @@ export function useWasteApp() {
       showToast('Nama usaha dan nomor WhatsApp wajib diisi untuk melanjutkan.', 'error');
       return false;
     }
+    const rawPhone = data.no_wa || currentUser.value.no_wa;
+    const normalizedPhone = normalizeWhatsAppNumber(rawPhone);
+    if (!normalizedPhone) {
+      showToast('Masukkan nomor WhatsApp Indonesia yang valid, misalnya 081234567890 atau +6281234567890.', 'error');
+      return false;
+    }
+    const requestedSlug = data.slug_toko === undefined ? currentUser.value.slug_toko : data.slug_toko;
+    let normalizedSlug = requestedSlug ? normalizeStoreSlug(requestedSlug) : '';
+    if (!normalizedSlug && isProfileModalOpen.value) {
+      const base = normalizeStoreSlug(data.nama_toko_profesi || currentUser.value.nama_toko_profesi || '') || 'umkm';
+      normalizedSlug = `${base.slice(0, 49).replace(/-+$/g, '')}-${currentUser.value.id.replace(/-/g, '').slice(0, 12)}`;
+    }
+    if (requestedSlug && !normalizedSlug) {
+      showToast('Slug toko harus memiliki setidaknya satu huruf atau angka.', 'error');
+      return false;
+    }
 
     if (!isDemoModeDefault && isSupabaseConfigured && supabase) {
       try {
@@ -844,9 +873,9 @@ export function useWasteApp() {
             nama_toko_profesi: data.nama_toko_profesi !== undefined ? data.nama_toko_profesi : currentUser.value.nama_toko_profesi,
             area_kota: data.area_kota !== undefined ? data.area_kota : currentUser.value.area_kota,
             jenis_usaha: data.jenis_usaha !== undefined ? data.jenis_usaha : currentUser.value.jenis_usaha,
-            slug_toko: data.slug_toko !== undefined ? data.slug_toko : currentUser.value.slug_toko,
+            slug_toko: normalizedSlug || null,
             bio_toko: data.bio_toko !== undefined ? data.bio_toko : currentUser.value.bio_toko,
-            no_wa: data.no_wa || currentUser.value.no_wa,
+            no_wa: normalizedPhone,
             foto: data.foto || currentUser.value.foto,
             diperbarui_pada: new Date().toISOString()
           })
@@ -870,7 +899,8 @@ export function useWasteApp() {
 
     const profileChanges: Partial<UserProfile> = {
       ...data,
-      slug_toko: data.slug_toko === null || data.slug_toko === '' ? undefined : data.slug_toko
+      slug_toko: normalizedSlug || undefined,
+      no_wa: normalizedPhone
     };
     currentUser.value = {
       ...currentUser.value,
@@ -878,7 +908,7 @@ export function useWasteApp() {
       nama_tampilan: data.nama_tampilan || currentUser.value.nama_tampilan,
       nama_toko_profesi: data.nama_toko_profesi !== undefined ? data.nama_toko_profesi : currentUser.value.nama_toko_profesi,
       bio_toko: data.bio_toko !== undefined ? data.bio_toko : currentUser.value.bio_toko,
-      no_wa: data.no_wa || currentUser.value.no_wa,
+      no_wa: normalizedPhone,
       foto: data.foto || currentUser.value.foto,
       diperbarui_pada: new Date().toISOString()
     };
@@ -926,10 +956,7 @@ export function useWasteApp() {
         });
         if (error) throw error;
         await fetchUserData(currentUser.value.id);
-        const { error: verifyLocationError } = await supabase
-          .from('profiles')
-          .update({ lokasi_terverifikasi: true })
-          .eq('id', currentUser.value.id);
+        const { error: verifyLocationError } = await supabase.rpc('verify_my_location');
         if (verifyLocationError) throw verifyLocationError;
         currentUser.value.lokasi_terverifikasi = true;
         const verifiedProfileIndex = profiles.value.findIndex((profile) => profile.id === currentUser.value?.id);
@@ -1232,7 +1259,7 @@ export function useWasteApp() {
     let alamatPresisi: string | undefined;
     let latitude: number | undefined;
     let longitude: number | undefined;
-    let waNumber = (listing.no_wa || '').replace(/\D/g, '');
+    let waNumber = normalizeWhatsAppNumber(listing.no_wa);
     if (!isDemoModeDefault && isSupabaseConfigured && supabase) {
       // 1. Cek batas 5 transaksi berjalan khusus pencari di server
       const { count: seekerActiveDeals } = await supabase
@@ -1279,7 +1306,7 @@ export function useWasteApp() {
         return { success: false };
       }
       const details = contactDetails?.[0];
-      waNumber = (details?.no_wa || '').replace(/\D/g, '');
+      waNumber = normalizeWhatsAppNumber(details?.no_wa);
       alamatPresisi = details?.alamat_presisi || undefined;
       latitude = details?.latitude ?? undefined;
       longitude = details?.longitude ?? undefined;
@@ -1288,6 +1315,12 @@ export function useWasteApp() {
       if (myActiveDeals.value.length >= 5) {
         waWindow.close();
         showToast('Batas Transaksi Berjalan: Anda telah memiliki 5 transaksi aktif yang belum diselesaikan.');
+        return { success: false };
+      }
+
+      if (!waNumber) {
+        waWindow.close();
+        showToast('Nomor WhatsApp pemasok belum tersedia atau formatnya tidak valid.', 'error');
         return { success: false };
       }
 
@@ -1978,10 +2011,10 @@ Apakah masih tersedia untuk saya ambil? Terima kasih.`;
         if (reportError) throw reportError;
 
         if (decision === 'selesai' && r?.target_type === 'profile') {
-          const { error: badgeError } = await supabase
-            .from('profiles')
-            .update({ lokasi_terverifikasi: false })
-            .eq('id', r.target_id);
+          const { error: badgeError } = await supabase.rpc('admin_set_profile_location_verification', {
+            p_profile_id: r.target_id,
+            p_verified: false
+          });
           if (badgeError) throw badgeError;
         }
 
@@ -2046,6 +2079,22 @@ Apakah masih tersedia untuk saya ambil? Terima kasih.`;
     if (!isAdmin.value) return false;
     const user = profiles.value.find((p) => p.id === targetUserId) ||
       INITIAL_PROFILES.find((p) => p.id === targetUserId);
+
+    if (!isDemoModeDefault && isSupabaseConfigured && supabase) {
+      try {
+        const { error } = await supabase.rpc('admin_set_account_sanction', {
+          p_profile_id: targetUserId,
+          p_status: sanction,
+          p_reason: mandatoryReason
+        });
+        if (error) throw error;
+        await fetchUserData(currentUser.value!.id);
+      } catch (err: any) {
+        console.warn('Gagal memberi sanksi akun di Supabase:', err.message);
+        return false;
+      }
+    }
+
     if (user) {
       user.status_akun = sanction;
       user.alasan_sanksi = mandatoryReason;
@@ -2054,37 +2103,10 @@ Apakah masih tersedia untuk saya ambil? Terima kasih.`;
       currentUser.value.status_akun = sanction;
       currentUser.value.alasan_sanksi = mandatoryReason;
     }
-
     if (sanction === 'ditangguhkan' || sanction === 'diblokir') {
-      listings.value.forEach((l) => {
-        if (l.user_id === targetUserId) l.status = 'disembunyikan';
+      listings.value.forEach((listing) => {
+        if (listing.user_id === targetUserId) listing.status = 'disembunyikan';
       });
-    }
-
-    if (!isDemoModeDefault && isSupabaseConfigured && supabase) {
-      try {
-        await supabase.from('profiles').update({
-          status_akun: sanction,
-          alasan_sanksi: mandatoryReason
-        }).eq('id', targetUserId);
-
-        if (sanction === 'ditangguhkan' || sanction === 'diblokir') {
-          await supabase.from('listings').update({ status: 'disembunyikan' }).eq('user_id', targetUserId);
-        }
-
-        await supabase.from('admin_actions').insert({
-          admin_id: currentUser.value!.id,
-          aksi: `sanksi_akun_${sanction}`,
-          target_type: 'profile',
-          target_id: targetUserId,
-          alasan: mandatoryReason
-        });
-        await fetchUserData(currentUser.value!.id);
-        return true;
-      } catch (err: any) {
-        console.warn('Gagal memberi sanksi akun di Supabase:', err.message);
-        return false;
-      }
     }
 
     recordAdminAction(
@@ -2117,18 +2139,8 @@ Apakah masih tersedia untuk saya ambil? Terima kasih.`;
     if (!isDemoModeDefault && isSupabaseConfigured && supabase) {
       try {
         const { data, error } = await supabase
-          .from('showcase_products')
-          .select(`
-            *,
-            owner:profiles (
-              nama_tampilan,
-              nama_toko_profesi,
-              slug_toko,
-              no_wa,
-              jumlah_transaksi_selesai,
-              dibuat_pada
-            )
-          `)
+          .from('public_showcase_products')
+          .select('*')
           .order('dibuat_pada', { ascending: false });
 
         if (error) throw error;
@@ -2449,16 +2461,8 @@ Apakah masih tersedia untuk saya ambil? Terima kasih.`;
     if (!isDemoModeDefault && isSupabaseConfigured && supabase) {
       try {
         const { data, error } = await supabase
-          .from('group_pickups')
-          .select(`
-            *,
-            creator:profiles!group_pickups_creator_id_fkey (nama_tampilan, nama_toko_profesi, no_wa),
-            listing:listings!group_pickups_listing_id_fkey (judul, category:waste_categories(nama)),
-            members:group_pickup_members (
-              id, user_id, volume_diambil, catatan, dibuat_pada,
-              user:profiles(nama_tampilan)
-            )
-          `)
+          .from('public_group_pickups')
+          .select('*')
           .order('dibuat_pada', { ascending: false });
 
         if (error) throw error;
@@ -2706,22 +2710,20 @@ Apakah masih tersedia untuk saya ambil? Terima kasih.`;
     if (isDemoModeDefault || !isSupabaseConfigured || !supabase) return;
     const cleanSlug = decodeURIComponent(slug).trim();
     try {
-      const profileFields = 'id,nama_tampilan,nama_toko_profesi,slug_toko,bio_toko,no_wa,foto,area_kota,jenis_usaha,peran_sistem,status_akun,jumlah_transaksi_selesai,dibuat_pada,email_terverifikasi,lokasi_terverifikasi';
+      const profileFields = 'id,nama_tampilan,nama_toko_profesi,slug_toko,bio_toko,foto,area_kota,jenis_usaha,peran_sistem,status_akun,jumlah_transaksi_selesai,dibuat_pada,email_terverifikasi,lokasi_terverifikasi';
       const { data: slugData, error: slugError } = await supabase
-        .from('profiles')
+        .from('public_profiles')
         .select(profileFields)
         .eq('slug_toko', cleanSlug)
         .eq('status_akun', 'aktif')
         .maybeSingle();
       if (slugError) throw slugError;
       let data = slugData;
-
       if (!data && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(cleanSlug)) {
         const { data: idData, error: idError } = await supabase
-          .from('profiles')
+          .from('public_profiles')
           .select(profileFields)
           .eq('id', cleanSlug)
-          .eq('status_akun', 'aktif')
           .maybeSingle();
         if (idError) throw idError;
         data = idData;
@@ -2729,6 +2731,15 @@ Apakah masih tersedia untuk saya ambil? Terima kasih.`;
 
       if (!data) return;
       const profile = data as UserProfile;
+      if (profile.slug_toko) {
+        const { data: phoneData, error: phoneError } = await supabase.rpc('get_public_store_contact', {
+          p_slug: profile.slug_toko
+        });
+        if (phoneError) throw phoneError;
+        profile.no_wa = phoneData || '';
+      } else {
+        profile.no_wa = '';
+      }
       const index = profiles.value.findIndex((item) => item.id === profile.id);
       if (index === -1) profiles.value.push(profile);
       else profiles.value[index] = { ...profiles.value[index], ...profile };

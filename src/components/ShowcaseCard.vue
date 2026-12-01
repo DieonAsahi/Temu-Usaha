@@ -114,6 +114,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import { ShowcaseProduct } from '../types';
+import { normalizeWhatsAppNumber } from '../lib/whatsapp';
 
 const props = defineProps<{
   product: ShowcaseProduct;
@@ -127,9 +128,8 @@ defineEmits<{
 const whatsappOrderUrl = computed(() => {
   const rawWa = props.product.owner_wa || '';
   if (!rawWa) return '';
-  let cleanWa = rawWa.replace(/\D/g, '');
-  if (cleanWa.startsWith('0')) cleanWa = '62' + cleanWa.slice(1);
-  if (!cleanWa.startsWith('62')) cleanWa = '62' + cleanWa;
+  const cleanWa = normalizeWhatsAppNumber(rawWa);
+  if (!cleanWa) return '';
 
   const msg = `Halo ${props.product.owner_toko || props.product.owner_nama}, saya tertarik memesan produk "${props.product.judul_produk}" (dibuat dari ${props.product.bahan_dasar_sisa}) di TemuUsaha seharga Rp ${(props.product.harga || 0).toLocaleString('id-ID')}/${props.product.satuan_jual}. Apakah masih tersedia?`;
 

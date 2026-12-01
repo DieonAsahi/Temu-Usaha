@@ -14,6 +14,16 @@
       @open-help="isHelpOpen = true"
     />
 
+    <div
+      v-if="showBackendConfigWarning"
+      role="alert"
+      class="mx-auto mt-3 w-full max-w-7xl px-4 sm:px-6 lg:px-8"
+    >
+      <p class="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-medium text-amber-900">
+        Layanan Supabase belum dikonfigurasi. Data produksi dan autentikasi belum tersedia.
+      </p>
+    </div>
+
     <!-- Banner Peringatan Sanksi Akun -->
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 w-full pt-3">
       <SanctionBanner />
@@ -442,6 +452,8 @@ const {
 const currentTab = ref<string>('cari');
 const isPwaBannerDismissed = ref(false);
 const { canInstall, promptInstall } = usePwaInstall();
+const showBackendConfigWarning = import.meta.env.VITE_DEMO_MODE !== 'true'
+  && (!import.meta.env.VITE_SUPABASE_URL || !import.meta.env.VITE_SUPABASE_ANON_KEY);
 const quickPostInitialMode = ref<'bahan' | 'etalase'>('bahan');
 const selectedShowcaseProduct = ref<ShowcaseProduct | null>(null);
 
@@ -531,7 +543,7 @@ onMounted(() => {
 
   if (typeof window !== 'undefined' && window.location.pathname.startsWith('/admin')) {
     currentPath.value = '/admin';
-    const isDemo = typeof import.meta !== 'undefined' && import.meta.env?.VITE_DEMO_MODE !== 'false';
+    const isDemo = typeof import.meta !== 'undefined' && import.meta.env?.VITE_DEMO_MODE === 'true';
     if (isDemo && (!currentUser.value || currentUser.value.peran_sistem !== 'admin')) {
       loginAs('admin');
     }
@@ -555,7 +567,7 @@ function handleTabClick(tab: string) {
 }
 
 function handleGoAdmin() {
-  const isDemo = typeof import.meta !== 'undefined' && import.meta.env?.VITE_DEMO_MODE !== 'false';
+  const isDemo = typeof import.meta !== 'undefined' && import.meta.env?.VITE_DEMO_MODE === 'true';
   if (isDemo && (!currentUser.value || currentUser.value.peran_sistem !== 'admin')) {
     loginAs('admin');
   }

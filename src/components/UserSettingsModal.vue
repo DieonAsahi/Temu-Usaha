@@ -269,6 +269,8 @@
 import { ref, reactive } from 'vue';
 import { useWasteApp } from '../composables/useWasteApp';
 import { showToast } from '../composables/useToast';
+import { normalizeWhatsAppNumber } from '../lib/whatsapp';
+import { normalizeStoreSlug } from '../lib/slug';
 import { useModalDismiss } from '../composables/useModalDismiss';
 
 const props = withDefaults(defineProps<{ onboarding?: boolean }>(), { onboarding: false });
@@ -310,9 +312,14 @@ function getSlot(slotNum: 1 | 2 | 3) {
 }
 
 async function handleSaveProfile() {
-  const slug = profileForm.slug_toko.trim().toLocaleLowerCase();
-  if (slug && !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug)) {
-    showToast('Slug toko hanya boleh berisi huruf kecil, angka, dan tanda hubung.', 'error');
+  const slug = normalizeStoreSlug(profileForm.slug_toko.trim());
+  if (profileForm.slug_toko.trim() && !slug) {
+    showToast('Slug toko harus memiliki setidaknya satu huruf atau angka.', 'error');
+    return;
+  }
+  const normalizedPhone = normalizeWhatsAppNumber(profileForm.no_wa);
+  if (!normalizedPhone) {
+    showToast('Masukkan nomor WhatsApp Indonesia yang valid, misalnya 081234567890 atau +6281234567890.', 'error');
     return;
   }
   const previousSlug = currentUser.value?.slug_toko || '';
@@ -323,7 +330,7 @@ async function handleSaveProfile() {
     bio_toko: profileForm.bio_toko,
     area_kota: profileForm.area_kota,
     jenis_usaha: profileForm.jenis_usaha,
-    no_wa: profileForm.no_wa,
+    no_wa: normalizedPhone,
     foto: profileForm.foto
   });
   if (updated) {

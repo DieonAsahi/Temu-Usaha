@@ -1,5 +1,5 @@
 // Service Worker - TemuUsaha PWA (100% Non-AI)
-const CACHE_NAME = 'temuusaha-cache-v1';
+const CACHE_NAME = 'temuusaha-cache-v2';
 const STATIC_ASSETS = [
   '/',
   '/index.html',
@@ -46,9 +46,15 @@ self.addEventListener('fetch', (event) => {
   // SPA navigation fallback: return cached /index.html if offline
   if (req.mode === 'navigate') {
     event.respondWith(
-      fetch(req).catch(() => {
-        return caches.match('/index.html');
-      })
+      fetch(req).then((networkResponse) => {
+        if (networkResponse && networkResponse.ok) {
+          const responseToCache = networkResponse.clone();
+          return caches.open(CACHE_NAME)
+            .then((cache) => cache.put('/index.html', responseToCache).catch(() => {}))
+            .then(() => networkResponse);
+        }
+        return networkResponse;
+      }).catch(() => caches.match('/index.html'))
     );
     return;
   }

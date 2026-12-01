@@ -72,6 +72,7 @@ async function runLocalVerification() {
         id uuid primary key default gen_random_uuid(),
         email text unique,
         phone text,
+        email_confirmed_at timestamptz,
         raw_user_meta_data jsonb default '{}'::jsonb
       );
 
@@ -82,6 +83,8 @@ async function runLocalVerification() {
       create or replace function auth.role() returns text as $$
         select coalesce(nullif(current_setting('request.jwt.claim.role', true), ''), 'authenticated');
       $$ language sql stable;
+
+      select set_config('app.coordinate_shift_secret', 'local-verification-only', false);
 
       -- 2. Mock UUID v4 function
       create or replace function uuid_generate_v4() returns uuid as $$
@@ -252,12 +255,14 @@ async function runLocalVerification() {
     grant usage on schema auth to authenticated, anon;
     grant all on all tables in schema auth to authenticated, anon;
     grant usage on schema public to authenticated, anon;
-    grant all on all tables in schema public to authenticated;
     grant all on all sequences in schema public to authenticated;
     grant all on all routines in schema public to authenticated;
     grant select on public.active_listings to anon;
     grant select on public.education_articles to anon;
     grant select on public.waste_categories to anon;
+    grant select on public.public_profiles to anon;
+    grant select on public.public_showcase_products to anon;
+    grant select on public.public_group_pickups to anon;
     grant execute on function public.search_public_listings to anon;
   `);
 
@@ -294,6 +299,82 @@ async function runLocalVerification() {
       set session "request.jwt.claim.sub" = '';
       set session "request.jwt.claim.role" = 'postgres';
     `);
+  }
+
+  // Verify public-safe profile reads and protect privileged profile fields.
+  try {
+    await asUser(null);
+    const publicProfile = await db.query(`
+      select id, to_jsonb(profile) ? 'no_wa' as exposes_phone
+      from public.public_profiles profile
+      where id = '${userA}';
+    `);
+    let rawProfileBlocked = false;
+    try {
+      await db.query(`select id from public.profiles where id = '${userA}';`);
+    } catch {
+      rawProfileBlocked = true;
+    }
+    if (publicProfile.rows.length === 1 && publicProfile.rows[0].exposes_phone === false && rawProfileBlocked) {
+      pass('Profil publik hanya membuka kolom aman; nomor WhatsApp dan tabel profil mentah tertutup untuk anon.');
+    } else {
+      fail('View profil publik atau RLS profil mentah mengekspos data yang tidak semestinya.');
+    }
+
+    await asUser(userA);
+    let profilePrivilegeBlocked = false;
+    try {
+      await db.query(`update public.profiles set peran_sistem = 'admin' where id = '${userA}';`);
+    } catch (e) {
+      profilePrivilegeBlocked = true;
+    }
+    if (profilePrivilegeBlocked) {
+      pass('Peningkatan peran melalui UPDATE klien ditolak oleh hak kolom database.');
+    } else {
+      fail('KEBOCORAN: pengguna biasa dapat mengubah peran profilnya sendiri.');
+    }
+
+    await asUser(null);
+    const publicMetrics = await db.query(`select * from public.get_public_impact_metrics();`);
+    if (
+      publicMetrics.rows.length === 1
+      && Number.isFinite(Number(publicMetrics.rows[0].total_kg_dialihkan))
+      && Number.isFinite(Number(publicMetrics.rows[0].total_postingan_aktif))
+    ) {
+      pass('RPC metrik dampak dapat dipanggil publik dan mengembalikan angka aman saat data masih kosong.');
+    } else {
+      fail('RPC metrik dampak gagal mengembalikan hasil kosong yang valid.');
+    }
+
+    await asUser(userA);
+    await db.query(`select set_config('app.coordinate_shift_secret', '', false);`);
+    let missingLocationSecretBlocked = false;
+    try {
+      await db.query(`select public.save_user_location_shifted('Tanpa Secret', 3, -6.2, 106.8);`);
+    } catch {
+      missingLocationSecretBlocked = true;
+    }
+    await asSystem();
+    await db.query(`select set_config('app.coordinate_shift_secret', 'local-verification-only', false);`);
+    if (missingLocationSecretBlocked) pass('Penyimpanan lokasi gagal tertutup ketika secret koordinat tidak tersedia.');
+    else fail('Lokasi tetap tersimpan tanpa secret koordinat.');
+
+    await asUser(userA);
+    let nonAdminSanctionBlocked = false;
+    try {
+      await db.query(`select public.admin_set_account_sanction('${userB}', 'diblokir', 'Uji akses');`);
+    } catch {
+      nonAdminSanctionBlocked = true;
+    }
+    if (nonAdminSanctionBlocked) pass('RPC sanksi akun menolak panggilan dari pengguna biasa.');
+    else fail('KEBOCORAN: pengguna biasa dapat menjalankan RPC sanksi akun.');
+
+    await asUser(userAdmin);
+    const adminCheck = await db.query(`select public.is_current_user_admin() as is_admin;`);
+    if (adminCheck.rows[0].is_admin) pass('Pemeriksaan admin bekerja tanpa rekursi kebijakan RLS profil.');
+    else fail('Pemeriksaan admin tidak mengenali akun administrator.');
+  } catch (err) {
+    fail('Pengujian privasi profil publik dan hak akses kolom gagal.', err);
   }
 
   // =========================================================================

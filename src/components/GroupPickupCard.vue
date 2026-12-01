@@ -98,6 +98,7 @@
           <span>Anda Tergabung di Kloter Ini</span>
         </div>
         <a
+          v-if="whatsappCreatorUrl"
           :href="whatsappCreatorUrl"
           target="_blank"
           rel="noopener noreferrer"
@@ -142,6 +143,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import { GroupPickup } from '../types';
+import { normalizeWhatsAppNumber } from '../lib/whatsapp';
 
 const props = defineProps<{
   pickup: GroupPickup;
@@ -179,10 +181,8 @@ function formatDate(dateStr: string): string {
 }
 
 const whatsappCreatorUrl = computed(() => {
-  const rawWa = props.pickup.creator_wa || '6281234567001';
-  let cleanWa = rawWa.replace(/\D/g, '');
-  if (cleanWa.startsWith('0')) cleanWa = '62' + cleanWa.slice(1);
-  if (!cleanWa.startsWith('62')) cleanWa = '62' + cleanWa;
+  const cleanWa = normalizeWhatsAppNumber(props.pickup.creator_wa);
+  if (!cleanWa) return '';
 
   const msg = `Halo ${props.pickup.creator_nama}, saya peserta di kloter patungan "${props.pickup.judul_kloter}" di TemuUsaha. Ingin konfirmasi koordinasi penjemputan tanggal ${props.pickup.tanggal_rencana}.`;
   return `https://wa.me/${cleanWa}?text=${encodeURIComponent(msg)}`;

@@ -16,6 +16,9 @@ docs/
 *prd*
 *.pdf
 *laporan-audit*
+dokumen_penting.md
+SETUP_PRODUKSI.md
+SETUP_SUPABASE.md
 
 # IDE, OS & Logs
 .vscode/*

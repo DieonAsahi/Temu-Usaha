@@ -17,6 +17,7 @@
 
       <div class="space-y-2.5 pt-2">
         <button
+          v-if="isDemoMode"
           @click="loginAs('admin')"
           class="w-full py-3 px-4 bg-[#065F46] hover:bg-[#064E3B] text-white font-bold text-xs sm:text-sm rounded-xl transition flex items-center justify-center gap-2"
         >
@@ -573,6 +574,8 @@ const {
   adminDeleteListing,
   adminDeleteShowcaseProduct
 } = useWasteApp();
+
+const isDemoMode = import.meta.env.VITE_DEMO_MODE === 'true';
 
 const activeAdminTab = ref<'laporan' | 'postingan' | 'etalase' | 'patungan' | 'kategori' | 'edukasi' | 'audit'>('laporan');
 const actionReasons = reactive<Record<string, string>>({});

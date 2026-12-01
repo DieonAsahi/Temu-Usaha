@@ -216,6 +216,7 @@ import ShowcaseCard from './ShowcaseCard.vue';
 import ListingCard from './ListingCard.vue';
 import { createQrMatrix } from '../lib/qrCode';
 import { showToast } from '../composables/useToast';
+import { normalizeWhatsAppNumber } from '../lib/whatsapp';
 import { useModalDismiss } from '../composables/useModalDismiss';
 
 const props = defineProps<{
@@ -293,9 +294,8 @@ async function copyStoreLink() {
 const whatsappStoreUrl = computed(() => {
   const rawWa = props.store?.no_wa || '';
   if (!rawWa) return '';
-  let cleanWa = rawWa.replace(/\D/g, '');
-  if (cleanWa.startsWith('0')) cleanWa = '62' + cleanWa.slice(1);
-  if (!cleanWa.startsWith('62')) cleanWa = '62' + cleanWa;
+  const cleanWa = normalizeWhatsAppNumber(rawWa);
+  if (!cleanWa) return '';
 
   const msg = `Halo ${props.store?.nama_toko_profesi || props.store?.nama_tampilan}, saya melihat katalog toko Anda di TemuUsaha dan ingin berdiskusi mengenai produk atau bahan baku yang tersedia.`;
   return `https://wa.me/${cleanWa}?text=${encodeURIComponent(msg)}`;
