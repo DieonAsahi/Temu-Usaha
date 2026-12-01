@@ -45,7 +45,7 @@ import {
   INITIAL_HPP_COMPARISONS,
   INITIAL_DICTIONARY
 } from '../lib/mockData';
-import { supabase, isSupabaseConfigured, uploadImageToWasteStorage } from '../lib/supabase';
+import { supabase, isSupabaseConfigured, uploadImageToStorage } from '../lib/supabase';
 import { showToast } from './useToast';
 
 // Format teks jarak aman: di bawah 2 km tampil 'kurang dari 2 km' (S2)
@@ -118,9 +118,14 @@ const sortBy = ref<'jarak' | 'terbaru'>('jarak');
 // Auth Modal state
 const isAuthModalOpen = ref<boolean>(false);
 const isProfileModalOpen = ref<boolean>(false);
-const authModalMessage = ref<string>('Masuk dengan OTP Email untuk melakukan aksi ini.');
+const authModalMessage = ref<string>('Masuk untuk melanjutkan tindakan ini.');
 const completedContextualAction = ref<{ type: string; payload?: unknown; sequence: number } | null>(null);
 let contextualActionSequence = 0;
+let authSubscription: { unsubscribe: () => void } | null = null;
+let authSessionInitPromise: Promise<void> | null = null;
+let authSyncSequence = 0;
+let authProfileSyncPromise: Promise<void> | null = null;
+let authProfileSyncUserId = '';
 const pendingContextualAction = ref<{
   type: 'contact_listing' | 'open_post' | 'open_report' | 'follow_supplier' | 'submit_report' | 'join_pickup' | 'create_pickup';
   payload?: any;
@@ -438,6 +443,26 @@ export function useWasteApp() {
     }
   }
 
+  async function resolveReportPhotoUrls(items: any[]): Promise<ReportItem[]> {
+    const client = supabase;
+    if (!client) return items as ReportItem[];
+    return Promise.all(items.map(async (report) => {
+      const photoPath = report.foto_bukti;
+      if (typeof photoPath !== 'string' || !photoPath.startsWith('reports/')) {
+        return report as ReportItem;
+      }
+
+      const { data, error } = await client.storage
+        .from('report-evidence')
+        .createSignedUrl(photoPath, 3600);
+      if (error) {
+        console.warn(`Gagal membuat tautan foto bukti laporan ${report.id}:`, error.message);
+        return report as ReportItem;
+      }
+      return { ...report, foto_bukti: data.signedUrl } as ReportItem;
+    }));
+  }
+
   async function fetchUserData(userId: string) {
     if (!isDemoModeDefault && isSupabaseConfigured && supabase) {
       try {
@@ -479,7 +504,7 @@ export function useWasteApp() {
             .from('reports')
             .select('*')
             .order('dibuat_pada', { ascending: false });
-          if (allReports) reports.value = allReports as ReportItem[];
+          if (allReports) reports.value = await resolveReportPhotoUrls(allReports);
 
           const { data: allActions } = await supabase
             .from('admin_actions')
@@ -492,7 +517,7 @@ export function useWasteApp() {
             .select('*')
             .eq('reporter_id', userId)
             .order('dibuat_pada', { ascending: false });
-          if (myReports) reports.value = myReports as ReportItem[];
+          if (myReports) reports.value = await resolveReportPhotoUrls(myReports);
         }
       } catch (err: any) {
         console.warn('Gagal memuat data pengguna dari Supabase:', err.message);
@@ -503,18 +528,19 @@ export function useWasteApp() {
   async function syncUserProfile(userId: string, email?: string) {
     if (!supabase) return;
     try {
-      const { data: profile } = await supabase
+      const { data: profile, error } = await supabase
         .from('profiles')
         .select('*')
         .eq('id', userId)
-        .single();
+        .maybeSingle();
+      if (error) throw error;
 
       if (profile) {
-        currentUser.value = profile as UserProfile;
+        currentUser.value = { ...profile, email: email || '' } as UserProfile;
         const profileIndex = profiles.value.findIndex((item) => item.id === profile.id);
         if (profileIndex === -1) profiles.value.push(profile as UserProfile);
         else profiles.value[profileIndex] = profile as UserProfile;
-        if (!profile.nama_tampilan || profile.nama_tampilan.trim() === '') {
+        if (!profile.nama_toko_profesi?.trim() || !profile.no_wa?.trim()) {
           isProfileModalOpen.value = true;
         }
         await fetchUserData(userId);
@@ -529,33 +555,86 @@ export function useWasteApp() {
           jumlah_transaksi_selesai: 0,
           dibuat_pada: new Date().toISOString()
         };
-        await supabase.from('profiles').insert(defaultProfile);
+        const { error: insertError } = await supabase.from('profiles').insert({
+          id: defaultProfile.id,
+          nama_tampilan: defaultProfile.nama_tampilan,
+          no_wa: defaultProfile.no_wa,
+          peran_sistem: 'pengguna',
+          status_akun: defaultProfile.status_akun,
+          jumlah_transaksi_selesai: defaultProfile.jumlah_transaksi_selesai,
+          dibuat_pada: defaultProfile.dibuat_pada
+        });
+        if (insertError) throw insertError;
         currentUser.value = defaultProfile;
         profiles.value.push(defaultProfile);
         isProfileModalOpen.value = true;
       }
     } catch (err: any) {
       console.warn('Gagal sinkronisasi profil pengguna:', err.message);
+      throw err;
+    }
+  }
+
+  async function syncAuthSessionUser(user?: { id: string; email?: string }) {
+    const requestId = ++authSyncSequence;
+    if (!user) {
+      currentUser.value = null;
+      isProfileModalOpen.value = false;
+      authProfileSyncUserId = '';
+      authProfileSyncPromise = null;
+      return;
+    }
+
+    if (currentUser.value?.id === user.id) return;
+    if (authProfileSyncUserId === user.id && authProfileSyncPromise) {
+      await authProfileSyncPromise;
+      if (requestId === authSyncSequence && currentUser.value?.id === user.id && !isProfileModalOpen.value) {
+        await executePendingAction();
+      }
+      return;
+    }
+
+    authProfileSyncUserId = user.id;
+    authProfileSyncPromise = syncUserProfile(user.id, user.email);
+    try {
+      await authProfileSyncPromise;
+      if (requestId === authSyncSequence && currentUser.value?.id === user.id && !isProfileModalOpen.value) {
+        await executePendingAction();
+      }
+    } finally {
+      if (authProfileSyncUserId === user.id) authProfileSyncPromise = null;
     }
   }
 
   async function initSession() {
     if (!isDemoModeDefault && isSupabaseConfigured && supabase) {
-      try {
-        const { data: { session } } = await supabase.auth.getSession();
-        if (session?.user) {
-          await syncUserProfile(session.user.id, session.user.email);
+      if (authSessionInitPromise) return authSessionInitPromise;
+      authSessionInitPromise = (async () => {
+        if (!authSubscription) {
+          const { data } = supabase.auth.onAuthStateChange((_event, session) => {
+            void Promise.resolve()
+              .then(() => syncAuthSessionUser(session?.user
+                ? { id: session.user.id, email: session.user.email }
+                : undefined))
+              .catch((err: Error) => {
+                console.warn('Gagal memproses perubahan sesi:', err.message);
+                showToast(`Gagal memuat profil akun: ${err.message}`, 'error');
+              });
+          });
+          authSubscription = data.subscription;
         }
-
-        supabase.auth.onAuthStateChange(async (_event, session) => {
-          if (session?.user) {
-            await syncUserProfile(session.user.id, session.user.email);
-          } else {
-            currentUser.value = null;
-          }
-        });
+        const { data: { session } } = await supabase.auth.getSession();
+        await syncAuthSessionUser(session?.user
+          ? { id: session.user.id, email: session.user.email }
+          : undefined);
+      })();
+      try {
+        await authSessionInitPromise;
       } catch (err: any) {
         console.warn('Gagal membaca sesi Supabase:', err.message);
+        showToast(`Gagal membaca sesi masuk: ${err.message}`, 'error');
+      } finally {
+        authSessionInitPromise = null;
       }
     }
   }
@@ -597,7 +676,7 @@ export function useWasteApp() {
     action?: { type: 'contact_listing' | 'open_post' | 'open_report' | 'follow_supplier' | 'submit_report' | 'join_pickup' | 'create_pickup'; payload?: any }
   ): boolean {
     if (!isAuthenticated.value) {
-      authModalMessage.value = `Silakan masuk dengan OTP Email untuk ${actionName}.`;
+      authModalMessage.value = `Silakan masuk dengan kode yang dikirim ke email untuk ${actionName}.`;
       if (action) {
         pendingContextualAction.value = action;
       }
@@ -651,7 +730,7 @@ export function useWasteApp() {
         if (error) throw error;
         return { success: true };
       } catch (err: any) {
-        throw new Error(err.message || 'Gagal mengirim kode OTP.');
+        throw new Error(err.message || 'Gagal mengirim kode verifikasi.');
       }
     }
     if (!isDemoModeDefault) throw new Error('Supabase belum dikonfigurasi untuk autentikasi.');
@@ -668,44 +747,19 @@ export function useWasteApp() {
         });
         if (error) throw error;
         if (data?.user) {
-          const { data: profile } = await supabase
+          await syncUserProfile(data.user.id, data.user.email || email);
+          const { error: emailVerificationError } = await supabase
             .from('profiles')
-            .select('*')
-            .eq('id', data.user.id)
-            .single();
-
-          if (profile) {
-            currentUser.value = { ...profile, email_terverifikasi: true } as UserProfile;
-            const { error: emailVerificationError } = await supabase
-              .from('profiles')
-              .update({ email_terverifikasi: true })
-              .eq('id', data.user.id);
-            if (emailVerificationError) throw emailVerificationError;
-          } else {
-            currentUser.value = {
-              id: data.user.id,
-              email,
-              nama_tampilan: email.split('@')[0],
-              no_wa: '',
-              peran_sistem: email.includes('admin') ? 'admin' : 'pengguna',
-              status_akun: 'aktif',
-              jumlah_transaksi_selesai: 0,
-              dibuat_pada: new Date().toISOString()
-            };
-            isProfileModalOpen.value = true;
-          }
-          const verifiedUser = currentUser.value;
-          if (verifiedUser) {
-            const profileIndex = profiles.value.findIndex((item) => item.id === verifiedUser.id);
-            if (profileIndex === -1) profiles.value.push(verifiedUser);
-            else profiles.value[profileIndex] = verifiedUser;
-          }
+            .update({ email_terverifikasi: true })
+            .eq('id', data.user.id);
+          if (emailVerificationError) throw emailVerificationError;
+          if (currentUser.value) currentUser.value.email_terverifikasi = true;
           isAuthModalOpen.value = false;
-          executePendingAction();
+          if (!isProfileModalOpen.value) await executePendingAction();
           return { success: true };
         }
       } catch (err: any) {
-        throw new Error(err.message || 'Kode OTP tidak valid.');
+        throw new Error(err.message || 'Kode verifikasi tidak valid.');
       }
     }
 
@@ -722,12 +776,12 @@ export function useWasteApp() {
       return { success: true };
     }
 
-    throw new Error('Kode OTP tidak sesuai. Gunakan kode 123456 untuk simulasi demo.');
+    throw new Error('Kode verifikasi tidak sesuai. Gunakan kode 123456 untuk simulasi demo.');
   }
 
   function loginAs(type: 'admin' | 'regular' | 'seeker' | 'suspended') {
     if (!isDemoModeDefault) {
-      showToast('Tombol demo hanya aktif pada mode demo (VITE_DEMO_MODE=true). Silakan masuk dengan OTP Email untuk proyek nyata.');
+      showToast('Fitur ini hanya tersedia pada mode demo. Untuk melanjutkan, masuk dengan kode verifikasi yang dikirim ke email.');
       return;
     }
 
@@ -738,6 +792,25 @@ export function useWasteApp() {
 
     isAuthModalOpen.value = false;
     executePendingAction();
+  }
+
+  async function continueWithGoogle() {
+    if (isDemoModeDefault) {
+      loginAs('regular');
+      if (currentUser.value) currentUser.value.email = 'pengguna.google@temuusaha.demo';
+      showToast('Masuk simulasi dengan akun Google berhasil.', 'success');
+      return;
+    }
+
+    if (!isSupabaseConfigured || !supabase) {
+      throw new Error('Supabase belum dikonfigurasi untuk masuk dengan Google.');
+    }
+
+    const { error } = await supabase.auth.signInWithOAuth({
+      provider: 'google',
+      options: { redirectTo: window.location.origin }
+    });
+    if (error) throw error;
   }
 
   async function logout() {
@@ -757,6 +830,10 @@ export function useWasteApp() {
 
   async function updateProfile(data: Omit<Partial<UserProfile>, 'slug_toko'> & { slug_toko?: string | null }) {
     if (!currentUser.value) return false;
+    if (isProfileModalOpen.value && (!data.nama_toko_profesi?.trim() || !data.no_wa?.trim())) {
+      showToast('Nama usaha dan nomor WhatsApp wajib diisi untuk melanjutkan.', 'error');
+      return false;
+    }
 
     if (!isDemoModeDefault && isSupabaseConfigured && supabase) {
       try {
@@ -821,6 +898,7 @@ export function useWasteApp() {
         : product
     );
     isProfileModalOpen.value = false;
+    await executePendingAction();
     return true;
   }
 
@@ -967,18 +1045,15 @@ export function useWasteApp() {
           return { success: false, message };
         }
 
-        // 2. Unggah foto ke storage bucket waste-images (folder: listings/<user_id>/)
+        // 2. Unggah foto ke bucket katalog publik.
         const uploadedUrls: string[] = [];
         for (let i = 0; i < data.foto_urls.length; i++) {
           const p = data.foto_urls[i];
           if (p.startsWith('data:') || p.startsWith('blob:')) {
             const path = `listings/${currentUser.value!.id}/${Date.now()}_${i}.jpg`;
-            const uploadRes = await uploadImageToWasteStorage(p, path);
-            if (uploadRes.url) {
-              uploadedUrls.push(uploadRes.url);
-            } else {
-              uploadedUrls.push(p);
-            }
+            const uploadRes = await uploadImageToStorage(p, path);
+            if (!uploadRes.url) throw uploadRes.error || new Error('Foto postingan gagal diunggah.');
+            uploadedUrls.push(uploadRes.url);
           } else {
             uploadedUrls.push(p);
           }
@@ -1637,16 +1712,16 @@ Apakah masih tersedia untuk saya ambil? Terima kasih.`;
           return { success: false, message: 'Sudah pernah dilaporkan.' };
         }
 
-        // 2. Unggah bukti foto ke bucket waste-images (folder: reports/<user_id>/)
+        // 2. Unggah bukti ke bucket privat agar tidak dapat diakses publik.
         let photoUrl = data.foto_bukti;
         if (photoUrl.startsWith('data:') || photoUrl.startsWith('blob:')) {
-          const uploadRes = await uploadImageToWasteStorage(
+          const uploadRes = await uploadImageToStorage(
             photoUrl,
-            `reports/${currentUser.value!.id}/${Date.now()}.jpg`
+            `reports/${currentUser.value!.id}/${Date.now()}.jpg`,
+            'report-evidence'
           );
-          if (uploadRes.url) {
-            photoUrl = uploadRes.url;
-          }
+          if (!uploadRes.path) throw uploadRes.error || new Error('Foto bukti gagal diunggah.');
+          photoUrl = uploadRes.path;
         }
 
         // 3. Simpan baris laporan
@@ -2111,6 +2186,11 @@ Apakah masih tersedia untuk saya ambil? Terima kasih.`;
     const newId = 'p' + Date.now().toString(16).padStart(31, '0').slice(0, 31);
     let photoUrl = payload.foto_produk;
     if (!photoUrl) return { success: false, message: 'Foto produk wajib dipilih.' };
+    const price = Number(payload.harga);
+    const minOrder = Number(payload.min_order);
+    if (!Number.isFinite(price) || price < 0 || !Number.isInteger(minOrder) || minOrder < 1) {
+      return { success: false, message: 'Harga atau jumlah minimum pemesanan tidak valid.' };
+    }
 
     const newProduct: ShowcaseProduct = {
       id: newId,
@@ -2124,9 +2204,9 @@ Apakah masih tersedia untuk saya ambil? Terima kasih.`;
       judul_produk: payload.judul_produk.trim(),
       kategori_kreatif: payload.kategori_kreatif,
       bahan_dasar_sisa: payload.bahan_dasar_sisa.trim(),
-      harga: Math.max(0, Number(payload.harga)),
+      harga: price,
       satuan_jual: payload.satuan_jual.trim() || 'pcs',
-      min_order: Math.max(1, Number(payload.min_order) || 1),
+      min_order: minOrder,
       foto_produk: photoUrl,
       deskripsi: payload.deskripsi?.trim() || '',
       status: 'aktif',
@@ -2136,7 +2216,7 @@ Apakah masih tersedia untuk saya ambil? Terima kasih.`;
     if (!isDemoModeDefault && isSupabaseConfigured && supabase) {
       try {
         if (photoUrl.startsWith('data:') || photoUrl.startsWith('blob:')) {
-          const upload = await uploadImageToWasteStorage(
+          const upload = await uploadImageToStorage(
             photoUrl,
             `showcase/${currentUser.value.id}/${Date.now()}.jpg`
           );
@@ -2171,6 +2251,90 @@ Apakah masih tersedia untuk saya ambil? Terima kasih.`;
 
     showcaseProducts.value.unshift(newProduct);
     return { success: true, message: 'Produk berhasil ditambahkan ke Etalase Karya!', product: newProduct };
+  }
+
+  async function updateShowcaseProduct(
+    productId: string,
+    payload: {
+      judul_produk: string;
+      kategori_kreatif: KategoriKreatif;
+      bahan_dasar_sisa: string;
+      harga: number;
+      satuan_jual: string;
+      min_order: number;
+      foto_produk: string;
+      deskripsi?: string;
+    }
+  ): Promise<{ success: boolean; message: string }> {
+    const product = showcaseProducts.value.find((item) => item.id === productId);
+    if (!currentUser.value || !product || product.owner_id !== currentUser.value.id) {
+      return { success: false, message: 'Produk tidak ditemukan atau bukan milik akun ini.' };
+    }
+    if (isAccountSanctioned.value) {
+      return { success: false, message: 'Akun Anda sedang dalam masa sanksi.' };
+    }
+
+    const price = Number(payload.harga);
+    const minOrder = Number(payload.min_order);
+    if (
+      !payload.judul_produk.trim() ||
+      !payload.bahan_dasar_sisa.trim() ||
+      !payload.foto_produk ||
+      !Number.isFinite(price) ||
+      price < 0 ||
+      !Number.isInteger(minOrder) ||
+      minOrder < 1
+    ) {
+      return { success: false, message: 'Periksa kembali nama, bahan, foto, harga, dan jumlah minimum.' };
+    }
+
+    let photoUrl = payload.foto_produk;
+    if (!isDemoModeDefault && isSupabaseConfigured && supabase) {
+      try {
+        if (photoUrl.startsWith('data:') || photoUrl.startsWith('blob:')) {
+          const upload = await uploadImageToStorage(
+            photoUrl,
+            `showcase/${currentUser.value.id}/${Date.now()}.jpg`
+          );
+          if (!upload.url) throw upload.error || new Error('Foto produk gagal diunggah.');
+          photoUrl = upload.url;
+        }
+
+        const { data, error } = await supabase
+          .from('showcase_products')
+          .update({
+            judul_produk: payload.judul_produk.trim(),
+            kategori_kreatif: payload.kategori_kreatif,
+            bahan_dasar_sisa: payload.bahan_dasar_sisa.trim(),
+            harga: price,
+            satuan_jual: payload.satuan_jual.trim() || 'pcs',
+            min_order: minOrder,
+            foto_produk: photoUrl,
+            deskripsi: payload.deskripsi?.trim() || ''
+          })
+          .eq('id', productId)
+          .eq('owner_id', currentUser.value.id)
+          .select('id')
+          .maybeSingle();
+        if (error) throw error;
+        if (!data) throw new Error('Produk tidak ditemukan atau tidak dapat diperbarui.');
+      } catch (err: any) {
+        console.warn('Gagal memperbarui produk etalase:', err.message);
+        return { success: false, message: err.message };
+      }
+    }
+
+    Object.assign(product, {
+      judul_produk: payload.judul_produk.trim(),
+      kategori_kreatif: payload.kategori_kreatif,
+      bahan_dasar_sisa: payload.bahan_dasar_sisa.trim(),
+      harga: price,
+      satuan_jual: payload.satuan_jual.trim() || 'pcs',
+      min_order: minOrder,
+      foto_produk: photoUrl,
+      deskripsi: payload.deskripsi?.trim() || ''
+    });
+    return { success: true, message: 'Perubahan produk berhasil disimpan.' };
   }
 
   async function updateShowcaseProductStatus(productId: string, status: StatusShowcase) {
@@ -2625,6 +2789,7 @@ Apakah masih tersedia untuk saya ambil? Terima kasih.`;
     sendOtpEmail,
     verifyOtp,
     loginAs,
+    continueWithGoogle,
     logout,
     updateProfile,
     saveLocationSlot,
@@ -2662,6 +2827,7 @@ Apakah masih tersedia untuk saya ambil? Terima kasih.`;
     dictionaryItems,
     fetchShowcaseProducts,
     createShowcaseProduct,
+    updateShowcaseProduct,
     updateShowcaseProductStatus,
     deleteShowcaseProduct,
     fetchGroupPickups,

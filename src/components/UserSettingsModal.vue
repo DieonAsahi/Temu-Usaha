@@ -1,29 +1,32 @@
 <template>
-  <div class="fixed inset-0 z-50 overflow-y-auto bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4">
+  <div class="fixed inset-0 z-50 overflow-y-auto bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4" @click.self="emit('close')">
     <div
       class="bg-white rounded-3xl max-w-xl w-full max-h-[92vh] overflow-y-auto shadow-2xl border border-slate-100 flex flex-col"
     >
       <!-- Header Modal -->
       <div class="sticky top-0 z-10 bg-white/95 backdrop-blur px-5 py-3.5 border-b border-slate-100 flex items-center justify-between">
         <div>
-          <h2 class="text-base sm:text-lg font-black text-slate-900 flex items-center gap-1.5">
-            <span>⚙️</span>
-            <span>Pengaturan Akun & 3 Slot Lokasi</span>
+          <h2 class="text-base sm:text-lg font-black text-slate-900">
+            {{ onboarding ? 'Lengkapi Profil Usaha' : 'Pengaturan Akun & Lokasi' }}
           </h2>
           <p class="text-[11px] text-slate-500 font-medium">
             Kelola profil, slot lokasi acak, dan privasi akun Anda
           </p>
         </div>
         <button
+          type="button"
+          aria-label="Tutup pengaturan"
           @click="$emit('close')"
           class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500 hover:text-slate-800 flex items-center justify-center text-sm font-bold transition"
         >
-          ✕
+          <svg class="mx-auto h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.75" aria-hidden="true">
+            <path stroke-linecap="round" d="m6 6 12 12M18 6 6 18" />
+          </svg>
         </button>
       </div>
 
       <!-- Tab Switcher Internal -->
-      <div class="flex border-b border-slate-100 px-5 pt-2 gap-2 text-xs font-bold">
+      <div v-if="!onboarding" class="flex border-b border-slate-100 px-5 pt-2 gap-2 text-xs font-bold">
         <button
           @click="activeSubTab = 'profil'"
           :class="[
@@ -33,7 +36,6 @@
               : 'border-transparent text-slate-500 hover:text-slate-800'
           ]"
         >
-          <span>👤</span>
           <span>Profil Usaha</span>
         </button>
         <button
@@ -45,8 +47,7 @@
               : 'border-transparent text-slate-500 hover:text-slate-800'
           ]"
         >
-          <span>📍</span>
-          <span>3 Slot Lokasi (Maks 1 km)</span>
+          <span>Lokasi Usaha</span>
         </button>
         <button
           @click="activeSubTab = 'privasi'"
@@ -57,7 +58,6 @@
               : 'border-transparent text-slate-500 hover:text-slate-800'
           ]"
         >
-          <span>🛡️</span>
           <span>Privasi & Hapus Akun</span>
         </button>
       </div>
@@ -78,16 +78,17 @@
 
           <div>
             <label class="text-xs font-bold text-slate-700">
-              Nama Toko / Profesi <span class="text-slate-400 font-normal">(Opsional - Tanda Kepercayaan)</span>
+              Nama Toko / Profesi <strong v-if="onboarding" class="text-red-500">*</strong><span v-else class="text-slate-400 font-normal">(Opsional)</span>
             </label>
             <input
               type="text"
               v-model="profileForm.nama_toko_profesi"
+              :required="onboarding"
               placeholder="Contoh: Bengkel Kayu Berkah, Warkop Senja, Peternak Maggot..."
               class="w-full mt-1 bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-xs font-medium text-slate-900 outline-none"
             />
           </div>
-          <div>
+          <div v-if="!onboarding">
             <label class="text-xs font-bold text-slate-700">Slug Toko (tautan publik)</label>
             <div class="mt-1 flex items-center rounded-xl border border-slate-300 bg-slate-50 px-3 text-xs text-slate-500">
               <span class="shrink-0">/toko/</span>
@@ -101,7 +102,7 @@
             </div>
             <p class="mt-1 text-[11px] text-slate-400">Gunakan huruf kecil, angka, dan tanda hubung.</p>
           </div>
-          <div>
+          <div v-if="!onboarding">
             <label class="text-xs font-bold text-slate-700">Bio Toko</label>
             <textarea
               v-model="profileForm.bio_toko"
@@ -111,7 +112,7 @@
               class="mt-1 w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2 text-xs font-medium text-slate-900 outline-none"
             />
           </div>
-          <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div v-if="!onboarding" class="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <label class="text-xs font-bold text-slate-700">
               Area / Kota
               <input v-model="profileForm.area_kota" type="text" placeholder="Kecamatan, Kota"
@@ -141,7 +142,7 @@
             </p>
           </div>
 
-          <div>
+          <div v-if="!onboarding">
             <label class="text-xs font-bold text-slate-700">Foto Profil URL</label>
             <input
               type="url"
@@ -162,14 +163,13 @@
         </form>
 
         <!-- 2. TAB KELOLA 3 SLOT LOKASI (U3, S1, S2) -->
-        <div v-else-if="activeSubTab === 'lokasi'" class="space-y-4">
+        <div v-else-if="!onboarding && activeSubTab === 'lokasi'" class="space-y-4">
           <div class="p-3 bg-blue-50 border border-blue-200 rounded-2xl text-xs text-blue-950 space-y-1">
             <div class="font-extrabold flex items-center gap-1.5">
-              <span>🛡️</span>
-              <span>Perlindungan Privasi Lokasi (PRD Baru)</span>
+              <span>Perlindungan Privasi Lokasi</span>
             </div>
             <p class="text-[11px] leading-relaxed text-blue-900 font-medium">
-              Aplikasi membaca GPS perangkat hanya sekali, lalu server menggeser titik secara <strong>tetap maksimal 1 km</strong> (berdasar hash rahasia). Yang disimpan hanyalah titik acak tersebut, koordinat presisi dan alamat Anda dibuang selamanya!
+              Untuk menjaga privasi, lokasi yang ditampilkan hanya perkiraan dan tidak menunjukkan alamat tepat Anda.
             </p>
           </div>
 
@@ -214,8 +214,7 @@
                   :disabled="locatingSlot === slotNum"
                   class="flex-1 py-2 px-3 bg-white hover:bg-slate-100 border border-slate-300 text-slate-800 font-bold text-xs rounded-xl transition flex items-center justify-center gap-1.5 shadow-sm disabled:opacity-50"
                 >
-                  <span>📍</span>
-                  <span>{{ locatingSlot === slotNum ? 'Membaca GPS & Mengacak...' : 'Setel dari GPS Sekarang' }}</span>
+                  <span>{{ locatingSlot === slotNum ? 'Membaca lokasi...' : 'Gunakan lokasi saya' }}</span>
                 </button>
               </div>
             </div>
@@ -223,10 +222,10 @@
         </div>
 
         <!-- 3. TAB PRIVASI & HAPUS AKUN (UU PDP) -->
-        <div v-else class="space-y-4">
+        <div v-else-if="!onboarding" class="space-y-4">
           <div class="p-4 bg-slate-50 border border-slate-200 rounded-2xl text-xs text-slate-700 space-y-2">
             <h4 class="font-extrabold text-slate-900 flex items-center gap-1.5 text-sm">
-              <span>📜</span> Ketentuan Privasi & Kepatuhan UU PDP
+              Ketentuan Privasi
             </h4>
             <p class="text-[11px] leading-relaxed text-slate-600">
               Platform TemuUsaha membatasi data pribadi seminimal mungkin:
@@ -241,7 +240,6 @@
 
           <div class="p-4 bg-red-50 border border-red-200 rounded-2xl space-y-2">
             <div class="text-xs font-black text-red-950 flex items-center gap-1">
-              <span>⚠️</span>
               <span>Zona Bahaya: Hapus Akun Permanen</span>
             </div>
             <p class="text-[11px] text-red-900 leading-relaxed font-medium">
@@ -271,6 +269,10 @@
 import { ref, reactive } from 'vue';
 import { useWasteApp } from '../composables/useWasteApp';
 import { showToast } from '../composables/useToast';
+import { useModalDismiss } from '../composables/useModalDismiss';
+
+const props = withDefaults(defineProps<{ onboarding?: boolean }>(), { onboarding: false });
+const onboarding = props.onboarding;
 
 const emit = defineEmits<{
   (event: 'close'): void;
@@ -278,10 +280,13 @@ const emit = defineEmits<{
 }>();
 
 const { currentUser, myLocationSlots, updateProfile, saveLocationSlot, deleteAccount } = useWasteApp();
+const isOpen = ref(true);
+useModalDismiss(isOpen, () => emit('close'));
 
 const activeSubTab = ref<'profil' | 'lokasi' | 'privasi'>('profil');
 const locatingSlot = ref<number | null>(null);
 const showDeleteConfirm = ref(false);
+useModalDismiss(showDeleteConfirm, () => { showDeleteConfirm.value = false; });
 
 const profileForm = reactive({
   nama_tampilan: currentUser.value?.nama_tampilan || '',
@@ -330,7 +335,7 @@ async function handleSaveProfile() {
 
 function handleSetLocationFromGps(slotNum: 1 | 2 | 3) {
   if (!navigator.geolocation) {
-    showToast('Perangkat Anda tidak mendukung GPS.', 'error');
+    showToast('Perangkat Anda tidak mendukung penggunaan lokasi.', 'error');
     return;
   }
 
@@ -351,9 +356,9 @@ function handleSetLocationFromGps(slotNum: 1 | 2 | 3) {
         locatingSlot.value = null;
       }
     },
-    (err) => {
+    () => {
       locatingSlot.value = null;
-      showToast(`GPS tidak dapat diakses (${err.message}). Izinkan lokasi atau coba lagi.`, 'error');
+      showToast('Lokasi tidak dapat diakses. Periksa izin lokasi perangkat dan coba lagi.', 'error');
     },
     { enableHighAccuracy: true, timeout: 8000 }
   );

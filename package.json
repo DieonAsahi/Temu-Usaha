@@ -2,7 +2,7 @@
   "name": "temuusaha-umkm",
   "version": "1.0.0",
   "private": true,
-  "description": "TemuUsaha — Web Kolaborasi Bahan Baku Lokal & Ekspansi Pasar UMKM Kreatif (Sub-Tema 2, SDG 8) 100% Non-AI",
+  "description": "TemuUsaha — Jejaring bahan baku lokal dan perluasan pasar UMKM.",
   "type": "module",
   "scripts": {
     "dev": "vite",

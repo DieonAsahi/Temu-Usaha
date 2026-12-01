@@ -1,32 +1,29 @@
 <template>
   <div class="space-y-5 pb-16">
     <!-- Header Banner Patungan Angkut -->
-    <div class="bg-gradient-to-r from-teal-800 to-emerald-900 rounded-3xl p-5 sm:p-6 text-white shadow-sm relative overflow-hidden">
-      <div class="relative z-10 max-w-2xl space-y-2">
-        <div class="inline-flex items-center gap-1.5 bg-teal-700/80 backdrop-blur px-3 py-1 rounded-full text-xs font-bold text-teal-100 border border-teal-500/40">
-          <span>🚚</span>
-          <span>Logistik Kolektif UMKM • Efisiensi HPP</span>
+    <div class="rounded-2xl border border-slate-200 bg-white p-5 sm:p-6">
+      <div class="max-w-2xl space-y-2">
+        <div class="text-xs font-bold text-emerald-800">
+          Pengambilan Bersama
         </div>
-        <h1 class="text-xl sm:text-2xl font-extrabold font-heading tracking-tight text-white">
+        <h1 class="text-xl sm:text-2xl font-extrabold font-heading tracking-tight text-slate-900">
           Patungan Angkut Bahan Baku Lokal
         </h1>
-        <p class="text-xs sm:text-sm text-teal-100 leading-relaxed">
-          Pangkas ongkos sewa angkutan dengan mengambil bahan sisa bersama UMKM lain dalam satu rute. Lebih hemat biaya, lebih ramah emisi karbon!
+        <p class="text-xs sm:text-sm text-slate-600 leading-relaxed">
+          Bagi biaya angkutan dengan UMKM lain saat mengambil bahan baku dalam rute yang sama.
         </p>
 
         <div class="pt-2">
           <button
             type="button"
             @click="openNewKloterModal"
-            class="bg-amber-500 hover:bg-amber-600 active:bg-amber-700 text-slate-950 font-bold text-xs sm:text-sm px-4 py-2.5 rounded-xl min-h-[44px] flex items-center gap-2 shadow-sm transition"
+            class="bg-[#065F46] hover:bg-[#064E3B] text-white font-bold text-xs sm:text-sm px-4 py-2.5 rounded-xl min-h-[44px] transition"
           >
-            <span>➕</span>
             <span>Buka Kloter Patungan Baru</span>
           </button>
         </div>
       </div>
 
-      <div class="absolute -right-8 -bottom-8 w-40 h-40 bg-teal-600/20 rounded-full blur-2xl pointer-events-none"></div>
     </div>
 
     <!-- Filter & Status Bar -->
@@ -69,7 +66,6 @@
       v-else
       class="bg-white rounded-2xl border border-slate-200 p-8 text-center space-y-3 shadow-sm"
     >
-      <div class="text-4xl">🚚</div>
       <h3 class="font-heading font-bold text-slate-800 text-base">Belum ada kloter patungan</h3>
       <p class="text-xs text-slate-500 max-w-md mx-auto">
         Belum ada kloter patungan angkut dengan status ini. Jadilah inisiator pertama untuk membagi ongkos logistik bahan sisa bersama rekan UMKM!
@@ -79,7 +75,6 @@
         @click="openNewKloterModal"
         class="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-700 bg-emerald-50 px-3.5 py-2 rounded-xl"
       >
-        <span>➕</span>
         <span>Buat Kloter Baru Sekarang</span>
       </button>
     </div>
@@ -88,11 +83,11 @@
     <div
       v-if="activeJoinPickup"
       class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto"
+      @click.self="activeJoinPickup = null"
     >
       <div class="bg-white rounded-3xl max-w-md w-full p-5 sm:p-6 shadow-xl space-y-4">
         <div class="flex items-center justify-between border-b border-slate-100 pb-3">
           <div class="flex items-center gap-2">
-            <span class="text-xl">🤝</span>
             <h3 class="font-heading font-bold text-base text-slate-900">Gabung Kloter Patungan</h3>
           </div>
           <button
@@ -100,7 +95,9 @@
             @click="activeJoinPickup = null"
             class="text-slate-400 hover:text-slate-600 text-lg w-8 h-8 flex items-center justify-center rounded-lg"
           >
-            ✕
+            <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.75" aria-hidden="true">
+              <path stroke-linecap="round" d="m6 6 12 12M18 6 6 18" />
+            </svg>
           </button>
         </div>
 
@@ -156,7 +153,7 @@
             </button>
             <button
               type="submit"
-              class="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm min-h-[44px]"
+              class="px-5 py-2.5 rounded-xl bg-[#065F46] hover:bg-[#064E3B] text-white text-xs font-bold min-h-[44px]"
             >
               Konfirmasi Bergabung
             </button>
@@ -169,19 +166,22 @@
     <div
       v-if="isNewKloterModalOpen"
       class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto"
+      @click.self="isNewKloterModalOpen = false"
     >
       <div class="bg-white rounded-3xl max-w-lg w-full p-5 sm:p-6 shadow-xl space-y-4 my-8">
         <div class="flex items-center justify-between border-b border-slate-100 pb-3">
           <div class="flex items-center gap-2">
-            <span class="text-xl">🚚</span>
             <h3 class="font-heading font-bold text-base text-slate-900">Buka Kloter Patungan Baru</h3>
           </div>
           <button
             type="button"
+            aria-label="Tutup form kloter"
             @click="isNewKloterModalOpen = false"
             class="text-slate-400 hover:text-slate-600 text-lg w-8 h-8 flex items-center justify-center rounded-lg"
           >
-            ✕
+            <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.75" aria-hidden="true">
+              <path stroke-linecap="round" d="m6 6 12 12M18 6 6 18" />
+            </svg>
           </button>
         </div>
 
@@ -317,6 +317,7 @@
 import { ref, computed } from 'vue';
 import { GroupPickup, WasteListing } from '../types';
 import GroupPickupCard from './GroupPickupCard.vue';
+import { useModalDismiss } from '../composables/useModalDismiss';
 
 const props = defineProps<{
   pickups: GroupPickup[];
@@ -341,11 +342,14 @@ const emit = defineEmits<{
 
 const statusFilter = ref<string>('semua');
 const activeJoinPickup = ref<GroupPickup | null>(null);
+const isJoinModalOpen = computed(() => activeJoinPickup.value !== null);
+useModalDismiss(isJoinModalOpen, () => { activeJoinPickup.value = null; });
 const joinVolume = ref<number>(1);
 const joinCatatan = ref<string>('');
 const joinError = ref<string>('');
 
 const isNewKloterModalOpen = ref(false);
+useModalDismiss(isNewKloterModalOpen, () => { isNewKloterModalOpen.value = false; });
 const newKloterListingId = ref('');
 const newKloterJudul = ref('');
 const newKloterTargetVolume = ref<number>(10);

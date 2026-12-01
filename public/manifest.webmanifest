@@ -1,12 +1,12 @@
 {
-  "name": "TemuUsaha — Ekspansi & Efisiensi UMKM",
+  "name": "TemuUsaha — Jejaring Bahan Baku & Pasar UMKM Lokal",
   "short_name": "TemuUsaha",
-  "description": "Web Kolaborasi Bahan Baku Lokal & Ekspansi Pasar UMKM Kreatif (Sub-Tema 2, SDG 8) 100% Non-AI",
+  "description": "Temukan mitra pemasok, bahan baku, dan pasar untuk produk usaha lokal.",
   "start_url": "/",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#F8FAF7",
-  "theme_color": "#047857",
+  "background_color": "#F8FAFC",
+  "theme_color": "#065F46",
   "icons": [
     {
       "src": "/icon-192x192.png",

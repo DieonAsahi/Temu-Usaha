@@ -1,10 +1,10 @@
 <template>
   <section class="space-y-5 pb-12">
-    <header class="rounded-3xl bg-gradient-to-r from-emerald-900 to-teal-900 p-6 text-white shadow">
-      <p class="text-xs font-bold uppercase tracking-wide text-emerald-200">Direktori publik</p>
-      <h1 class="mt-1 text-2xl font-black">UMKM Terdaftar</h1>
-      <p class="mt-2 max-w-2xl text-sm text-emerald-100">
-        Temukan usaha pemasok bahan baku dan pengolah produk kreatif. Informasi kontak pribadi tidak ditampilkan di direktori.
+    <header class="rounded-2xl border border-slate-200 bg-white p-6">
+      <p class="text-xs font-bold uppercase tracking-wide text-emerald-800">Direktori UMKM</p>
+      <h1 class="mt-1 text-2xl font-black text-slate-900">Jejaring Usaha Lokal</h1>
+      <p class="mt-2 max-w-2xl text-sm text-slate-600">
+        Temukan mitra pemasok dan pengolah produk di sekitar Anda. Informasi kontak pribadi tidak ditampilkan di direktori.
       </p>
     </header>
 
@@ -36,14 +36,14 @@
 
     <div v-if="filteredProfiles.length" class="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
       <article v-for="entry in filteredProfiles" :key="entry.profile.id"
-        class="space-y-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+        class="space-y-3 rounded-2xl border border-slate-200 bg-white p-4">
         <div class="flex items-start gap-3">
           <img v-if="entry.profile.foto" :src="entry.profile.foto" :alt="entry.storeName"
             class="h-14 w-14 rounded-xl object-cover">
           <div class="min-w-0 flex-1">
             <h2 class="truncate font-extrabold text-slate-900">{{ entry.storeName }}</h2>
             <p class="text-xs text-slate-500">{{ entry.profile.nama_tampilan }}</p>
-            <p class="mt-1 text-xs font-bold text-emerald-800">{{ entry.role }}</p>
+            <p class="mt-1 text-xs font-bold text-slate-700">{{ entry.role }}</p>
           </div>
         </div>
         <p class="text-xs text-slate-600">Area: {{ entry.profile.area_kota || 'Belum dibagikan' }}</p>
@@ -57,7 +57,7 @@
           <span :class="badgeClass(entry.profile.jumlah_transaksi_selesai > 0)">{{ entry.profile.jumlah_transaksi_selesai > 0 ? `${entry.profile.jumlah_transaksi_selesai} transaksi selesai` : 'Belum ada transaksi' }}</span>
         </div>
         <button type="button" @click="$emit('view-store', entry.profile.slug_toko || entry.profile.id)"
-          class="min-h-11 w-full rounded-xl bg-emerald-700 px-4 text-sm font-bold text-white hover:bg-emerald-800">
+          class="min-h-11 w-full rounded-xl bg-[#065F46] px-4 text-sm font-bold text-white hover:bg-[#064E3B]">
           Lihat Toko
         </button>
       </article>
@@ -114,8 +114,8 @@ const filteredProfiles = computed(() => props.profiles
 
 function badgeClass(active: boolean) {
   return active
-    ? 'rounded-full bg-emerald-100 px-2 py-1 text-emerald-800'
-    : 'rounded-full bg-amber-100 px-2 py-1 text-amber-900';
+    ? 'rounded-full bg-emerald-50 px-2 py-1 text-emerald-900 border border-emerald-200'
+    : 'rounded-full bg-amber-50 px-2 py-1 text-amber-900 border border-amber-200';
 }
 
 </script>

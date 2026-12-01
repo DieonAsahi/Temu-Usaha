@@ -1,33 +1,29 @@
 <template>
   <div class="space-y-5 pb-12">
     <!-- Header Banner Etalase Karya UMKM -->
-    <div class="bg-gradient-to-r from-emerald-800 to-teal-900 rounded-3xl p-5 sm:p-6 text-white shadow-sm relative overflow-hidden">
-      <div class="relative z-10 max-w-2xl space-y-2">
-        <div class="inline-flex items-center gap-1.5 bg-emerald-700/80 backdrop-blur px-3 py-1 rounded-full text-xs font-bold text-emerald-100 border border-emerald-500/40">
-          <span>✨</span>
-          <span>Etalase Karya UMKM • Sub-Tema 2 SDG 8</span>
+    <div class="rounded-2xl border border-slate-200 bg-white p-5 sm:p-6">
+      <div class="max-w-2xl space-y-2">
+        <div class="text-xs font-bold text-emerald-800">
+          Etalase UMKM
         </div>
-        <h1 class="text-xl sm:text-2xl font-extrabold font-heading tracking-tight text-white">
-          Ekspansi Pasar Produk Olahan Sirkular
+        <h1 class="text-xl sm:text-2xl font-extrabold font-heading tracking-tight text-slate-900">
+          Produk Lokal, Langsung dari Pembuatnya
         </h1>
-        <p class="text-xs sm:text-sm text-emerald-100 leading-relaxed">
-          Bantu UMKM menjangkau lebih banyak pembeli dan menumbuhkan penjualan lewat karya lokal. Sebagian produk memanfaatkan Bahan Sisa Layak Pakai; pembeli dapat menghubungi pengrajin langsung via WhatsApp tanpa perlu login.
+        <p class="text-xs sm:text-sm text-slate-600 leading-relaxed">
+          Jelajahi produk dari pelaku usaha lokal dan hubungi penjual secara langsung melalui WhatsApp.
         </p>
         
         <div class="pt-2 flex flex-wrap gap-2">
           <button
             type="button"
             @click="$emit('open-add-product')"
-            class="bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold text-xs sm:text-sm px-4 py-2.5 rounded-xl min-h-[44px] flex items-center gap-2 shadow-sm transition"
+            class="bg-[#065F46] hover:bg-[#064E3B] text-white font-bold text-xs sm:text-sm px-4 py-2.5 rounded-xl min-h-[44px] transition"
           >
-            <span>➕</span>
             <span>Pajang Produk Karya Anda</span>
           </button>
         </div>
       </div>
 
-      <!-- Hiasan latar non-AI -->
-      <div class="absolute -right-8 -bottom-8 w-40 h-40 bg-emerald-600/20 rounded-full blur-2xl pointer-events-none"></div>
     </div>
 
     <!-- Filter & Pencarian -->
@@ -35,7 +31,9 @@
       <!-- Search Input -->
       <div class="relative">
         <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
-          🔍
+          <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.75" aria-hidden="true">
+            <circle cx="11" cy="11" r="7" /><path stroke-linecap="round" d="m20 20-4-4" />
+          </svg>
         </span>
         <input
           v-model="searchQuery"
@@ -44,11 +42,15 @@
           class="w-full pl-10 pr-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-600 focus:bg-white transition min-h-[44px]"
         />
         <button
+          type="button"
+          aria-label="Hapus pencarian"
           v-if="searchQuery"
           @click="searchQuery = ''"
           class="absolute inset-y-0 right-0 pr-3 flex items-center text-slate-400 hover:text-slate-600"
         >
-          ✕
+          <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.75" aria-hidden="true">
+            <path stroke-linecap="round" d="m6 6 12 12M18 6 6 18" />
+          </svg>
         </button>
       </div>
 
@@ -60,13 +62,12 @@
           type="button"
           @click="selectedCategory = cat"
           :class="[
-            'px-3.5 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition min-h-[38px] flex items-center gap-1.5',
+            'px-3.5 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition min-h-[38px] flex items-center',
             selectedCategory === cat
-              ? 'bg-emerald-700 text-white shadow-sm'
+              ? 'bg-[#065F46] text-white'
               : 'bg-slate-100 hover:bg-slate-200 text-slate-700'
           ]"
         >
-          <span>{{ cat === 'Semua' ? '🏷️' : '✨' }}</span>
           <span>{{ cat }}</span>
         </button>
       </div>
@@ -99,6 +100,13 @@
         />
         <div v-if="product.owner_id === currentUserId" class="flex gap-2">
           <button
+            type="button"
+            @click="$emit('edit-product', product)"
+            class="min-h-10 flex-1 rounded-xl border border-slate-300 bg-white px-3 text-xs font-bold text-slate-700 hover:bg-slate-50"
+          >
+            Edit
+          </button>
+          <button
             v-if="product.status !== 'disembunyikan'"
             type="button"
             @click="$emit('update-status', product.id, product.status === 'aktif' ? 'habis' : 'aktif')"
@@ -123,7 +131,6 @@
       v-else
       class="bg-white rounded-2xl border border-slate-200 p-8 text-center space-y-3 shadow-sm"
     >
-      <div class="text-4xl">🛍️</div>
       <h3 class="font-heading font-bold text-slate-800 text-base">Belum ada produk karya ditemukan</h3>
       <p class="text-xs text-slate-500 max-w-md mx-auto">
         Tidak ada produk olahan yang cocok dengan pencarian atau filter yang dipilih. Coba cari kata kunci lain atau jadilah yang pertama memajang karya UMKM Anda!
@@ -133,12 +140,11 @@
         @click="resetFilter"
         class="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-700 hover:text-emerald-800 bg-emerald-50 px-3.5 py-2 rounded-xl"
       >
-        <span>🔄</span>
         <span>Reset Filter & Pencarian</span>
       </button>
     </div>
 
-    <div v-if="pendingDelete" class="fixed inset-0 z-[60] flex items-center justify-center bg-slate-950/60 p-4" role="alertdialog" aria-modal="true">
+    <div v-if="pendingDelete" class="fixed inset-0 z-[60] flex items-center justify-center bg-slate-950/60 p-4" role="alertdialog" aria-modal="true" @click.self="pendingDelete = null">
       <div class="w-full max-w-sm space-y-3 rounded-2xl bg-white p-5 shadow-2xl">
         <h2 class="font-bold text-slate-900">Hapus produk karya?</h2>
         <p class="text-sm text-slate-600">{{ pendingDelete.judul_produk }}</p>
@@ -155,6 +161,7 @@
 import { ref, computed } from 'vue';
 import { ShowcaseProduct, KategoriKreatif, StatusShowcase } from '../types';
 import ShowcaseCard from './ShowcaseCard.vue';
+import { useModalDismiss } from '../composables/useModalDismiss';
 
 const props = defineProps<{
   products: ShowcaseProduct[];
@@ -164,6 +171,7 @@ const props = defineProps<{
 const emit = defineEmits<{
   (e: 'view-store', slugOrId: string): void;
   (e: 'open-add-product'): void;
+  (e: 'edit-product', product: ShowcaseProduct): void;
   (e: 'report-product', product: ShowcaseProduct): void;
   (e: 'update-status', productId: string, status: StatusShowcase): void;
   (e: 'delete-product', productId: string): void;
@@ -173,6 +181,8 @@ const searchQuery = ref('');
 const selectedCategory = ref('Semua');
 const sortOrder = ref<'terbaru' | 'termurah' | 'termahal'>('terbaru');
 const pendingDelete = ref<ShowcaseProduct | null>(null);
+const isDeleteConfirmOpen = computed(() => pendingDelete.value !== null);
+useModalDismiss(isDeleteConfirmOpen, () => { pendingDelete.value = null; });
 
 const categoryOptions: string[] = [
   'Semua',

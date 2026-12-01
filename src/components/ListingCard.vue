@@ -16,7 +16,6 @@
         v-if="listing.foto_urls && listing.foto_urls.length > 1"
         class="absolute bottom-2 left-2 bg-slate-900/80 backdrop-blur text-white text-[10px] font-bold px-2 py-0.5 rounded-full flex items-center gap-1"
       >
-        <span>📷</span>
         <span>{{ listing.foto_urls.length }} foto</span>
       </span>
       <span
@@ -28,9 +27,8 @@
 
       <!-- Badge Jarak Perkiraan Aman (S2) -->
       <span
-        class="absolute top-2 left-2 bg-emerald-950/80 backdrop-blur text-emerald-200 border border-emerald-500/30 text-[10px] font-extrabold px-2 py-0.5 rounded-full flex items-center gap-1 shadow-sm"
+        class="absolute top-2 left-2 bg-white/95 text-slate-800 border border-slate-200 text-[10px] font-extrabold px-2 py-0.5 rounded-full flex items-center gap-1"
       >
-        <span>📍</span>
         <span>{{ listing.jarak_teks || 'Dekat Anda' }}</span>
       </span>
     </div>
@@ -41,7 +39,6 @@
         <!-- Kategori & Jenis Harga -->
         <div class="flex items-center justify-between gap-2 mb-1">
           <span class="text-[11px] font-bold text-slate-500 bg-slate-100 px-2 py-0.5 rounded-md flex items-center gap-1">
-            <span>♻️</span>
             <span>{{ listing.category_nama || 'Limbah Non-B3' }}</span>
           </span>
 
@@ -56,7 +53,7 @@
             v-else-if="listing.jenis_harga === 'barter'"
             class="text-[11px] font-extrabold px-2 py-0.5 rounded-full bg-amber-100 text-amber-900"
           >
-            🔄 Barter
+            Barter
           </span>
           <span
             v-else
@@ -79,7 +76,7 @@
         <!-- Stok Tersedia -->
         <div class="mt-2 flex items-center gap-2 text-xs">
           <span class="font-extrabold text-slate-800 bg-slate-50 px-2 py-1 rounded-lg border border-slate-200">
-            📦 Stok: <strong class="text-brand-700">{{ listing.stok }} {{ listing.satuan }}</strong>
+            Stok: <strong class="text-emerald-900">{{ listing.stok }} {{ listing.satuan }}</strong>
             <span v-if="listing.berat_per_satuan_kg" class="text-slate-500 font-normal ml-1">
               (~{{ listing.berat_per_satuan_kg }} kg/{{ listing.satuan }})
             </span>
@@ -103,8 +100,7 @@
                 ({{ listing.nama_toko_profesi }})
               </span>
             </div>
-            <div class="text-[10px] text-emerald-700 font-semibold flex items-center gap-1">
-              <span>🤝</span>
+            <div class="text-[10px] text-emerald-800 font-semibold flex items-center gap-1">
               <span>{{ listing.transaksi_selesai || 0 }} transaksi selesai</span>
             </div>
           </div>
@@ -116,12 +112,11 @@
           :class="[
             'px-2.5 py-1 text-xs font-bold rounded-xl border transition flex items-center gap-1 shrink-0',
             listing.is_following
-              ? 'bg-amber-50 text-amber-800 border-amber-300'
+              ? 'bg-amber-50 text-amber-900 border-amber-200'
               : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
           ]"
           :title="listing.is_following ? 'Batal ikuti pemasok ini' : 'Ikuti pemasok ini untuk dapat notifikasi postingan baru'"
         >
-          <span>{{ listing.is_following ? '★' : '☆' }}</span>
           <span>{{ listing.is_following ? 'Diikuti' : 'Ikuti' }}</span>
         </button>
       </div>

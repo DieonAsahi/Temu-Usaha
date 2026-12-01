@@ -4,7 +4,6 @@
     <div class="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200 shadow-sm flex flex-wrap items-center justify-between gap-3">
       <div>
         <h2 class="text-base sm:text-lg font-black text-slate-900 flex items-center gap-2">
-          <span>🔔</span>
           <span>Aktivitas Transaksi & Notifikasi</span>
         </h2>
         <p class="text-xs text-slate-500 font-medium mt-0.5">
@@ -21,7 +20,7 @@
             activeSection === 'deals' ? 'bg-white text-brand-800 shadow-sm font-extrabold' : 'text-slate-600 hover:text-slate-900'
           ]"
         >
-          <span>🤝 Transaksi Berjalan</span>
+          <span>Transaksi Berjalan</span>
           <span v-if="myActiveDeals.length > 0" class="px-1.5 py-0.2 bg-brand-100 text-brand-800 rounded-full text-[10px]">
             {{ myActiveDeals.length }}
           </span>
@@ -34,7 +33,7 @@
             activeSection === 'notifikasi' ? 'bg-white text-brand-800 shadow-sm font-extrabold' : 'text-slate-600 hover:text-slate-900'
           ]"
         >
-          <span>🔔 Notifikasi</span>
+          <span>Notifikasi</span>
           <span v-if="unreadNotificationsCount > 0" class="px-1.5 py-0.2 bg-red-600 text-white rounded-full text-[10px]">
             {{ unreadNotificationsCount }}
           </span>
@@ -65,22 +64,19 @@
               v-if="deal.status === 'menunggu_otomatis'"
               class="px-2.5 py-0.5 rounded-full text-[11px] font-black bg-amber-100 text-amber-900 flex items-center gap-1"
             >
-              <span>⏳</span>
               <span>Menunggu Konfirmasi Pihak Kedua (Batas 3 Hari)</span>
             </span>
             <span
               v-else-if="deal.status === 'dalam_aduan'"
               class="px-2.5 py-0.5 rounded-full text-[11px] font-black bg-red-100 text-red-900 flex items-center gap-1"
             >
-              <span>⚖️</span>
               <span>Dalam Aduan Admin</span>
             </span>
             <span
               v-else
               class="px-2.5 py-0.5 rounded-full text-[11px] font-black bg-blue-100 text-blue-900 flex items-center gap-1"
             >
-              <span>💬</span>
-              <span>Deal Berjalan (WhatsApp)</span>
+              <span>Transaksi Berjalan (WhatsApp)</span>
             </span>
 
             <span class="text-xs text-slate-400 font-medium">
@@ -109,7 +105,7 @@
                 target="_blank"
                 class="px-3 py-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-300 rounded-xl text-xs font-bold transition flex items-center gap-1"
               >
-                <span>💬 Buka WhatsApp</span>
+                <span>Buka WhatsApp</span>
               </a>
             </div>
 
@@ -118,7 +114,7 @@
               @click="$emit('open-confirm', deal)"
               class="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white rounded-xl text-xs font-black shadow transition flex items-center gap-1"
             >
-              <span>✓ Konfirmasi Serah Terima Selesai</span>
+              <span>Konfirmasi Serah Terima Selesai</span>
             </button>
           </div>
         </div>
@@ -126,7 +122,6 @@
 
       <!-- State Kosong Deals -->
       <div v-else class="bg-white rounded-2xl p-8 text-center border border-slate-200 text-slate-500 space-y-2">
-        <div class="text-3xl">🤝</div>
         <div class="text-sm font-extrabold text-slate-800">Tidak ada transaksi yang sedang berjalan</div>
         <p class="text-xs text-slate-400 max-w-sm mx-auto">
           Cari sisa yang Anda butuhkan di tab <strong>Cari</strong> dan tekan tombol Hubungi via WhatsApp untuk memulai transaksi baru (maksimal 5 kontak berjalan).
@@ -157,21 +152,6 @@
               : 'bg-emerald-50/60 border-emerald-200 text-slate-900 shadow-sm'
           ]"
         >
-          <!-- Ikon Notifikasi sesuai FR-NOT-JENIS -->
-          <div class="w-8 h-8 rounded-full bg-emerald-100 text-emerald-800 flex items-center justify-center text-sm shrink-0 mt-0.5">
-            <span v-if="notif.tipe === 'deal_baru'">💬</span>
-            <span v-else-if="notif.tipe === 'listing_baru_supplier'">📦</span>
-            <span v-else-if="notif.tipe === 'konfirmasi_diminta'">⏳</span>
-            <span v-else-if="notif.tipe === 'deal_selesai'">🎉</span>
-            <span v-else-if="notif.tipe === 'deal_batal'">❌</span>
-            <span v-else-if="notif.tipe === 'aduan_deal'">⚖️</span>
-            <span v-else-if="notif.tipe === 'laporan_diputuskan'">🛡️</span>
-            <span v-else-if="notif.tipe === 'sanksi_admin'">⚠️</span>
-            <span v-else-if="notif.tipe === 'stok_habis'">📭</span>
-            <span v-else-if="notif.tipe === 'pengikut_baru'">👥</span>
-            <span v-else>🔔</span>
-          </div>
-
           <div class="flex-1 min-w-0">
             <div class="flex items-center justify-between gap-2">
               <h4 class="text-xs font-black text-slate-900">{{ notif.judul }}</h4>
@@ -185,7 +165,6 @@
       </div>
 
       <div v-else class="bg-white rounded-2xl p-8 text-center border border-slate-200 text-slate-500 space-y-2">
-        <div class="text-3xl">🔔</div>
         <div class="text-sm font-extrabold text-slate-800">Belum ada notifikasi</div>
         <p class="text-xs text-slate-400">Pemberitahuan kontak, transaksi, dan unggahan pemasok yang diikuti akan muncul di sini.</p>
       </div>
@@ -201,8 +180,8 @@
         >
           <div>
             <div class="flex items-center gap-1.5 text-[11px] font-black" :class="deal.status === 'selesai' ? 'text-emerald-800' : 'text-slate-500'">
-              <span v-if="deal.status === 'selesai'">✓ TRANSAKSI SELESAI</span>
-              <span v-else>✕ DIBATALKAN</span>
+              <span v-if="deal.status === 'selesai'">TRANSAKSI SELESAI</span>
+              <span v-else>DIBATALKAN</span>
               <span>•</span>
               <span class="text-slate-400 font-medium">{{ formatDate(deal.selesai_pada || deal.dibuat_pada) }}</span>
             </div>
@@ -221,7 +200,6 @@
       </div>
 
       <div v-else class="bg-white rounded-2xl p-8 text-center border border-slate-200 text-slate-500 space-y-2">
-        <div class="text-3xl">📜</div>
         <div class="text-sm font-extrabold text-slate-800">Belum ada riwayat transaksi selesai</div>
         <p class="text-xs text-slate-400">Transaksi yang telah Anda konfirmasi selesai akan tercatat di sini.</p>
       </div>

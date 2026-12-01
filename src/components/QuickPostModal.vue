@@ -1,40 +1,43 @@
 <template>
-  <div class="fixed inset-0 z-50 overflow-y-auto bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4">
+  <div class="fixed inset-0 z-50 overflow-y-auto bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4" @click.self="emit('close')">
     <div
       class="bg-white rounded-3xl max-w-xl w-full max-h-[92vh] overflow-y-auto shadow-2xl border border-slate-100 flex flex-col"
     >
       <!-- Header Form Unggah -->
       <div class="sticky top-0 z-10 bg-white/95 backdrop-blur px-5 py-3.5 border-b border-slate-100 flex items-center justify-between">
         <div>
-          <h2 class="text-base sm:text-lg font-black text-slate-900 flex items-center gap-1.5 font-heading">
-            <span>{{ postMode === 'bahan' ? '📦' : '✨' }}</span>
-            <span>{{ postMode === 'bahan' ? 'Posting Bahan Sisa Usaha' : 'Tambah Produk Etalase Karya' }}</span>
+          <h2 class="text-base sm:text-lg font-black text-slate-900 font-heading">
+            <span>{{ postMode === 'bahan' ? 'Posting Bahan Sisa Usaha' : editProduct ? 'Edit Produk Etalase' : 'Tambah Produk Etalase Karya' }}</span>
           </h2>
           <p class="text-[11px] text-slate-500 font-medium">
-            {{ postMode === 'bahan' ? 'Salurkan sisa bernilai ke yang membutuhkan (maksimal 3 listing baru; 10 setelah transaksi terkonfirmasi)' : 'Pajang produk bernilai tambah buatan Anda untuk dipesan pembeli via WA' }}
+            {{ postMode === 'bahan' ? 'Salurkan bahan layak pakai kepada usaha yang membutuhkannya.' : editProduct ? 'Perbarui informasi produk yang ditampilkan di etalase.' : 'Pajang produk buatan Anda untuk dipesan pembeli melalui WhatsApp.' }}
           </p>
         </div>
         <button
+          type="button"
+          aria-label="Tutup form"
           @click="$emit('close')"
           class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500 hover:text-slate-800 flex items-center justify-center text-sm font-bold transition min-h-[36px]"
         >
-          ✕
+          <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.75" aria-hidden="true">
+            <path stroke-linecap="round" d="m6 6 12 12M18 6 6 18" />
+          </svg>
         </button>
       </div>
 
       <!-- Mode Switcher Tabs: Bahan Sisa vs Etalase Karya -->
-      <div class="px-5 pt-3 pb-1 border-b border-slate-100 flex items-center gap-2">
+      <div v-if="!editProduct" class="px-5 pt-3 pb-1 border-b border-slate-100 flex items-center gap-2">
         <button
           type="button"
           @click="postMode = 'bahan'"
           :class="[
             'text-xs font-bold px-3 py-2 rounded-xl transition min-h-[40px] flex items-center gap-1.5',
             postMode === 'bahan'
-              ? 'bg-emerald-700 text-white shadow-sm'
+              ? 'bg-[#065F46] text-white'
               : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
           ]"
         >
-          <span>📦 Bahan Sisa Usaha</span>
+          <span>Bahan Sisa Usaha</span>
         </button>
 
         <button
@@ -43,11 +46,11 @@
           :class="[
             'text-xs font-bold px-3 py-2 rounded-xl transition min-h-[40px] flex items-center gap-1.5',
             postMode === 'etalase'
-              ? 'bg-emerald-700 text-white shadow-sm'
+              ? 'bg-[#065F46] text-white'
               : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
           ]"
         >
-          <span>✨ Produk Etalase Karya</span>
+          <span>Produk Etalase Karya</span>
         </button>
       </div>
 
@@ -76,18 +79,18 @@
             </option>
           </select>
           <p v-if="selectedCat?.deskripsi" class="text-[11px] text-slate-500 leading-relaxed">
-            💡 {{ selectedCat.deskripsi }}
+            {{ selectedCat.deskripsi }}
           </p>
         </div>
 
-        <!-- 2. Unggah Foto (1 - 3 Foto, EXIF Dihapus Nyata via Canvas) -->
+        <!-- 2. Unggah Foto -->
         <div class="space-y-2">
           <div class="flex items-center justify-between">
             <label class="text-xs font-bold text-slate-700">
               Foto Sisa (1 - 3 Foto) <strong class="text-red-500">*</strong>
             </label>
             <span class="text-[11px] text-emerald-700 font-medium">
-              🛡️ EXIF & GPS dipurging via Canvas 2D
+              Foto diproses otomatis untuk menjaga privasi Anda
             </span>
           </div>
 
@@ -111,10 +114,13 @@
               <img :src="url" class="w-full h-full object-cover" />
               <button
                 type="button"
+                :aria-label="`Hapus foto ${idx + 1}`"
                 @click="removePhoto(idx)"
                 class="absolute top-1 right-1 w-5 h-5 bg-red-600 text-white rounded-full flex items-center justify-center text-xs font-bold shadow-md opacity-90 group-hover:opacity-100"
               >
-                ✕
+                <svg class="h-3 w-3" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.75" aria-hidden="true">
+                  <path stroke-linecap="round" d="m6 6 12 12M18 6 6 18" />
+                </svg>
               </button>
             </div>
 
@@ -126,7 +132,6 @@
               :disabled="isProcessingImage"
               class="w-20 h-20 rounded-2xl border-2 border-dashed border-emerald-400 hover:border-emerald-600 bg-emerald-50/50 hover:bg-emerald-50 text-emerald-800 flex flex-col items-center justify-center gap-1 transition"
             >
-              <span class="text-lg">{{ isProcessingImage ? '⏳' : '📁' }}</span>
               <span class="text-[10px] font-bold">{{ isProcessingImage ? 'Proses...' : 'Pilih Foto' }}</span>
             </button>
 
@@ -137,12 +142,11 @@
               @click="addSamplePhoto"
               class="w-20 h-20 rounded-2xl border-2 border-dashed border-slate-300 hover:border-slate-500 bg-slate-50 hover:bg-slate-100 text-slate-500 flex flex-col items-center justify-center gap-1 transition"
             >
-              <span class="text-lg">📷</span>
               <span class="text-[10px] font-bold">Contoh Demo</span>
             </button>
           </div>
           <p class="text-[10px] text-slate-500">
-            * Setiap foto yang dipilih otomatis diproses ulang lewat Canvas HTML5 untuk membuang 100% metadata EXIF, koordinat GPS kamera, dan mengecilkan ukuran berkas.
+            Foto dioptimalkan otomatis dan informasi lokasi pada foto dihapus.
           </p>
         </div>
 
@@ -231,11 +235,11 @@
               :class="[
                 'py-2 px-3 rounded-xl text-xs font-bold border transition text-center',
                 form.jenis_harga === 'gratis'
-                  ? 'bg-emerald-600 border-emerald-600 text-white shadow-sm'
+                  ? 'bg-[#065F46] border-[#065F46] text-white'
                   : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-100'
               ]"
             >
-              🎁 Gratis (Ambil)
+              Gratis (Ambil)
             </button>
             <button
               type="button"
@@ -247,7 +251,7 @@
                   : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-100'
               ]"
             >
-              💵 Ganti Ongkos (Rp)
+              Ganti Ongkos (Rp)
             </button>
             <button
               type="button"
@@ -255,11 +259,11 @@
               :class="[
                 'py-2 px-3 rounded-xl text-xs font-bold border transition text-center',
                 form.jenis_harga === 'barter'
-                  ? 'bg-amber-600 border-amber-600 text-white shadow-sm'
+                  ? 'bg-[#065F46] border-[#065F46] text-white'
                   : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-100'
               ]"
             >
-              🔄 Barter Sisa
+              Barter Sisa
             </button>
           </div>
 
@@ -328,9 +332,9 @@
           <button
             type="submit"
             :disabled="isSubmitting"
-            class="w-full py-3.5 px-4 bg-emerald-700 hover:bg-emerald-800 active:scale-95 text-white font-black text-xs sm:text-sm rounded-2xl shadow-lg transition disabled:opacity-60 flex items-center justify-center gap-2 min-h-[44px]"
+            class="w-full py-3.5 px-4 bg-[#065F46] hover:bg-[#064E3B] text-white font-bold text-xs sm:text-sm rounded-xl transition disabled:opacity-60 flex items-center justify-center gap-2 min-h-[44px]"
           >
-            <span>🚀 Tayangkan Postingan Sisa</span>
+            <span>Tayangkan Postingan Sisa</span>
           </button>
         </div>
       </form>
@@ -453,7 +457,7 @@
                 Gunakan Contoh Demo
               </button>
               <p class="text-[11px] text-slate-500">
-                Foto diperkecil dan metadata EXIF dihapus lewat Canvas sebelum disimpan.
+                Foto dioptimalkan otomatis dan informasi lokasi pada foto dihapus.
               </p>
             </div>
           </div>
@@ -476,9 +480,9 @@
           <button
             type="submit"
             :disabled="isShowcaseSubmitting"
-            class="w-full py-3.5 px-4 bg-emerald-700 hover:bg-emerald-800 active:scale-95 text-white font-black text-xs sm:text-sm rounded-2xl shadow-lg transition disabled:opacity-60 flex items-center justify-center gap-2 min-h-[44px]"
+            class="w-full py-3.5 px-4 bg-[#065F46] hover:bg-[#064E3B] text-white font-bold text-xs sm:text-sm rounded-xl transition disabled:opacity-60 flex items-center justify-center gap-2 min-h-[44px]"
           >
-            <span>✨ Pajang di Etalase Karya UMKM</span>
+            <span>{{ editProduct ? 'Simpan Perubahan Produk' : 'Pajang di Etalase Karya UMKM' }}</span>
           </button>
         </div>
       </form>
@@ -491,17 +495,22 @@ import { ref, computed, watch } from 'vue';
 import { useWasteApp } from '../composables/useWasteApp';
 import { showToast } from '../composables/useToast';
 import { JenisHarga, KategoriKreatif } from '../types';
+import { useModalDismiss } from '../composables/useModalDismiss';
+import { ShowcaseProduct } from '../types';
 
 const props = defineProps<{
   initialMode?: 'bahan' | 'etalase';
+  editProduct?: ShowcaseProduct | null;
 }>();
 
 const emit = defineEmits(['close', 'created']);
+const isOpen = ref(true);
+useModalDismiss(isOpen, () => emit('close'));
 
-const { allowedCategories, myLocations, createListing, createShowcaseProduct } = useWasteApp();
+const { allowedCategories, myLocations, createListing, createShowcaseProduct, updateShowcaseProduct } = useWasteApp();
 const isDemoMode = import.meta.env.VITE_DEMO_MODE === 'true';
 
-const postMode = ref<'bahan' | 'etalase'>(props.initialMode || 'bahan');
+const postMode = ref<'bahan' | 'etalase'>(props.editProduct ? 'etalase' : props.initialMode || 'bahan');
 
 // Watch initialMode prop
 watch(() => props.initialMode, (newMode) => {
@@ -531,14 +540,14 @@ const form = ref({
 
 // Form Produk Etalase Karya
 const showcaseForm = ref({
-  judul_produk: '',
-  kategori_kreatif: 'Kriya & Aksesoris' as KategoriKreatif,
-  bahan_dasar_sisa: '',
-  harga: 25000,
-  satuan_jual: 'pcs',
-  min_order: 1,
-  foto_produk: '',
-  deskripsi: ''
+  judul_produk: props.editProduct?.judul_produk || '',
+  kategori_kreatif: props.editProduct?.kategori_kreatif || 'Kriya & Aksesoris' as KategoriKreatif,
+  bahan_dasar_sisa: props.editProduct?.bahan_dasar_sisa || '',
+  harga: props.editProduct?.harga ?? 25000,
+  satuan_jual: props.editProduct?.satuan_jual || 'pcs',
+  min_order: props.editProduct?.min_order ?? 1,
+  foto_produk: props.editProduct?.foto_produk || '',
+  deskripsi: props.editProduct?.deskripsi || ''
 });
 
 const selectedCat = computed(() => {
@@ -700,7 +709,7 @@ async function handleShowcaseSubmit() {
 
   isShowcaseSubmitting.value = true;
   try {
-    const res = await createShowcaseProduct({
+    const payload = {
       judul_produk: showcaseForm.value.judul_produk,
       kategori_kreatif: showcaseForm.value.kategori_kreatif,
       bahan_dasar_sisa: showcaseForm.value.bahan_dasar_sisa,
@@ -709,10 +718,13 @@ async function handleShowcaseSubmit() {
       min_order: showcaseForm.value.min_order,
       foto_produk: showcaseForm.value.foto_produk,
       deskripsi: showcaseForm.value.deskripsi
-    });
+    };
+    const res = props.editProduct
+      ? await updateShowcaseProduct(props.editProduct.id, payload)
+      : await createShowcaseProduct(payload);
 
     if (res.success) {
-      showToast(res.message || 'Produk karya berhasil dipajang di Etalase!');
+      showToast(res.message || 'Produk berhasil disimpan.');
       emit('created');
       emit('close');
     } else {

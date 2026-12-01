@@ -9,8 +9,8 @@ export default defineConfig(({ mode }) => {
     envPrefix: [],
     define: {
       'import.meta.env.VITE_DEMO_MODE': JSON.stringify(env.VITE_DEMO_MODE ?? ''),
-      'import.meta.env.SUPABASE_URL': JSON.stringify(env.SUPABASE_URL ?? ''),
-      'import.meta.env.SUPABASE_ANON_KEY': JSON.stringify(env.SUPABASE_ANON_KEY ?? '')
+      'import.meta.env.VITE_SUPABASE_URL': JSON.stringify(env.VITE_SUPABASE_URL ?? ''),
+      'import.meta.env.VITE_SUPABASE_ANON_KEY': JSON.stringify(env.VITE_SUPABASE_ANON_KEY ?? '')
     },
     plugins: [vue()],
     resolve: {
@@ -19,7 +19,7 @@ export default defineConfig(({ mode }) => {
       }
     },
     server: {
-      port: 3000,
+      port: 5173,
       host: true
     }
   };

@@ -3,8 +3,8 @@
     <!-- Header Kloter & Status -->
     <div class="space-y-2">
       <div class="flex items-start justify-between gap-2">
-        <span class="text-xs font-bold text-amber-900 bg-amber-50 border border-amber-200 px-2.5 py-1 rounded-lg">
-          🚚 Patungan Angkut
+        <span class="text-xs font-bold text-slate-700 bg-slate-50 border border-slate-200 px-2.5 py-1 rounded-lg">
+          Patungan Angkut
         </span>
 
         <span
@@ -17,7 +17,7 @@
               : 'bg-slate-100 text-slate-700'
           ]"
         >
-          {{ pickup.status === 'terbuka' ? '🟢 Terbuka' : pickup.status === 'penuh' ? '🔒 Kuota Penuh' : pickup.status }}
+          {{ pickup.status === 'terbuka' ? 'Terbuka' : pickup.status === 'penuh' ? 'Kuota Penuh' : pickup.status }}
         </span>
       </div>
 
@@ -28,7 +28,6 @@
 
       <!-- Bahan Baku Terkait -->
       <p class="text-xs text-slate-600 flex items-center gap-1.5">
-        <span>📦</span>
         <span class="font-medium text-slate-700">Bahan: {{ pickup.listing_judul }}</span>
       </p>
     </div>
@@ -38,7 +37,7 @@
       <div class="flex items-center justify-between text-xs font-bold">
         <span class="text-slate-600">Alokasi Terkumpul</span>
         <span class="text-emerald-700">
-          {{ pickup.volume_terkumpul }} / {{ pickup.target_volume }} {{ pickup.satuan }} ({{ percentage }}%)
+          {{ safeCollected }} / {{ safeTarget }} {{ pickup.satuan }} ({{ percentage }}%)
         </span>
       </div>
 
@@ -51,7 +50,7 @@
       </div>
 
       <div class="flex items-center justify-between text-[11px] text-slate-500 pt-1">
-        <span>Sisa kuota: <strong>{{ Math.max(0, pickup.target_volume - pickup.volume_terkumpul) }} {{ pickup.satuan }}</strong></span>
+        <span>Sisa kuota: <strong>{{ remainingVolume }} {{ pickup.satuan }}</strong></span>
         <span>{{ (pickup.members || []).length }} UMKM bergabung</span>
       </div>
       <ul v-if="pickup.members?.length" class="space-y-1 border-t border-slate-200 pt-2 text-[11px] text-slate-600">
@@ -67,15 +66,13 @@
       <div class="bg-slate-50 rounded-xl p-2.5 border border-slate-100">
         <p class="text-[11px] text-slate-400">Rencana Pengambilan:</p>
         <p class="font-bold text-slate-800 flex items-center gap-1 mt-0.5">
-          <span>📅</span>
           <span>{{ formatDate(pickup.tanggal_rencana) }}</span>
         </p>
       </div>
 
       <div class="bg-slate-50 rounded-xl p-2.5 border border-slate-100">
         <p class="text-[11px] text-slate-400">Estimasi Patungan:</p>
-        <p class="font-extrabold text-amber-800 flex items-center gap-1 mt-0.5 font-heading">
-          <span>💰</span>
+        <p class="font-extrabold text-slate-800 flex items-center gap-1 mt-0.5 font-heading">
           <span>Rp {{ (pickup.estimasi_patungan_per_orang || 0).toLocaleString('id-ID') }} / orang</span>
         </p>
       </div>
@@ -84,11 +81,11 @@
     <!-- Area Kumpul & Penggagas -->
     <div class="text-xs text-slate-600 space-y-1">
       <p class="flex items-start gap-1">
-        <span class="shrink-0 text-slate-400">📍 Area:</span>
+        <span class="shrink-0 text-slate-500">Area:</span>
         <span class="font-medium text-slate-800">{{ pickup.area_kumpul }}</span>
       </p>
       <p class="flex items-center gap-1">
-        <span class="shrink-0 text-slate-400">👤 Inisiator:</span>
+        <span class="shrink-0 text-slate-500">Inisiator:</span>
         <span class="font-medium text-slate-800">{{ pickup.creator_toko || pickup.creator_nama }}</span>
       </p>
     </div>
@@ -98,16 +95,14 @@
       <!-- Jika sudah tergabung -->
       <template v-if="pickup.is_joined">
         <div class="flex-1 bg-emerald-50 border border-emerald-200 text-emerald-800 font-bold text-xs py-2 px-3 rounded-xl flex items-center justify-center gap-1.5 min-h-[44px]">
-          <span>✅</span>
           <span>Anda Tergabung di Kloter Ini</span>
         </div>
         <a
           :href="whatsappCreatorUrl"
           target="_blank"
           rel="noopener noreferrer"
-          class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs py-2 px-4 rounded-xl flex items-center justify-center gap-1.5 min-h-[44px] transition shrink-0"
+          class="bg-[#065F46] hover:bg-[#064E3B] text-white font-bold text-xs py-2 px-4 rounded-xl flex items-center justify-center gap-1.5 min-h-[44px] transition shrink-0"
         >
-          <span>💬</span>
           <span>Hubungi Inisiator</span>
         </a>
         <button
@@ -126,7 +121,7 @@
           disabled
           class="w-full bg-slate-100 text-slate-400 font-bold text-xs py-2.5 px-4 rounded-xl min-h-[44px] cursor-not-allowed"
         >
-          🔒 Kuota Kloter Sudah Penuh
+          Kuota kloter sudah penuh
         </button>
       </template>
 
@@ -135,9 +130,8 @@
         <button
           type="button"
           @click="$emit('join-kloter', pickup)"
-          class="w-full bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white font-bold text-xs sm:text-sm py-2.5 px-4 rounded-xl min-h-[44px] flex items-center justify-center gap-2 shadow-sm transition"
+          class="w-full bg-[#065F46] hover:bg-[#064E3B] text-white font-bold text-xs sm:text-sm py-2.5 px-4 rounded-xl min-h-[44px] flex items-center justify-center gap-2 transition"
         >
-          <span>🤝</span>
           <span>Gabung Kloter Patungan</span>
         </button>
       </template>
@@ -159,10 +153,21 @@ defineEmits<{
 }>();
 
 const percentage = computed(() => {
-  if (!props.pickup.target_volume || props.pickup.target_volume <= 0) return 0;
-  const pct = Math.round((props.pickup.volume_terkumpul / props.pickup.target_volume) * 100);
+  const target = Number(props.pickup.target_volume);
+  const collected = Number(props.pickup.volume_terkumpul);
+  if (!Number.isFinite(target) || !Number.isFinite(collected) || target <= 0) return 0;
+  const pct = Math.round((collected / target) * 100);
   return Math.min(100, Math.max(0, pct));
 });
+const safeCollected = computed(() => {
+  const value = Number(props.pickup.volume_terkumpul);
+  return Number.isFinite(value) ? Math.max(0, value) : 0;
+});
+const safeTarget = computed(() => {
+  const value = Number(props.pickup.target_volume);
+  return Number.isFinite(value) ? Math.max(0, value) : 0;
+});
+const remainingVolume = computed(() => Math.max(0, safeTarget.value - safeCollected.value));
 
 function formatDate(dateStr: string): string {
   try {

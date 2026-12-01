@@ -4,7 +4,7 @@
     <div class="bg-white rounded-3xl p-5 sm:p-6 border border-slate-200 shadow-sm space-y-4">
       <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div class="flex items-center gap-3.5">
-          <div class="w-14 h-14 rounded-2xl bg-gradient-to-tr from-brand-600 to-emerald-500 text-white flex items-center justify-center text-xl font-black shadow-md shadow-brand-500/20 shrink-0">
+          <div class="w-14 h-14 rounded-2xl bg-[#065F46] text-white flex items-center justify-center text-xl font-black shrink-0">
             {{ currentUser?.nama_tampilan?.charAt(0) || 'U' }}
           </div>
           <div>
@@ -17,7 +17,7 @@
               </span>
             </div>
             <p v-if="currentUser?.nama_toko_profesi" class="text-xs font-bold text-slate-600 mt-0.5">
-              🏪 {{ currentUser.nama_toko_profesi }}
+              {{ currentUser.nama_toko_profesi }}
             </p>
             <p class="text-xs text-slate-500 font-medium">
               WhatsApp: {{ currentUser?.no_wa || '-' }}
@@ -30,7 +30,6 @@
             @click="$emit('open-settings')"
             class="px-3.5 py-2 bg-slate-100 hover:bg-slate-200 active:bg-slate-300 text-slate-800 font-bold text-xs rounded-xl transition flex items-center gap-1.5"
           >
-            <span>⚙️</span>
             <span>Edit Profil & Lokasi</span>
           </button>
         </div>
@@ -66,7 +65,7 @@
       <div class="flex items-center justify-between">
         <div>
           <h3 class="text-sm font-extrabold text-slate-900 flex items-center gap-1.5">
-            <span>📍</span> 3 Slot Lokasi Penjemputan Sisa
+            3 Lokasi Pengambilan
           </h3>
           <p class="text-xs text-slate-500 font-medium">Titik acak tetap maksimal 1 km (koordinat asli tidak disimpan)</p>
         </div>
@@ -86,14 +85,14 @@
         >
           <div class="flex items-center justify-between text-xs font-bold">
             <span class="text-slate-700">Slot {{ slotNum }}</span>
-            <span v-if="getSlot(slotNum)" class="text-emerald-700 font-extrabold text-[10px]">✓ Aktif</span>
+            <span v-if="getSlot(slotNum)" class="text-emerald-800 font-extrabold text-[10px]">Aktif</span>
             <span v-else class="text-slate-400 font-normal text-[10px]">Kosong</span>
           </div>
           <div class="font-extrabold text-slate-800 text-xs truncate">
             {{ getSlot(slotNum)?.label || 'Belum diatur' }}
           </div>
           <div class="text-[10px] text-slate-400">
-            {{ getSlot(slotNum) ? 'Titik acak tersimpan' : 'Klik kelola untuk setel GPS' }}
+            {{ getSlot(slotNum) ? 'Lokasi tersimpan' : 'Kelola untuk menambahkan lokasi' }}
           </div>
         </div>
       </div>
@@ -104,7 +103,7 @@
       <div class="flex items-center justify-between">
         <div>
           <h3 class="text-sm font-extrabold text-slate-900 flex items-center gap-1.5">
-            <span>📑</span> Postingan Sisa Saya
+            Postingan Bahan Saya
           </h3>
           <p class="text-xs text-slate-500 font-medium">
             {{ myActiveListingsCount }} postingan aktif

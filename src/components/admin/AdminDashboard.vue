@@ -3,14 +3,11 @@
     <!-- A1: Gerbang Akses Khusus /admin (Tampil jika belum login sebagai Admin) -->
     <div
       v-if="!isAdmin"
-      class="bg-white rounded-3xl p-6 sm:p-10 border border-slate-200 shadow-xl text-center max-w-md mx-auto space-y-5 my-8"
+      class="bg-white rounded-2xl p-6 sm:p-10 border border-slate-200 text-center max-w-md mx-auto space-y-5 my-8"
     >
-      <div class="w-16 h-16 bg-indigo-100 text-indigo-700 rounded-2xl flex items-center justify-center mx-auto text-3xl shadow-inner">
-        🛡️
-      </div>
       <div>
-        <span class="inline-block px-3 py-1 rounded-full text-xs font-black uppercase tracking-wider bg-indigo-100 text-indigo-800 mb-2">
-          Akses Khusus /admin (A1)
+        <span class="inline-block px-3 py-1 rounded-full text-xs font-bold tracking-wider bg-slate-100 text-slate-700 mb-2">
+          Area Admin
         </span>
         <h2 class="text-xl sm:text-2xl font-black text-slate-900">Panel Pengawas TemuUsaha</h2>
         <p class="text-xs sm:text-sm text-slate-600 mt-2 leading-relaxed">
@@ -21,10 +18,9 @@
       <div class="space-y-2.5 pt-2">
         <button
           @click="loginAs('admin')"
-          class="w-full py-3 px-4 bg-indigo-600 hover:bg-indigo-700 active:scale-95 text-white font-black text-xs sm:text-sm rounded-xl shadow-md shadow-indigo-600/30 transition flex items-center justify-center gap-2"
+          class="w-full py-3 px-4 bg-[#065F46] hover:bg-[#064E3B] text-white font-bold text-xs sm:text-sm rounded-xl transition flex items-center justify-center gap-2"
         >
-          <span>⚡</span>
-          <span>Masuk Cepat sebagai Admin Demo (1-Klik)</span>
+          <span>Masuk sebagai admin demo</span>
         </button>
         <button
           @click="isAuthModalOpen = true"
@@ -48,11 +44,11 @@
     <!-- Panel Moderasi & Kontrol Utama (Tampil Jika Admin) -->
     <div v-else class="space-y-4">
       <!-- Header Admin Panel -->
-      <div class="bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 rounded-3xl p-5 text-white shadow-xl border border-slate-800">
+      <div class="rounded-2xl border border-slate-200 bg-white p-5 text-slate-900">
         <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
           <div class="flex items-center gap-2">
-            <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-indigo-500/20 border border-indigo-400/30 text-xs font-bold text-indigo-300">
-              <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+            <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-100 text-xs font-bold text-slate-700">
+              <span class="w-2 h-2 rounded-full bg-emerald-700"></span>
               Panel Pengawas & Moderasi /admin
             </span>
           </div>
@@ -60,30 +56,28 @@
           <div class="flex items-center gap-2">
             <button
               @click="handleExportCsv"
-              class="px-3 py-1.5 text-xs font-bold bg-white/10 hover:bg-white/20 text-white rounded-xl transition flex items-center gap-1"
+              class="px-3 py-1.5 text-xs font-bold bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 rounded-xl transition"
             >
-              <span>⬇️</span>
-              <span>Ekspor CSV</span>
+              Ekspor CSV
             </button>
             <button
               @click="handlePrintPdf"
-              class="px-3 py-1.5 text-xs font-bold bg-white/10 hover:bg-white/20 text-white rounded-xl transition flex items-center gap-1"
+              class="px-3 py-1.5 text-xs font-bold bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 rounded-xl transition"
               title="Cetak Laporan Moderasi"
             >
-              <span>🖨️</span>
-              <span>Cetak Laporan</span>
+              Cetak Laporan
             </button>
             <button
               @click="$emit('navigate-home')"
-              class="inline-flex items-center gap-1.5 text-xs font-bold text-indigo-300 hover:text-white bg-white/10 px-3.5 py-1.5 rounded-xl transition hover:bg-white/20"
+              class="inline-flex items-center gap-1.5 text-xs font-bold text-slate-700 hover:text-slate-900 bg-slate-100 px-3.5 py-1.5 rounded-xl transition hover:bg-slate-200"
             >
-              <span>← Kembali ke Beranda /</span>
+              <span>Kembali ke Beranda</span>
             </button>
           </div>
         </div>
         <h1 class="text-xl sm:text-2xl font-black">Panel Pengawas TemuUsaha</h1>
-        <p class="text-xs sm:text-sm text-slate-300 font-medium mt-1">
-          Masuk sebagai: <strong class="text-white">{{ currentUser?.nama_tampilan }}</strong> ({{ currentUser?.email }}) • Standar Mutu Non-B3 & Kepatuhan Sub-Tema 2 SDG 8.
+        <p class="text-xs sm:text-sm text-slate-600 font-medium mt-1">
+          Masuk sebagai: <strong class="text-slate-900">{{ currentUser?.nama_tampilan }}</strong> ({{ currentUser?.email }})
         </p>
       </div>
 
@@ -92,7 +86,7 @@
         <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm">
           <div class="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Bahan Baku</div>
           <div class="text-2xl font-black text-slate-900 mt-0.5">{{ impactMetrics.total_postingan_aktif }}</div>
-          <span class="text-[10px] text-emerald-600 font-bold">Postingan Aktif</span>
+          <span class="text-[10px] text-emerald-800 font-bold">Postingan Aktif</span>
         </div>
 
         <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm">
@@ -104,7 +98,7 @@
         <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm">
           <div class="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Transaksi Selesai</div>
           <div class="text-2xl font-black text-emerald-600 mt-0.5">{{ impactMetrics.total_transaksi_selesai }}</div>
-          <span class="text-[10px] text-emerald-700 font-bold">Konfirmasi 2 Pihak</span>
+          <span class="text-[10px] text-emerald-800 font-bold">Konfirmasi 2 Pihak</span>
         </div>
 
         <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm">
@@ -115,14 +109,14 @@
 
         <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm">
           <div class="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Etalase Karya</div>
-          <div class="text-2xl font-black text-amber-600 mt-0.5">{{ showcaseProducts.length }}</div>
-          <span class="text-[10px] text-amber-700 font-bold">Produk UMKM Aktif</span>
+          <div class="text-2xl font-black text-slate-900 mt-0.5">{{ showcaseProducts.length }}</div>
+          <span class="text-[10px] text-slate-600 font-bold">Produk UMKM Aktif</span>
         </div>
 
         <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm">
           <div class="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Patungan Angkut</div>
-          <div class="text-2xl font-black text-indigo-600 mt-0.5">{{ groupPickups.length }}</div>
-          <span class="text-[10px] text-indigo-700 font-bold">Kloter Terbuka</span>
+          <div class="text-2xl font-black text-slate-900 mt-0.5">{{ groupPickups.length }}</div>
+          <span class="text-[10px] text-slate-600 font-bold">Kloter Terbuka</span>
         </div>
       </div>
 
@@ -139,7 +133,6 @@
               : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
           ]"
         >
-          <span>{{ tab.icon }}</span>
           <span>{{ tab.label }}</span>
           <span
             v-if="tab.badge !== undefined && tab.badge > 0"
@@ -158,7 +151,7 @@
       <div v-if="activeAdminTab === 'laporan'" class="space-y-3">
         <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm flex items-center justify-between">
           <div>
-            <h3 class="text-sm font-extrabold text-slate-900">Antrean Laporan Pengaduan Pengguna (A3)</h3>
+            <h3 class="text-sm font-extrabold text-slate-900">Laporan Pengguna</h3>
             <p class="text-xs text-slate-500 font-medium">Diurutkan berdasarkan akumulasi laporan terbanyak per target (wajib foto bukti fisik).</p>
           </div>
           <span class="text-xs font-bold px-2.5 py-1 bg-red-100 text-red-800 rounded-lg">
@@ -242,7 +235,7 @@
       <!-- TAB B: KELOLA POSTINGAN (A5) -->
       <div v-else-if="activeAdminTab === 'postingan'" class="space-y-3">
         <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm flex items-center justify-between">
-          <h3 class="text-sm font-extrabold text-slate-900">Moderasi Postingan Sisa (A5)</h3>
+          <h3 class="text-sm font-extrabold text-slate-900">Kelola Postingan Bahan</h3>
           <span class="text-xs font-bold text-slate-500">{{ listings.length }} Total Postingan</span>
         </div>
 
@@ -300,7 +293,7 @@
       <div v-else-if="activeAdminTab === 'kategori'" class="space-y-3">
         <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm flex items-center justify-between">
           <div>
-            <h3 class="text-sm font-extrabold text-slate-900">Kelola Kategori & Masa Tayang (A6)</h3>
+            <h3 class="text-sm font-extrabold text-slate-900">Kelola Kategori & Masa Tayang</h3>
             <p class="text-xs text-slate-500">Masa tayang sesuai jenis barang (sisa dapur 3 hari, kayu 14 hari).</p>
           </div>
         </div>
@@ -355,10 +348,10 @@
         </div>
       </div>
 
-      <!-- TAB D: KONTEN EDUKASI BERSIFAT ILMIAH (A7) -->
+      <!-- TAB D: KONTEN EDUKASI -->
       <div v-else-if="activeAdminTab === 'edukasi'" class="space-y-3">
         <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm flex items-center justify-between">
-          <h3 class="text-sm font-extrabold text-slate-900">Kelola Konten Edukasi Pemanfaatan Sisa (A7)</h3>
+          <h3 class="text-sm font-extrabold text-slate-900">Kelola Panduan Usaha</h3>
           <span class="text-xs font-bold text-slate-500">{{ educationArticles.length }} Artikel</span>
         </div>
 
@@ -495,12 +488,12 @@
         </div>
       </div>
 
-      <!-- TAB E: LOG AUDIT IMMUTABLE (A8, S8) -->
+      <!-- TAB E: CATATAN AKTIVITAS -->
       <div v-else class="space-y-3">
         <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm flex items-center justify-between">
           <div>
-            <h3 class="text-sm font-extrabold text-slate-900">Log Audit Tindakan Pengawas (A8, S8)</h3>
-            <p class="text-xs text-slate-500 font-medium">Catatan append-only yang tidak dapat diubah atau dihapus.</p>
+            <h3 class="text-sm font-extrabold text-slate-900">Catatan Tindakan Admin</h3>
+            <p class="text-xs text-slate-500 font-medium">Riwayat tindakan admin untuk peninjauan.</p>
           </div>
           <span class="text-xs font-bold px-2 py-0.5 bg-slate-100 text-slate-700 rounded-lg">
             {{ adminActions.length }} Catatan
@@ -520,7 +513,7 @@
             class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm space-y-1 text-xs"
           >
             <div class="flex items-center justify-between text-slate-400 text-[11px]">
-              <span class="font-black text-indigo-700 uppercase">{{ act.aksi }}</span>
+              <span class="font-black text-emerald-900 uppercase">{{ act.aksi }}</span>
               <span>{{ act.waktu }}</span>
             </div>
             <div class="font-extrabold text-slate-800">
@@ -533,7 +526,7 @@
         </div>
       </div>
     </div>
-    <div v-if="pendingDelete" class="fixed inset-0 z-[120] flex items-center justify-center bg-slate-950/60 p-4" role="alertdialog" aria-modal="true">
+    <div v-if="pendingDelete" class="fixed inset-0 z-[120] flex items-center justify-center bg-slate-950/60 p-4" role="alertdialog" aria-modal="true" @click.self="pendingDelete = null">
       <div class="w-full max-w-md space-y-3 rounded-2xl bg-white p-5 shadow-2xl">
         <h2 class="font-bold text-slate-900">Hapus {{ pendingDelete.type === 'listing' ? 'listing' : 'produk' }}?</h2>
         <p class="text-sm text-slate-600">{{ pendingDelete.title }}</p>
@@ -554,6 +547,7 @@
 import { ref, reactive, computed } from 'vue';
 import { useWasteApp } from '../../composables/useWasteApp';
 import { showToast } from '../../composables/useToast';
+import { useModalDismiss } from '../../composables/useModalDismiss';
 
 defineEmits(['navigate-home']);
 
@@ -584,16 +578,18 @@ const activeAdminTab = ref<'laporan' | 'postingan' | 'etalase' | 'patungan' | 'k
 const actionReasons = reactive<Record<string, string>>({});
 const auditSearch = ref('');
 const pendingDelete = ref<{ type: 'listing' | 'product'; id: string; title: string } | null>(null);
+const isDeleteConfirmOpen = computed(() => pendingDelete.value !== null);
+useModalDismiss(isDeleteConfirmOpen, () => { pendingDelete.value = null; });
 const deleteReason = ref('');
 
 const adminTabs = computed(() => [
-  { id: 'laporan' as const, label: 'Antrean Laporan', icon: '🚨', badge: adminReportsQueue.value.length },
-  { id: 'postingan' as const, label: 'Moderasi Postingan', icon: '📋' },
-  { id: 'etalase' as const, label: 'Etalase Karya', icon: '✨' },
-  { id: 'patungan' as const, label: 'Patungan Angkut', icon: '🚚' },
-  { id: 'kategori' as const, label: 'Kategori Sisa', icon: '🗂️' },
-  { id: 'edukasi' as const, label: 'Artikel Edukasi', icon: '📖' },
-  { id: 'audit' as const, label: 'Log Audit (Immutable)', icon: '🔒' }
+  { id: 'laporan' as const, label: 'Antrean Laporan', badge: adminReportsQueue.value.length },
+  { id: 'postingan' as const, label: 'Moderasi Postingan' },
+  { id: 'etalase' as const, label: 'Etalase Karya' },
+  { id: 'patungan' as const, label: 'Patungan Angkut' },
+  { id: 'kategori' as const, label: 'Kategori Bahan' },
+  { id: 'edukasi' as const, label: 'Artikel Edukasi' },
+  { id: 'audit' as const, label: 'Catatan Aktivitas' }
 ]);
 const filteredAdminActions = computed(() => {
   const query = auditSearch.value.trim().toLocaleLowerCase();
@@ -620,7 +616,7 @@ async function cancelGroupPickup(pickupId: string) {
     return;
   }
   delete actionReasons[`pickup:${pickupId}`];
-  showToast('Kloter berhasil dibatalkan dan dicatat ke Log Audit.');
+  showToast('Kloter berhasil dibatalkan dan tindakan admin dicatat.');
 }
 
 async function handleResolveReport(reportId: string, decision: 'selesai' | 'diabaikan', terlaporId?: string) {
@@ -643,7 +639,7 @@ async function handleResolveReport(reportId: string, decision: 'selesai' | 'diab
     }
   }
 
-  showToast(`Laporan berhasil diputuskan: ${decision.toUpperCase()}. Tindakan dicatat ke Log Audit.`);
+  showToast(`Laporan berhasil diputuskan: ${decision.toUpperCase()}. Tindakan admin dicatat.`);
 }
 
 async function handleCategoryPermission(categoryId: string, allowed: boolean) {
@@ -677,7 +673,7 @@ async function performPendingDelete() {
     return;
   }
   pendingDelete.value = null;
-  showToast('Item berhasil dihapus dan dicatat di Log Audit.');
+  showToast('Item berhasil dihapus dan tindakan admin dicatat.');
 }
 
 function handleExportCsv() {

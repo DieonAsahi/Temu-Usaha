@@ -1,24 +1,27 @@
 <template>
-  <div class="fixed inset-0 z-50 overflow-y-auto bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4">
+  <div class="fixed inset-0 z-50 overflow-y-auto bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4" @click.self="emit('close')">
     <div
       class="bg-white rounded-3xl max-w-lg w-full max-h-[92vh] overflow-y-auto shadow-2xl border border-slate-100 flex flex-col"
     >
       <!-- Header Modal -->
       <div class="sticky top-0 z-10 bg-white/95 backdrop-blur px-5 py-3.5 border-b border-slate-100 flex items-center justify-between">
         <div>
-          <h2 class="text-base sm:text-lg font-black text-slate-900 flex items-center gap-1.5">
-            <span>🤝</span>
-            <span>Konfirmasi Serah Terima Sisa</span>
+          <h2 class="text-base sm:text-lg font-black text-slate-900">
+            Konfirmasi Serah Terima Sisa
           </h2>
           <p class="text-[11px] text-slate-500 font-medium">
             Status: <span class="uppercase font-bold text-brand-700">{{ deal.status }}</span>
           </p>
         </div>
         <button
+          type="button"
+          aria-label="Tutup konfirmasi transaksi"
           @click="$emit('close')"
           class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500 hover:text-slate-800 flex items-center justify-center text-sm font-bold transition"
         >
-          ✕
+          <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.75" aria-hidden="true">
+            <path stroke-linecap="round" d="m6 6 12 12M18 6 6 18" />
+          </svg>
         </button>
       </div>
 
@@ -59,7 +62,7 @@
             <span class="text-xs font-extrabold text-slate-700">{{ deal.satuan || 'kg' }}</span>
           </div>
           <p class="text-[11px] text-slate-600 leading-relaxed">
-            Kedua pihak saling mengonfirmasi jumlah akhir. Begitu selesai, stok postingan akan otomatis berkurang dan tercatat dalam dampak lingkungan.
+            Kedua pihak saling mengonfirmasi jumlah akhir.             Setelah selesai, jumlah bahan yang tersedia akan diperbarui dan transaksi tercatat.
           </p>
 
           <!-- Toggle Simulasi Kedua Pihak (Untuk Kemudahan Uji Coba Demo) -->
@@ -75,9 +78,9 @@
         <div v-if="deal.status === 'berjalan' || deal.status === 'menunggu_otomatis'" class="space-y-2 pt-1">
           <button
             @click="handleConfirm"
-            class="w-full py-3 px-4 bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white font-black text-xs sm:text-sm rounded-2xl shadow-md shadow-emerald-600/30 transition flex items-center justify-center gap-2"
+            class="w-full py-3 px-4 bg-[#065F46] hover:bg-[#064E3B] text-white font-bold text-xs sm:text-sm rounded-xl transition flex items-center justify-center gap-2"
           >
-            <span>✓ Konfirmasi Transaksi Selesai</span>
+            <span>Konfirmasi Transaksi Selesai</span>
           </button>
 
           <!-- Tombol Aduan Transaksi (Dalam masa 3 hari) -->
@@ -86,7 +89,7 @@
               @click="isDisputeFormOpen = !isDisputeFormOpen"
               class="text-xs text-red-600 hover:text-red-700 font-bold hover:underline"
             >
-              ⚠️ Ajukan Aduan Transaksi
+              Ajukan Aduan Transaksi
             </button>
             <button
               @click="showCancelConfirm = true"
@@ -124,7 +127,6 @@
 
         <!-- Status Selesai -->
         <div v-else-if="deal.status === 'selesai'" class="p-4 bg-emerald-100 border border-emerald-300 rounded-2xl text-center space-y-1">
-          <div class="text-2xl">🎉</div>
           <div class="text-sm font-black text-emerald-900">Transaksi Telah Selesai</div>
           <p class="text-xs text-emerald-800">
             Sebanyak {{ deal.jumlah_akhir || deal.jumlah_diminta }} {{ deal.satuan }} telah berhasil dialihkan dan dimanfaatkan ulang.
@@ -133,7 +135,6 @@
 
         <!-- Status Dalam Aduan -->
         <div v-else-if="deal.status === 'dalam_aduan'" class="p-4 bg-amber-50 border border-amber-300 rounded-2xl text-center space-y-1">
-          <div class="text-2xl">⚖️</div>
           <div class="text-sm font-black text-amber-900">Transaksi Dalam Peninjauan Admin</div>
           <p class="text-xs text-amber-800">
             Aduan telah diterima. Admin sedang memeriksa dan akan memutuskan status akhir transaksi ini.
@@ -149,6 +150,7 @@ import { ref } from 'vue';
 import { Deal } from '../types';
 import { useWasteApp } from '../composables/useWasteApp';
 import { showToast } from '../composables/useToast';
+import { useModalDismiss } from '../composables/useModalDismiss';
 
 const isDemoMode = import.meta.env.VITE_DEMO_MODE === 'true';
 const props = defineProps<{
@@ -156,6 +158,8 @@ const props = defineProps<{
 }>();
 
 const emit = defineEmits(['close']);
+const isOpen = ref(true);
+useModalDismiss(isOpen, () => emit('close'));
 
 const { confirmDealCompletion, disputeDeal, cancelDeal } = useWasteApp();
 
@@ -164,6 +168,7 @@ const simulateBoth = ref(isDemoMode);
 const isDisputeFormOpen = ref(false);
 const disputeReason = ref('');
 const showCancelConfirm = ref(false);
+useModalDismiss(showCancelConfirm, () => { showCancelConfirm.value = false; });
 
 async function handleConfirm() {
   const ok = await confirmDealCompletion(props.deal.id, actualQty.value, simulateBoth.value);

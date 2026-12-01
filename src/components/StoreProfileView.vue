@@ -14,18 +14,17 @@
         v-if="store"
         type="button"
         @click="isQrOpen = true"
-        class="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-indigo-200 bg-indigo-50 px-3.5 py-2 text-xs font-bold text-indigo-900 hover:bg-indigo-100"
+        class="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs font-bold text-slate-800 hover:bg-slate-50"
       >
-        ◼ Tampilkan QR Code Toko
+        Tampilkan QR Code Toko
       </button>
 
       <!-- Salin Link Toko -->
       <button
         type="button"
         @click="copyStoreLink"
-        class="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-800 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 px-3.5 py-2 rounded-xl transition min-h-[44px]"
+        class="inline-flex items-center gap-1.5 text-xs font-bold text-slate-800 bg-white hover:bg-slate-50 border border-slate-300 px-3.5 py-2 rounded-xl transition min-h-[44px]"
       >
-        <span>{{ copied ? '✅' : '🔗' }}</span>
         <span>{{ copied ? 'Link Toko Tersalin!' : 'Salin Link Toko' }}</span>
       </button>
     </div>
@@ -69,9 +68,8 @@
             :href="whatsappStoreUrl"
             target="_blank"
             rel="noopener noreferrer"
-            class="w-full sm:w-auto bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs sm:text-sm py-2.5 px-4 rounded-xl min-h-[44px] flex items-center justify-center gap-2 shadow-sm transition"
+            class="w-full sm:w-auto bg-[#065F46] hover:bg-[#064E3B] text-white font-bold text-xs sm:text-sm py-2.5 px-4 rounded-xl min-h-[44px] flex items-center justify-center gap-2 transition"
           >
-            <span>💬</span>
             <span>Chat WhatsApp Penjual</span>
           </a>
         </div>
@@ -80,23 +78,20 @@
       <!-- 3 Lencana Kepercayaan (Trust Badges) -->
       <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-3 border-t border-slate-100">
         <div class="bg-slate-50 rounded-xl p-2.5 flex items-center gap-2.5 border border-slate-100">
-          <span class="text-xl">🏆</span>
           <div>
             <p class="text-xs font-bold text-slate-800">{{ store.email_terverifikasi ? 'Email terverifikasi' : 'Email belum terverifikasi' }}</p>
-            <p class="text-[11px] text-slate-500">Identitas masuk via OTP</p>
+            <p class="text-[11px] text-slate-500">Alamat email akun</p>
           </div>
         </div>
 
         <div class="bg-slate-50 rounded-xl p-2.5 flex items-center gap-2.5 border border-slate-100">
-          <span class="text-xl">🌿</span>
           <div>
             <p class="text-xs font-bold text-slate-800">{{ store.lokasi_terverifikasi ? 'Lokasi terverifikasi' : 'Lokasi belum terverifikasi' }}</p>
-            <p class="text-[11px] text-slate-500">Lokasi fisik presisi tetap tersembunyi</p>
+            <p class="text-[11px] text-slate-500">Alamat tepat tidak ditampilkan</p>
           </div>
         </div>
 
         <div class="bg-slate-50 rounded-xl p-2.5 flex items-center gap-2.5 border border-slate-100">
-          <span class="text-xl">🛡️</span>
           <div>
             <p class="text-xs font-bold text-slate-800">{{ store.jumlah_transaksi_selesai || 0 }} transaksi selesai</p>
             <p class="text-[11px] text-slate-500">Dikonfirmasi para pihak</p>
@@ -107,13 +102,12 @@
 
     <!-- Toko Tidak Ditemukan -->
     <div v-else class="bg-white rounded-3xl border border-slate-200 p-8 text-center space-y-3">
-      <div class="text-4xl">🔍</div>
       <h2 class="text-base font-bold text-slate-800 font-heading">Toko UMKM Tidak Ditemukan</h2>
       <p class="text-xs text-slate-500">Slug toko "{{ slug }}" tidak terdaftar atau belum dibuat.</p>
       <button
         type="button"
         @click="$emit('back-home')"
-        class="bg-emerald-700 text-white text-xs font-bold px-4 py-2 rounded-xl"
+        class="bg-[#065F46] text-white text-xs font-bold px-4 py-2 rounded-xl"
       >
         Kembali ke Beranda
       </button>
@@ -128,11 +122,11 @@
           :class="[
             'text-xs font-bold px-4 py-2 rounded-xl transition min-h-[40px] flex items-center gap-1.5',
             activeSubTab === 'produk'
-              ? 'bg-emerald-700 text-white shadow-sm'
+              ? 'bg-[#065F46] text-white'
               : 'text-slate-600 hover:bg-slate-100'
           ]"
         >
-          <span>✨ Produk Karya ({{ storeProducts.length }})</span>
+          <span>Produk Karya ({{ storeProducts.length }})</span>
         </button>
 
         <button
@@ -141,11 +135,11 @@
           :class="[
             'text-xs font-bold px-4 py-2 rounded-xl transition min-h-[40px] flex items-center gap-1.5',
             activeSubTab === 'bahan'
-              ? 'bg-emerald-700 text-white shadow-sm'
+              ? 'bg-[#065F46] text-white'
               : 'text-slate-600 hover:bg-slate-100'
           ]"
         >
-          <span>📦 Bahan Sisa Ditawarkan ({{ storeListings.length }})</span>
+          <span>Bahan Sisa Ditawarkan ({{ storeListings.length }})</span>
         </button>
       </div>
 
@@ -190,11 +184,15 @@
       </div>
     </div>
 
-    <div v-if="isQrOpen" class="fixed inset-0 z-[70] flex items-center justify-center bg-slate-950/70 p-4">
+    <div v-if="isQrOpen" class="fixed inset-0 z-[70] flex items-center justify-center bg-slate-950/70 p-4" @click.self="isQrOpen = false">
       <section role="dialog" aria-modal="true" aria-labelledby="store-qr-title" class="w-full max-w-sm space-y-4 rounded-3xl bg-white p-5 text-center shadow-2xl">
         <div class="flex items-center justify-between">
           <h2 id="store-qr-title" class="font-extrabold text-slate-900">QR Code Toko</h2>
-          <button type="button" aria-label="Tutup QR Code" @click="isQrOpen = false" class="rounded-lg px-3 py-1 text-slate-500 hover:bg-slate-100">✕</button>
+          <button type="button" aria-label="Tutup QR Code" @click="isQrOpen = false" class="rounded-lg p-2 text-slate-500 hover:bg-slate-100">
+            <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.75" aria-hidden="true">
+              <path stroke-linecap="round" d="m6 6 12 12M18 6 6 18" />
+            </svg>
+          </button>
         </div>
         <p class="text-xs text-slate-500">Pindai untuk membuka katalog toko di TemuUsaha.</p>
         <svg v-if="qrMatrix.length" viewBox="0 0 41 41" role="img" aria-label="QR Code untuk tautan katalog toko" class="mx-auto h-56 w-56 rounded-lg bg-white p-2">
@@ -218,6 +216,7 @@ import ShowcaseCard from './ShowcaseCard.vue';
 import ListingCard from './ListingCard.vue';
 import { createQrMatrix } from '../lib/qrCode';
 import { showToast } from '../composables/useToast';
+import { useModalDismiss } from '../composables/useModalDismiss';
 
 const props = defineProps<{
   slug: string;
@@ -235,6 +234,7 @@ defineEmits<{
 const activeSubTab = ref<'produk' | 'bahan'>('produk');
 const copied = ref(false);
 const isQrOpen = ref(false);
+useModalDismiss(isQrOpen, () => { isQrOpen.value = false; });
 const selectedCreativeCategory = ref('Semua');
 const creativeCategories: KategoriKreatif[] = [
   'Kriya & Aksesoris',

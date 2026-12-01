@@ -1,24 +1,27 @@
 <template>
-  <div class="fixed inset-0 z-50 overflow-y-auto bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4">
+  <div class="fixed inset-0 z-50 overflow-y-auto bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4" @click.self="emit('close')">
     <div
       class="bg-white rounded-3xl max-w-lg w-full max-h-[92vh] overflow-y-auto shadow-2xl border border-slate-100 flex flex-col"
     >
       <!-- Header Modal -->
       <div class="sticky top-0 z-10 bg-white/95 backdrop-blur px-5 py-3.5 border-b border-slate-100 flex items-center justify-between">
         <div>
-          <h2 class="text-base sm:text-lg font-black text-slate-900 flex items-center gap-1.5">
-            <span>🚨</span>
-            <span>Laporkan Pelanggaran</span>
+          <h2 class="text-base sm:text-lg font-black text-slate-900">
+            Laporkan Pelanggaran
           </h2>
           <p class="text-[11px] text-slate-500 font-medium">
             Laporan pengaduan wajib menyertakan foto bukti fisik
           </p>
         </div>
         <button
+          type="button"
+          aria-label="Tutup form laporan"
           @click="$emit('close')"
           class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500 hover:text-slate-800 flex items-center justify-center text-sm font-bold transition"
         >
-          ✕
+          <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.75" aria-hidden="true">
+            <path stroke-linecap="round" d="m6 6 12 12M18 6 6 18" />
+          </svg>
         </button>
       </div>
 
@@ -68,7 +71,7 @@
           ></textarea>
         </div>
 
-        <!-- 3. Foto Bukti (WAJIB SESUAI PRD) -->
+        <!-- 3. Foto bukti -->
         <div class="space-y-2 p-3.5 bg-slate-50 rounded-2xl border border-slate-200">
           <div class="flex items-center justify-between">
             <label class="text-xs font-bold text-slate-800">
@@ -82,10 +85,13 @@
             <img :src="fotoBukti" class="w-full h-full object-cover" />
             <button
               type="button"
+              aria-label="Hapus foto bukti"
               @click="fotoBukti = ''"
               class="absolute top-1 right-1 w-6 h-6 bg-red-600 text-white rounded-full flex items-center justify-center text-xs font-bold shadow"
             >
-              ✕
+              <svg class="h-3 w-3" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.75" aria-hidden="true">
+                <path stroke-linecap="round" d="m6 6 12 12M18 6 6 18" />
+              </svg>
             </button>
           </div>
 
@@ -132,6 +138,7 @@ import { ref, computed } from 'vue';
 import { WasteListing, TargetLaporan } from '../types';
 import { useWasteApp } from '../composables/useWasteApp';
 import { showToast } from '../composables/useToast';
+import { useModalDismiss } from '../composables/useModalDismiss';
 
 const props = defineProps<{
   listing?: WasteListing | null;
@@ -142,6 +149,8 @@ const props = defineProps<{
 }>();
 
 const emit = defineEmits(['close']);
+const isOpen = ref(true);
+useModalDismiss(isOpen, () => emit('close'));
 
 const { submitReport } = useWasteApp();
 

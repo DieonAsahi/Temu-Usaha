@@ -1,5 +1,5 @@
 <template>
-  <div class="fixed inset-0 z-50 overflow-y-auto bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4">
+  <div class="fixed inset-0 z-50 overflow-y-auto bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4" @click.self="emit('close')">
     <div
       class="bg-white rounded-3xl max-w-xl w-full max-h-[92vh] overflow-y-auto shadow-2xl border border-slate-100 flex flex-col"
     >
@@ -11,15 +11,18 @@
           </span>
           <span class="text-xs text-slate-400 font-semibold">•</span>
           <span class="text-xs font-bold text-emerald-800 flex items-center gap-1">
-            <span>📍</span>
             <span>{{ listing.jarak_teks || 'Dekat Anda' }}</span>
           </span>
         </div>
         <button
+          type="button"
+          aria-label="Tutup detail bahan"
           @click="$emit('close')"
           class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500 hover:text-slate-800 flex items-center justify-center text-sm font-bold transition"
         >
-          ✕
+          <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.75" aria-hidden="true">
+            <path stroke-linecap="round" d="m6 6 12 12M18 6 6 18" />
+          </svg>
         </button>
       </div>
 
@@ -35,7 +38,7 @@
             />
             <!-- Indikator Jarak -->
             <div class="absolute bottom-3 left-3 bg-slate-900/80 backdrop-blur px-3 py-1 rounded-xl text-white text-xs font-bold flex items-center gap-1.5">
-              <span>📍 Perkiraan Jarak:</span>
+              <span>Perkiraan Jarak:</span>
               <span class="text-emerald-300 font-black">{{ listing.jarak_teks || 'dekat' }}</span>
             </div>
           </div>
@@ -63,13 +66,13 @@
               v-if="listing.jenis_harga === 'gratis'"
               class="text-xs font-extrabold px-3 py-1 rounded-full bg-emerald-100 text-emerald-800"
             >
-              🎉 Gratis (Hibah Sisa)
+              Gratis (Hibah Sisa)
             </span>
             <span
               v-else-if="listing.jenis_harga === 'barter'"
               class="text-xs font-extrabold px-3 py-1 rounded-full bg-amber-100 text-amber-900"
             >
-              🔄 Skema Barter
+              Skema Barter
             </span>
             <span
               v-else
@@ -126,7 +129,7 @@
           >Buka lokasi di peta</a>
         </div>
 
-        <!-- Profil Pemasok & Tanda Kepercayaan (PRD) -->
+        <!-- Profil pemasok dan informasi kepercayaan -->
         <div class="p-4 bg-emerald-50/70 border border-emerald-200 rounded-2xl space-y-2">
           <div class="flex items-center justify-between gap-2">
             <div class="flex items-center gap-2.5">
@@ -149,11 +152,10 @@
               :class="[
                 'px-3 py-1.5 text-xs font-bold rounded-xl border transition flex items-center gap-1',
                 listing.is_following
-                  ? 'bg-amber-100 text-amber-900 border-amber-300'
+                  ? 'bg-amber-50 text-amber-900 border-amber-200'
                   : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-100'
               ]"
             >
-              <span>{{ listing.is_following ? '★' : '☆' }}</span>
               <span>{{ listing.is_following ? 'Mengikuti' : 'Ikuti Pemasok' }}</span>
             </button>
           </div>
@@ -203,9 +205,9 @@
           <!-- Tombol Hubungi via WhatsApp -->
           <button
             @click="handleContactWa"
-            class="w-full py-3.5 px-4 bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white font-black text-xs sm:text-sm rounded-2xl shadow-lg shadow-emerald-600/30 transition flex items-center justify-center gap-2"
+            class="w-full py-3.5 px-4 bg-[#065F46] hover:bg-[#064E3B] text-white font-bold text-xs sm:text-sm rounded-xl transition flex items-center justify-center gap-2"
           >
-            <span>💬 Hubungi via WhatsApp</span>
+            <span>Hubungi via WhatsApp</span>
             <span>({{ requestedQty }} {{ listing.satuan }})</span>
           </button>
 
@@ -218,7 +220,7 @@
               @click="$emit('open-report', listing)"
               class="text-xs text-red-600 hover:text-red-700 font-bold hover:underline flex items-center gap-1"
             >
-              <span>🚨 Laporkan Postingan</span>
+              <span>Laporkan Postingan</span>
             </button>
           </div>
         </div>
@@ -232,12 +234,15 @@ import { ref, computed } from 'vue';
 import { WasteListing } from '../types';
 import { useWasteApp } from '../composables/useWasteApp';
 import TrustBadge from './TrustBadge.vue';
+import { useModalDismiss } from '../composables/useModalDismiss';
 
 const props = defineProps<{
   listing: WasteListing;
 }>();
 
 const emit = defineEmits(['close', 'open-report']);
+const isOpen = ref(true);
+useModalDismiss(isOpen, () => emit('close'));
 
 const { contactSupplierViaWa, toggleFollowSupplier } = useWasteApp();
 

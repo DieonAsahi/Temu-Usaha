@@ -6,7 +6,6 @@
       class="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2 py-0.5 text-slate-700 border border-slate-200"
       :title="`Toko / Usaha: ${namaTokoProfesi}`"
     >
-      <span class="text-[11px]">🏪</span>
       <span class="font-bold">{{ namaTokoProfesi }}</span>
     </span>
 
@@ -14,9 +13,8 @@
     <span
       v-if="jumlahTransaksiSelesai !== undefined && jumlahTransaksiSelesai > 0"
       class="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-emerald-800 border border-emerald-200 font-bold"
-      title="Jumlah transaksi limbah yang berhasil diselesaikan"
+      title="Jumlah transaksi yang selesai"
     >
-      <span class="text-[11px]">🤝</span>
       <span>{{ jumlahTransaksiSelesai }} transaksi selesai</span>
     </span>
     <span
@@ -24,7 +22,6 @@
       class="inline-flex items-center gap-1 rounded-full bg-slate-50 px-2 py-0.5 text-slate-500 border border-slate-200 font-medium"
       title="Pengguna baru di platform"
     >
-      <span class="text-[11px]">🌱</span>
       <span>Pengguna baru</span>
     </span>
 
@@ -34,7 +31,6 @@
       class="inline-flex items-center gap-1 rounded-full bg-slate-50 px-2 py-0.5 text-slate-500 border border-slate-200 font-normal"
       :title="`Tanggal bergabung: ${formatDate(tanggalBergabung)}`"
     >
-      <span class="text-[10px]">🗓️</span>
       <span class="text-[11px]">Gabung {{ formatMonthYear(tanggalBergabung) }}</span>
     </span>
   </div>

@@ -1,7 +1,7 @@
 import { createClient } from '@supabase/supabase-js';
 
-const supabaseUrl = import.meta.env.SUPABASE_URL || '';
-const supabaseAnonKey = import.meta.env.SUPABASE_ANON_KEY || '';
+const supabaseUrl = import.meta.env.VITE_SUPABASE_URL || '';
+const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY || '';
 
 // Periksa apakah Supabase dikonfigurasi dengan URL & Key asli (bukan placeholder)
 export const isSupabaseConfigured = Boolean(
@@ -36,16 +36,17 @@ export function dataUrlToBlob(dataUrl: string): Blob {
 }
 
 /**
- * Unggah gambar (Blob atau Data URL) ke Supabase Storage bucket 'waste-images'
+ * Unggah gambar (Blob atau Data URL) ke Supabase Storage.
  * @param fileOrDataUrl Blob atau Base64 data URL gambar yang sudah dibersihkan EXIF di Canvas
  * @param path Lokasi penyimpanan, misal: 'listings/<userId>/<filename>.jpg' atau 'reports/<userId>/<filename>.jpg'
  */
-export async function uploadImageToWasteStorage(
+export async function uploadImageToStorage(
   fileOrDataUrl: Blob | string,
-  path: string
-): Promise<{ url: string | null; error: Error | null }> {
+  path: string,
+  bucket = 'catalog-images'
+): Promise<{ url: string | null; path: string | null; error: Error | null }> {
   if (!supabase) {
-    return { url: null, error: new Error('Supabase client belum dikonfigurasi.') };
+    return { url: null, path: null, error: new Error('Supabase client belum dikonfigurasi.') };
   }
   try {
     const blob = typeof fileOrDataUrl === 'string'
@@ -55,21 +56,24 @@ export async function uploadImageToWasteStorage(
     if (!blob) {
       // Jika string sudah merupakan URL publik
       if (typeof fileOrDataUrl === 'string' && fileOrDataUrl.startsWith('http')) {
-        return { url: fileOrDataUrl, error: null };
+        return { url: fileOrDataUrl, path: null, error: null };
       }
-      return { url: null, error: new Error('Format gambar tidak valid.') };
+      return { url: null, path: null, error: new Error('Format gambar tidak valid.') };
     }
 
-    const { data, error } = await supabase.storage.from('waste-images').upload(path, blob, {
+    const { data, error } = await supabase.storage.from(bucket).upload(path, blob, {
       contentType: blob.type || 'image/jpeg',
       upsert: true
     });
     if (error) {
-      return { url: null, error: new Error(error.message) };
+      return { url: null, path: null, error: new Error(error.message) };
     }
-    const { data: publicUrlData } = supabase.storage.from('waste-images').getPublicUrl(path);
-    return { url: publicUrlData.publicUrl, error: null };
+    if (bucket === 'report-evidence') {
+      return { url: null, path: data.path, error: null };
+    }
+    const { data: publicUrlData } = supabase.storage.from(bucket).getPublicUrl(data.path);
+    return { url: publicUrlData.publicUrl, path: data.path, error: null };
   } catch (err: any) {
-    return { url: null, error: err };
+    return { url: null, path: null, error: err };
   }
 }

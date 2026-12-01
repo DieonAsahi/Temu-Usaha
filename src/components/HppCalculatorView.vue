@@ -1,21 +1,18 @@
 <template>
   <div class="space-y-6 pb-16">
     <!-- Header Banner Kalkulator & Kamus -->
-    <div class="bg-gradient-to-r from-emerald-800 via-teal-800 to-slate-900 rounded-3xl p-5 sm:p-6 text-white shadow-sm relative overflow-hidden">
-      <div class="relative z-10 max-w-2xl space-y-2">
-        <div class="inline-flex items-center gap-1.5 bg-emerald-700/80 backdrop-blur px-3 py-1 rounded-full text-xs font-bold text-emerald-100 border border-emerald-500/40">
-          <span>🧮</span>
-          <span>Kalkulator HPP Non-AI & Ensiklopedia Sisa</span>
+    <div class="rounded-2xl border border-slate-200 bg-white p-5 sm:p-6">
+      <div class="max-w-2xl space-y-2">
+        <div class="text-xs font-bold text-emerald-800">
+          Kalkulator HPP & Panduan Bahan Sisa
         </div>
-        <h1 class="text-xl sm:text-2xl font-extrabold font-heading tracking-tight text-white">
-          Simulasi Efisiensi HPP & Kamus Sisa Usaha
+        <h1 class="text-xl sm:text-2xl font-extrabold font-heading tracking-tight text-slate-900">
+          Hitung Biaya Produksi Usaha
         </h1>
-        <p class="text-xs sm:text-sm text-emerald-100 leading-relaxed">
-          Kalkulasi murni deterministik untuk mengukur efisiensi penghematan biaya produksi UMKM jika beralih ke bahan baku sirkular lokal. Dilengkapi ensiklopedia pemanfaatan sisa bernilai ekonomi.
+        <p class="text-xs sm:text-sm text-slate-600 leading-relaxed">
+          Bandingkan biaya bahan baku dan temukan ide pemanfaatan bahan sisa yang tersedia dari mitra lokal.
         </p>
       </div>
-
-      <div class="absolute -right-8 -bottom-8 w-40 h-40 bg-emerald-500/20 rounded-full blur-2xl pointer-events-none"></div>
     </div>
 
     <!-- Sub-tab Switcher: Kalkulator HPP vs Kamus Sisa Usaha -->
@@ -26,11 +23,10 @@
         :class="[
           'text-xs font-bold px-4 py-2.5 rounded-xl transition min-h-[44px] flex items-center gap-2',
           activeSubSection === 'kalkulator'
-            ? 'bg-emerald-700 text-white shadow-sm'
+            ? 'bg-[#065F46] text-white'
             : 'text-slate-600 hover:bg-slate-100'
         ]"
       >
-        <span>🧮</span>
         <span>Kalkulator Efisiensi HPP</span>
       </button>
 
@@ -40,16 +36,15 @@
         :class="[
           'text-xs font-bold px-4 py-2.5 rounded-xl transition min-h-[44px] flex items-center gap-2',
           activeSubSection === 'kamus'
-            ? 'bg-emerald-700 text-white shadow-sm'
+            ? 'bg-[#065F46] text-white'
             : 'text-slate-600 hover:bg-slate-100'
         ]"
       >
-        <span>📖</span>
         <span>Kamus Sisa Usaha ({{ dictionary.length }})</span>
       </button>
     </div>
 
-    <!-- SEKSI 1: KALKULATOR HPP NON-AI -->
+    <!-- SEKSI 1: KALKULATOR HPP -->
     <div v-if="activeSubSection === 'kalkulator'" class="grid grid-cols-1 lg:grid-cols-12 gap-6">
       <!-- Form Input Formulasi -->
       <div class="lg:col-span-6 bg-white p-5 sm:p-6 rounded-3xl border border-slate-200 shadow-sm space-y-4">
@@ -152,46 +147,46 @@
       <!-- Hasil Perhitungan & Metrik Efisiensi -->
       <div class="lg:col-span-6 space-y-4">
         <!-- Kartu Utama Highlight Penghematan -->
-        <div class="bg-gradient-to-br from-emerald-900 to-teal-950 text-white p-5 sm:p-6 rounded-3xl shadow-sm space-y-4 border border-emerald-700/50">
+        <div class="rounded-2xl border border-slate-200 bg-white p-5 sm:p-6 text-slate-900 space-y-4">
           <div class="flex items-center justify-between">
-            <span class="text-xs font-bold text-emerald-200 bg-emerald-800/80 px-2.5 py-1 rounded-full">
-              ⚡ Hasil Perhitungan HPP
+            <span class="text-xs font-bold text-emerald-900 bg-emerald-50 border border-emerald-200 px-2.5 py-1 rounded-full">
+              Hasil Perhitungan HPP
             </span>
-            <span class="text-xs font-extrabold text-amber-300">
+            <span class="text-xs font-extrabold text-emerald-900">
                 Hemat {{ hematPersen }}%
             </span>
           </div>
 
           <div>
-            <p class="text-xs text-emerald-200">Penghematan Biaya per Bulan:</p>
-            <p class="text-2xl sm:text-3xl font-extrabold font-heading text-white mt-0.5">
+            <p class="text-xs text-slate-600">Penghematan Biaya per Bulan:</p>
+            <p class="text-2xl sm:text-3xl font-extrabold font-heading text-slate-900 mt-0.5">
               Rp {{ hematNominal.toLocaleString('id-ID') }}
             </p>
-            <p class="text-xs text-emerald-300 mt-1">
+            <p class="text-xs text-slate-600 mt-1">
               Setara penghematan <strong>Rp {{ (hematNominal * 12).toLocaleString('id-ID') }}</strong> per tahun.
             </p>
           </div>
 
           <!-- Perbandingan Bar Visual -->
-          <div class="space-y-2 pt-2 border-t border-emerald-800/60 text-xs">
+          <div class="space-y-2 pt-2 border-t border-slate-200 text-xs">
             <div>
               <div class="flex justify-between text-[11px] mb-1">
-                <span class="text-slate-300">Biaya Konvensional:</span>
+                <span class="text-slate-600">Biaya Konvensional:</span>
                 <span class="font-bold text-rose-300">Rp {{ biayaKonvensional.toLocaleString('id-ID') }}</span>
               </div>
-              <div class="w-full bg-slate-800/80 rounded-full h-2">
+              <div class="w-full bg-slate-200 rounded-full h-2">
                 <div class="bg-rose-500 h-2 rounded-full w-full"></div>
               </div>
             </div>
 
             <div>
               <div class="flex justify-between text-[11px] mb-1">
-                <span class="text-slate-300">Biaya dengan TemuUsaha:</span>
+                <span class="text-slate-600">Biaya dengan TemuUsaha:</span>
                 <span class="font-bold text-emerald-300">Rp {{ biayaSirkular.toLocaleString('id-ID') }}</span>
               </div>
-              <div class="w-full bg-slate-800/80 rounded-full h-2 overflow-hidden">
+              <div class="w-full bg-slate-200 rounded-full h-2 overflow-hidden">
                 <div
-                  class="bg-emerald-400 h-2 rounded-full transition-all duration-500"
+                  class="bg-[#065F46] h-2 rounded-full transition-all duration-500"
                   :style="{ width: `${biayaKonvensional > 0 ? Math.min(100, Math.round((biayaSirkular / biayaKonvensional) * 100)) : 0}%` }"
                 ></div>
               </div>
@@ -202,7 +197,6 @@
         <!-- Tips Efisiensi UMKM -->
         <div class="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200 shadow-sm space-y-2 text-xs">
           <h3 class="font-heading font-bold text-slate-800 text-sm flex items-center gap-1.5">
-            <span>💡</span>
             <span>Strategi Meningkatkan Margin Produk</span>
           </h3>
           <ul class="space-y-1.5 text-slate-600 list-disc list-inside leading-relaxed">
@@ -235,7 +229,9 @@
       <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm flex flex-col sm:flex-row gap-3 items-center justify-between">
         <div class="relative w-full sm:max-w-md">
           <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center text-slate-400 pointer-events-none">
-            🔍
+            <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.75" aria-hidden="true">
+              <circle cx="11" cy="11" r="7" /><path stroke-linecap="round" d="m20 20-4-4" />
+            </svg>
           </span>
           <input
             v-model="searchKamus"
@@ -284,7 +280,6 @@
             @click="$emit('search-material', item.istilah)"
             class="w-full text-xs font-bold text-emerald-700 hover:text-emerald-800 bg-emerald-50 hover:bg-emerald-100 py-2 px-3 rounded-xl min-h-[40px] flex items-center justify-center gap-1.5 transition"
           >
-            <span>🔍</span>
             <span>Cari Bahan Ini di Beranda</span>
           </button>
         </div>
@@ -326,7 +321,7 @@ const calcHargaSirkular = ref(6000);
 // Presets
 const presets = [
   {
-    label: '🍄 Baglog Jamur (Serbuk Kayu)',
+    label: 'Baglog Jamur (Serbuk Kayu)',
     nama: 'Serbuk Kayu Jati / Sengon Bersih',
     kebutuhan: 100,
     satuan: 'karung',
@@ -334,7 +329,7 @@ const presets = [
     sirkular: 6000
   },
   {
-    label: '🐟 Pakan Maggot (Sisa Sayur)',
+    label: 'Pakan Maggot (Sisa Sayur)',
     nama: 'Pakan Maggot BSF Alternatif Pur',
     kebutuhan: 80,
     satuan: 'kg',
@@ -342,7 +337,7 @@ const presets = [
     sirkular: 4000
   },
   {
-    label: '🧵 Kriya Anyam (Kain Perca)',
+    label: 'Kriya Anyam (Kain Perca)',
     nama: 'Kain Perca Katun Rayon Garmen',
     kebutuhan: 40,
     satuan: 'kg',
@@ -350,7 +345,7 @@ const presets = [
     sirkular: 12000
   },
   {
-    label: '☕ Lilin / Briket (Ampas Kopi)',
+    label: 'Lilin / Briket (Ampas Kopi)',
     nama: 'Ampas Kopi Seduhan untuk Briket',
     kebutuhan: 50,
     satuan: 'kg',
@@ -370,13 +365,15 @@ function applyPreset(p: typeof presets[0]) {
 const biayaKonvensional = computed(() => {
   const quantity = Number(calcKebutuhan.value);
   const price = Number(calcHargaKonvensional.value);
-  return Math.max(0, (Number.isFinite(quantity) ? quantity : 0) * (Number.isFinite(price) ? price : 0));
+  const total = (Number.isFinite(quantity) ? quantity : 0) * (Number.isFinite(price) ? price : 0);
+  return Number.isFinite(total) ? Math.max(0, total) : 0;
 });
 
 const biayaSirkular = computed(() => {
   const quantity = Number(calcKebutuhan.value);
   const price = Number(calcHargaSirkular.value);
-  return Math.max(0, (Number.isFinite(quantity) ? quantity : 0) * (Number.isFinite(price) ? price : 0));
+  const total = (Number.isFinite(quantity) ? quantity : 0) * (Number.isFinite(price) ? price : 0);
+  return Number.isFinite(total) ? Math.max(0, total) : 0;
 });
 
 const hematNominal = computed(() => {

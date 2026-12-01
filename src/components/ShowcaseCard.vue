@@ -10,9 +10,9 @@
       />
       <!-- Kategori Kreatif Badge -->
       <span
-        class="absolute top-2 left-2 bg-emerald-900/85 backdrop-blur text-emerald-100 border border-emerald-500/30 text-[11px] font-bold px-2.5 py-1 rounded-full shadow-sm"
+        class="absolute top-2 left-2 bg-white/95 text-slate-800 border border-slate-200 text-[11px] font-bold px-2.5 py-1 rounded-full"
       >
-        ✨ {{ product.kategori_kreatif }}
+        {{ product.kategori_kreatif }}
       </span>
 
       <!-- Status Habis jika ada -->
@@ -65,10 +65,10 @@
               @click="$emit('view-store', product.owner_slug || product.owner_id)"
               class="text-xs font-bold text-slate-800 hover:text-emerald-700 truncate block text-left transition"
             >
-              🏪 {{ product.owner_toko || product.owner_nama }}
+              {{ product.owner_toko || product.owner_nama }}
             </button>
             <p class="text-[11px] text-slate-500 flex items-center gap-1">
-              <span>✅ {{ product.owner_transaksi_selesai || 0 }} deal sukses</span>
+              <span>{{ product.owner_transaksi_selesai || 0 }} transaksi selesai</span>
             </p>
           </div>
 
@@ -90,15 +90,14 @@
           :href="whatsappOrderUrl"
           target="_blank"
           rel="noopener noreferrer"
-          class="w-full bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white font-bold text-sm py-2.5 px-4 rounded-xl min-h-[44px] flex items-center justify-center gap-2 shadow-sm transition"
+          class="w-full bg-[#065F46] hover:bg-[#064E3B] text-white font-bold text-sm py-2.5 px-4 rounded-xl min-h-[44px] flex items-center justify-center gap-2 transition"
         >
-          <span>💬</span>
           <span>Pesan via WhatsApp (Langsung)</span>
         </a>
         <p v-else class="rounded-xl bg-slate-50 p-3 text-center text-xs text-slate-500">Nomor WhatsApp toko belum tersedia.</p>
 
         <div class="flex items-center justify-between text-[11px] text-slate-400 px-1">
-          <span>100% Non-AI • Transaksi Terbuka</span>
+          <span>Hubungi penjual secara langsung</span>
           <button
             type="button"
             @click="$emit('report', product)"

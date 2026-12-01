@@ -1,33 +1,35 @@
 <template>
-  <div v-if="isOpen" class="fixed inset-0 z-50 overflow-y-auto bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4">
+  <div v-if="isOpen" class="fixed inset-0 z-50 overflow-y-auto bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4" @click.self="$emit('close')">
     <div
       class="bg-white rounded-3xl max-w-xl w-full max-h-[92vh] overflow-y-auto shadow-2xl border border-slate-100 flex flex-col"
     >
       <!-- Header Modal -->
       <div class="sticky top-0 z-10 bg-white/95 backdrop-blur px-5 py-3.5 border-b border-slate-100 flex items-center justify-between">
         <div>
-          <h2 class="text-base sm:text-lg font-black text-slate-900 flex items-center gap-1.5">
-            <span>🛡️</span>
-            <span>Syarat Penggunaan & Panduan Keamanan</span>
+          <h2 class="text-base sm:text-lg font-black text-slate-900">
+            Syarat Penggunaan & Panduan Keamanan
           </h2>
           <p class="text-[11px] text-slate-500 font-medium">
             Pedoman keselamatan, barang terlarang, dan batasan tanggung jawab
           </p>
         </div>
         <button
+          type="button"
+          aria-label="Tutup syarat penggunaan"
           @click="$emit('close')"
           class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500 hover:text-slate-800 flex items-center justify-center text-sm font-bold transition"
         >
-          ✕
+          <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.75" aria-hidden="true">
+            <path stroke-linecap="round" d="m6 6 12 12M18 6 6 18" />
+          </svg>
         </button>
       </div>
 
       <!-- Content -->
       <div class="p-5 space-y-4 text-xs text-slate-700 leading-relaxed font-medium">
-        <!-- 1. BARANG TERLARANG (DILARANG KERAS SESUAI PRD BARU) -->
+        <!-- 1. Barang terlarang -->
         <div class="p-4 bg-red-50 border border-red-200 rounded-2xl space-y-2">
           <div class="flex items-center gap-1.5 text-red-950 font-black text-sm">
-            <span>🚫</span>
             <span>Daftar Barang Terlarang (Dilarang Keras Diposting)</span>
           </div>
           <p class="text-red-900 text-[11px]">
@@ -45,7 +47,6 @@
         <!-- 2. BATASAN TANGGUNG JAWAB PLATFORM -->
         <div class="p-4 bg-amber-50 border border-amber-200 rounded-2xl space-y-2">
           <div class="flex items-center gap-1.5 text-amber-950 font-black text-sm">
-            <span>⚖️</span>
             <span>Batasan Tanggung Jawab Platform</span>
           </div>
           <ul class="list-disc list-inside space-y-1 text-amber-900 text-[11px] pl-1">
@@ -59,7 +60,6 @@
         <!-- 3. PANDUAN KESELAMATAN PERTEMUAN -->
         <div class="p-4 bg-slate-50 border border-slate-200 rounded-2xl space-y-2">
           <div class="flex items-center gap-1.5 text-slate-900 font-black text-sm">
-            <span>🤝</span>
             <span>Panduan Keselamatan Serah Terima Sisa</span>
           </div>
           <ul class="list-disc list-inside space-y-1 text-slate-600 text-[11px] pl-1">
@@ -73,17 +73,16 @@
         <!-- 4. KEBIJAKAN PRIVASI LOKASI (UU PDP) -->
         <div class="p-4 bg-emerald-50/70 border border-emerald-200 rounded-2xl space-y-1.5">
           <div class="flex items-center gap-1.5 text-emerald-950 font-black text-sm">
-            <span>🔒</span>
             <span>Privasi Lokasi (UU Perlindungan Data Pribadi)</span>
           </div>
           <p class="text-emerald-900 text-[11px] leading-relaxed">
-            Aplikasi menggeser koordinat GPS Anda secara tetap maksimal 1 km sebelum disimpan. Hanya titik acak tersebut yang tersimpan, sedangkan koordinat presisi dan alamat Anda tidak pernah disimpan atau ditampilkan kepada publik.
+            Lokasi yang terlihat oleh orang lain hanya perkiraan. Alamat dan posisi tepat Anda tidak ditampilkan kepada publik.
           </p>
         </div>
 
         <button
           @click="$emit('close')"
-          class="w-full py-3 bg-brand-600 hover:bg-brand-700 text-white font-extrabold text-xs rounded-xl shadow transition"
+          class="w-full py-3 bg-[#065F46] hover:bg-[#064E3B] text-white font-extrabold text-xs rounded-xl transition"
         >
           Saya Mengerti & Setuju dengan Aturan Platform
         </button>
@@ -93,9 +92,13 @@
 </template>
 
 <script setup lang="ts">
-defineProps<{
+import { toRef } from 'vue';
+import { useModalDismiss } from '../composables/useModalDismiss';
+
+const props = defineProps<{
   isOpen: boolean;
 }>();
 
-defineEmits(['close']);
+const emit = defineEmits(['close']);
+useModalDismiss(toRef(props, 'isOpen'), () => emit('close'));
 </script>

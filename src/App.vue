@@ -1,5 +1,5 @@
 <template>
-  <div class="min-h-screen bg-[#F8FAF7] flex flex-col font-sans text-slate-900 pb-24 md:pb-10">
+  <div class="min-h-screen bg-[#F8FAFC] flex flex-col font-sans text-slate-900 pb-24 md:pb-10">
     <!-- Header Aplikasi & Pengalih Rute -->
     <AppHeader
       :is-current-admin-route="currentPath === '/admin'"
@@ -49,47 +49,45 @@
 
     <!-- RUTE 3: / (Beranda TemuUsaha & Tab Navigasi) -->
     <main v-else class="flex-1 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 w-full py-4 space-y-4">
-      <!-- HERO BANNER UNTUK PENGUNJUNG TAMU (Sub-Tema 2 SDG 8) -->
+      <!-- Hero for visitors -->
       <div
         v-if="!isAuthenticated && currentTab === 'cari'"
-        class="bg-gradient-to-tr from-emerald-900 via-teal-950 to-slate-900 rounded-3xl p-6 sm:p-8 text-white shadow-xl relative overflow-hidden"
+        class="rounded-2xl border border-slate-200 bg-white p-6 sm:p-8"
       >
-        <div class="relative z-10 max-w-2xl space-y-3">
-          <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/20 border border-emerald-400/30 text-xs font-bold text-emerald-300">
-            <span>🌿</span> TemuUsaha • Sub-Tema 2, SDG 8 (100% Non-AI)
+        <div class="max-w-2xl space-y-3">
+          <div class="text-xs font-semibold tracking-wide text-emerald-800">
+            TemuUsaha
           </div>
 
-          <h2 class="text-2xl sm:text-3xl font-black leading-tight text-white font-heading">
-            Kolaborasi Bahan Baku Lokal & Ekspansi Pasar UMKM
+          <h2 class="text-2xl sm:text-3xl font-black leading-tight text-slate-900 font-heading">
+            Jejaring Bahan Baku & Pasar UMKM Lokal
           </h2>
 
-          <p class="text-xs sm:text-sm text-emerald-100 font-medium leading-relaxed">
-            Kembangkan usaha dengan HPP yang lebih efisien, perluas pasar karya melalui WhatsApp, dan hemat biaya logistik bersama UMKM lain. Bahan Sisa Layak Pakai menjadi salah satu pilihan pasokan lokal.
+          <p class="text-sm text-slate-600 font-medium leading-relaxed">
+            Temukan mitra usaha, dapatkan pasokan dari sekitar, dan kenalkan produk Anda kepada lebih banyak pelanggan.
           </p>
 
           <div class="pt-2 flex flex-wrap items-center gap-2.5">
             <button
               @click="isAuthModalOpen = true"
-              class="py-2.5 px-4 bg-emerald-500 hover:bg-emerald-600 active:scale-95 text-slate-950 font-black text-xs rounded-xl shadow-lg transition min-h-[44px]"
+              class="min-h-[44px] rounded-xl bg-[#065F46] px-4 py-2.5 text-sm font-bold text-white transition hover:bg-[#064E3B]"
             >
-              Masuk via OTP Email (Gratis)
+              Masuk atau Daftar
             </button>
             <button
               @click="currentTab = 'etalase'"
-              class="py-2.5 px-4 bg-amber-500 hover:bg-amber-600 active:scale-95 text-slate-950 font-bold text-xs rounded-xl shadow-md transition min-h-[44px]"
+              class="min-h-[44px] rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-800 transition hover:bg-slate-50"
             >
-              ✨ Lihat Etalase Karya
+              Lihat Etalase Karya
             </button>
             <button
               @click="currentTab = 'kalkulator-kamus'"
-              class="py-2.5 px-4 bg-white/10 hover:bg-white/20 text-white font-bold text-xs rounded-xl transition min-h-[44px]"
+              class="min-h-[44px] px-1 py-2 text-sm font-semibold text-emerald-800 underline-offset-4 hover:underline"
             >
-              🧮 Hitung Hemat HPP
+              Kalkulator HPP
             </button>
           </div>
         </div>
-
-        <div class="absolute -right-10 -bottom-10 w-48 h-48 bg-emerald-500/20 rounded-full blur-3xl pointer-events-none"></div>
       </div>
 
       <!-- 1. TAB: BAHAN BAKU & PETA (U6 - TANPA PETA, RADIUS SLIDER) -->
@@ -105,11 +103,11 @@
             <!-- Banner Privasi Geospasial Aman -->
             <div class="bg-white rounded-2xl p-4 border border-slate-200 text-xs text-slate-500 space-y-1.5 shadow-sm">
               <div class="font-extrabold text-slate-800 flex items-center justify-between">
-                <span class="flex items-center gap-1.5"><span>🛡️</span> Privasi Tanpa Kebocoran GPS</span>
+                <span>Privasi Lokasi</span>
                 <button @click="isHelpOpen = true" class="text-emerald-700 hover:underline font-bold">Rincian</button>
               </div>
               <p class="text-[11px] leading-relaxed">
-                TemuUsaha tidak menampilkan peta interaktif atau alamat presisi. Jarak dihitung di server antar titik acak tetap (maks 1 km) demi melindungi privasi tempat tinggal & workshop UMKM.
+                Lokasi tepat dan alamat usaha tidak ditampilkan. Informasi jarak hanya perkiraan untuk menjaga privasi Anda.
               </p>
             </div>
           </div>
@@ -127,7 +125,10 @@
                     placeholder="Cari bahan baku: ampas kopi, serbuk kayu, kain perca..."
                     class="w-full bg-slate-50 border border-slate-200 rounded-xl pl-9 pr-3 py-2 text-xs font-bold text-slate-800 outline-none focus:ring-2 focus:ring-emerald-600 min-h-[44px]"
                   />
-                  <span class="absolute left-3 top-3 text-slate-400 text-xs">🔍</span>
+                  <svg class="absolute left-3 top-3 h-4 w-4 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.75" aria-hidden="true">
+                    <circle cx="11" cy="11" r="7" />
+                    <path d="m20 20-4-4" />
+                  </svg>
                 </div>
 
                 <div class="flex items-center gap-1.5 shrink-0 w-full sm:w-auto justify-between sm:justify-end">
@@ -203,7 +204,6 @@
               v-else
               class="bg-white rounded-3xl p-8 text-center border border-slate-200 text-slate-500 space-y-2 shadow-sm"
             >
-              <div class="text-3xl">🔍</div>
               <div class="text-sm font-extrabold text-slate-800 font-heading">
                 Tidak ada bahan baku dalam radius {{ radiusKm }} km
               </div>
@@ -228,6 +228,7 @@
           :current-user-id="currentUser?.id || null"
           @view-store="handleViewStore"
           @open-add-product="handleOpenQuickPostWithTab('etalase')"
+          @edit-product="handleEditShowcaseProduct"
           @report-product="handleReportProduct"
           @update-status="handleShowcaseStatusChange"
           @delete-product="handleDeleteShowcaseProduct"
@@ -263,7 +264,7 @@
         <ActivityView @open-confirm="openConfirmDealModal" />
       </section>
 
-      <!-- 6. TAB: DAMPAK LINGKUNGAN (SDG 12 & 8) -->
+      <!-- 6. TAB: DAMPAK -->
       <section v-else-if="currentTab === 'dampak'">
         <ImpactDashboardView />
       </section>
@@ -289,14 +290,13 @@
 
     <div
       v-if="canInstall && !isPwaBannerDismissed"
-      class="md:hidden fixed bottom-20 left-3 right-3 z-40 flex items-center gap-3 rounded-2xl border border-amber-300 bg-amber-50 p-3 shadow-lg"
+      class="md:hidden fixed bottom-20 left-3 right-3 z-40 flex items-center gap-3 rounded-2xl border border-slate-200 bg-white p-3 shadow-sm"
     >
-      <span class="text-xl" aria-hidden="true">📲</span>
-      <p class="min-w-0 flex-1 text-xs font-semibold text-amber-950">Pasang TemuUsaha di layar utama</p>
+      <p class="min-w-0 flex-1 text-xs font-semibold text-slate-800">Pasang TemuUsaha di layar utama</p>
       <button
         type="button"
         @click="promptInstall"
-        class="min-h-9 rounded-lg bg-amber-500 px-3 text-xs font-black text-amber-950 hover:bg-amber-400"
+        class="min-h-9 rounded-lg bg-[#065F46] px-3 text-xs font-bold text-white hover:bg-[#064E3B]"
       >
         Pasang
       </button>
@@ -304,9 +304,11 @@
         type="button"
         @click="dismissPwaBanner"
         aria-label="Tutup banner pemasangan"
-        class="min-h-9 min-w-9 rounded-lg text-sm font-bold text-slate-600 hover:bg-amber-100"
+        class="min-h-9 min-w-9 rounded-lg text-sm font-bold text-slate-600 hover:bg-slate-100"
       >
-        ✕
+        <svg class="mx-auto h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.75" aria-hidden="true">
+          <path stroke-linecap="round" d="m6 6 12 12M18 6 6 18" />
+        </svg>
       </button>
     </div>
 
@@ -323,7 +325,8 @@
     <QuickPostModal
       v-if="isQuickPostOpen"
       :initial-mode="quickPostInitialMode"
-      @close="isQuickPostOpen = false"
+      :edit-product="selectedShowcaseProduct"
+      @close="isQuickPostOpen = false; selectedShowcaseProduct = null"
       @created="onListingCreated"
     />
 
@@ -355,8 +358,9 @@
 
     <!-- Modal Pengaturan Akun & 3 Slot Lokasi (UU PDP) -->
     <UserSettingsModal
-      v-if="isSettingsOpen"
-      @close="isSettingsOpen = false"
+      v-if="isSettingsOpen || isProfileModalOpen"
+      :onboarding="isProfileModalOpen"
+      @close="isSettingsOpen = false; isProfileModalOpen = false"
       @profile-updated="handleProfileUpdated"
     />
     <AppToast />
@@ -409,6 +413,7 @@ const {
   selectedPriceType,
   sortBy,
   isAuthModalOpen,
+  isProfileModalOpen,
   requireAuth,
   completedContextualAction,
   loginAs,
@@ -438,6 +443,7 @@ const currentTab = ref<string>('cari');
 const isPwaBannerDismissed = ref(false);
 const { canInstall, promptInstall } = usePwaInstall();
 const quickPostInitialMode = ref<'bahan' | 'etalase'>('bahan');
+const selectedShowcaseProduct = ref<ShowcaseProduct | null>(null);
 
 // Paginasi
 const displayLimit = ref(10);
@@ -575,6 +581,7 @@ function openListingDetail(listing: WasteListing) {
 
 function handleOpenQuickPost() {
   if (requireAuth('mengunggah postingan', { type: 'open_post', payload: { mode: 'bahan' } })) {
+    selectedShowcaseProduct.value = null;
     quickPostInitialMode.value = 'bahan';
     isQuickPostOpen.value = true;
   }
@@ -582,9 +589,17 @@ function handleOpenQuickPost() {
 
 function handleOpenQuickPostWithTab(mode: 'bahan' | 'etalase') {
   if (requireAuth('mengunggah produk karya', { type: 'open_post', payload: { mode } })) {
+    selectedShowcaseProduct.value = null;
     quickPostInitialMode.value = mode;
     isQuickPostOpen.value = true;
   }
+}
+
+function handleEditShowcaseProduct(product: ShowcaseProduct) {
+  if (!requireAuth('mengubah produk etalase')) return;
+  selectedShowcaseProduct.value = product;
+  quickPostInitialMode.value = 'etalase';
+  isQuickPostOpen.value = true;
 }
 
 function openConfirmDealModal(deal: Deal) {
@@ -656,6 +671,7 @@ watch(completedContextualAction, (action) => {
   if (!action) return;
   if (action.type === 'open_post') {
     const payload = action.payload as { mode?: 'bahan' | 'etalase' } | undefined;
+    selectedShowcaseProduct.value = null;
     quickPostInitialMode.value = payload?.mode || 'bahan';
     isQuickPostOpen.value = true;
   } else if (action.type === 'open_report') {

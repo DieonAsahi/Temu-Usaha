@@ -1,6 +1,6 @@
 <template>
   <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm mb-3">
-    <!-- Header Jarak & GPS -->
+    <!-- Search radius -->
     <div class="flex items-center justify-between gap-2 mb-2">
       <div>
         <label class="text-xs font-bold uppercase tracking-wider text-slate-500">
@@ -16,12 +16,12 @@
         </div>
       </div>
 
-      <!-- Tombol Ambil GPS Saat Ini (Sekali Baca Saja) -->
+      <!-- Use current location -->
       <button
         @click="handleDetectGps"
         :disabled="isLocating"
         class="inline-flex items-center gap-1.5 px-3 py-2 bg-slate-100 hover:bg-slate-200 active:bg-slate-300 text-slate-700 text-xs font-bold rounded-xl transition disabled:opacity-60"
-        title="Ambil lokasi GPS perangkat sekali untuk menentukan acuan jarak"
+        title="Gunakan lokasi perangkat untuk memperkirakan jarak"
       >
         <svg v-if="!isLocating" class="w-4 h-4 text-brand-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
           <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
@@ -31,7 +31,7 @@
           <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
           <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z"></path>
         </svg>
-        <span>{{ isLocating ? 'Membaca GPS...' : 'Gunakan GPS' }}</span>
+        <span>{{ isLocating ? 'Membaca lokasi...' : 'Gunakan lokasi saya' }}</span>
       </button>
     </div>
 
@@ -80,8 +80,7 @@
 
     <!-- Info Privasi Jarak -->
     <div class="mt-3 p-2.5 bg-slate-50 border border-slate-200 rounded-xl text-[11px] text-slate-500 flex items-center gap-2">
-      <span class="text-sm">🛡️</span>
-      <span>Jarak antar-pengguna hanya perkiraan (~1 km). Lokasi fisik dan alamat tidak pernah disimpan atau ditampilkan.</span>
+      <span>Jarak antar-pengguna hanya perkiraan. Lokasi dan alamat tepat Anda tidak ditampilkan.</span>
     </div>
   </div>
 </template>
@@ -119,12 +118,16 @@ function applyRadiusInput() {
 }
 
 watch(radiusKm, (value) => {
+  if (!Number.isInteger(value) || value < 1 || value > 100) {
+    radiusKm.value = Number.isFinite(value) ? Math.min(100, Math.max(1, Math.round(value))) : 10;
+    return;
+  }
   radiusInput.value = String(value);
 });
 
 async function handleDetectGps() {
   if (!navigator.geolocation) {
-    showToast('Perangkat Anda tidak mendukung fitur deteksi GPS.');
+    showToast('Perangkat Anda tidak mendukung penggunaan lokasi.');
     return;
   }
   isLocating.value = true;
@@ -136,11 +139,11 @@ async function handleDetectGps() {
         lng: pos.coords.longitude
       };
       isLocating.value = false;
-      showToast('Lokasi acuan pencarian berhasil disesuaikan dengan GPS perangkat Anda.');
+      showToast('Lokasi pencarian berhasil diperbarui.');
     },
-    (err) => {
+    () => {
       isLocating.value = false;
-      showToast('Tidak dapat membaca GPS: ' + (err.message || 'Izin lokasi belum diberikan.'));
+      showToast('Lokasi tidak dapat diakses. Periksa izin lokasi perangkat dan coba lagi.');
     },
     { enableHighAccuracy: true, timeout: 10000 }
   );

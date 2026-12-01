@@ -3,9 +3,9 @@
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-2.5 flex items-center justify-between gap-2">
       <!-- 1. Logo & Branding -->
       <div class="flex items-center gap-2.5 cursor-pointer shrink-0" @click="$emit('navigate-home')">
-        <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-emerald-700 to-teal-500 flex items-center justify-center text-white shadow-md shadow-emerald-700/20">
-          <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+        <div class="w-10 h-10 rounded-xl bg-[#065F46] flex items-center justify-center text-white">
+          <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.75" aria-hidden="true">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
           </svg>
         </div>
         <div>
@@ -13,9 +13,6 @@
             <h1 class="text-base sm:text-lg font-black text-slate-900 leading-tight font-heading">
               TemuUsaha
             </h1>
-            <span class="inline-block text-[10px] font-black uppercase tracking-wider bg-emerald-100 text-emerald-800 px-1.5 py-0.5 rounded">
-              SDG 8
-            </span>
           </div>
           <p class="text-[11px] text-slate-500 font-medium leading-none mt-0.5 hidden sm:block lg:hidden">
             {{ isCurrentAdminRoute ? 'Panel Pengawas /admin' : 'Kolaborasi Bahan Baku & Pasar UMKM' }}
@@ -30,7 +27,6 @@
           @click="$emit('navigate-directory')"
           class="px-1 py-1.5 rounded-xl text-[11px] xl:text-xs 2xl:text-[13px] font-bold transition flex items-center gap-1 min-h-[36px] whitespace-nowrap text-slate-600 hover:text-slate-900 hover:bg-white/60"
         >
-          <span>🏪</span>
           <span>List UMKM</span>
         </button>
         <!-- 1. Bahan Baku -->
@@ -43,7 +39,6 @@
               : 'text-slate-600 hover:text-slate-900 hover:bg-white/60'
           ]"
         >
-          <span>📦</span>
           <span>Bahan Baku</span>
         </button>
 
@@ -57,7 +52,6 @@
               : 'text-slate-600 hover:text-slate-900 hover:bg-white/60'
           ]"
         >
-          <span>✨</span>
           <span>Etalase Karya</span>
         </button>
 
@@ -71,7 +65,6 @@
               : 'text-slate-600 hover:text-slate-900 hover:bg-white/60'
           ]"
         >
-          <span>🚚</span>
           <span>Patungan</span>
         </button>
 
@@ -85,7 +78,6 @@
               : 'text-slate-600 hover:text-slate-900 hover:bg-white/60'
           ]"
         >
-          <span>🧮</span>
           <span>Hitung HPP & Kamus</span>
         </button>
 
@@ -102,7 +94,6 @@
               : 'text-slate-600 hover:text-slate-900 hover:bg-white/60'
           ]"
         >
-          <span>🔔</span>
           <span class="hidden 2xl:inline">Aktivitas</span>
           <span
             v-if="unreadNotificationsCount > 0"
@@ -122,7 +113,6 @@
               : 'text-slate-600 hover:text-slate-900 hover:bg-white/60'
           ]"
         >
-          <span>🌱</span>
           <span>Dampak</span>
         </button>
 
@@ -139,7 +129,6 @@
               : 'text-slate-600 hover:text-slate-900 hover:bg-white/60'
           ]"
         >
-          <span>👤</span>
           <span class="hidden 2xl:inline">Akun</span>
         </button>
       </nav>
@@ -149,7 +138,7 @@
         <button
           type="button"
           @click="$emit('navigate-directory')"
-          class="hidden sm:inline-flex min-h-[38px] items-center rounded-xl border border-emerald-200 bg-emerald-50 px-3 text-xs font-bold text-emerald-900 hover:bg-emerald-100 lg:hidden"
+          class="hidden sm:inline-flex min-h-[38px] items-center rounded-xl border border-slate-300 bg-white px-3 text-xs font-bold text-slate-800 hover:bg-slate-50 lg:hidden"
         >
           Direktori UMKM
         </button>
@@ -168,10 +157,9 @@
         <button
           v-if="(isAdmin || isDemoMode) && !isCurrentAdminRoute"
           @click="$emit('navigate-admin')"
-          class="px-2.5 py-1.5 text-xs font-black bg-slate-900 hover:bg-slate-800 text-white rounded-xl shadow-sm flex items-center gap-1 transition"
+          class="px-1.5 sm:px-2.5 py-1.5 text-xs font-black bg-slate-900 hover:bg-slate-800 text-white rounded-xl shadow-sm flex items-center gap-1 transition"
           title="Panel Pengawas & Moderasi /admin"
         >
-          <span>🛡️</span>
           <span>/admin</span>
         </button>
 
@@ -188,11 +176,10 @@
         <div v-else class="flex items-center gap-1.5">
           <button
             @click="$emit('open-settings')"
-            class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 border border-slate-200 text-slate-800 text-xs font-bold transition"
+            class="flex items-center gap-1.5 px-1.5 sm:px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 border border-slate-200 text-slate-800 text-xs font-bold transition"
             title="Pengaturan Akun & 3 Slot Lokasi"
           >
-            <span>🏪</span>
-            <span class="max-w-[64px] truncate">
+            <span class="max-w-[50px] sm:max-w-[64px] truncate">
               {{ currentUser?.nama_tampilan || 'Profil' }}
             </span>
           </button>
@@ -217,8 +204,8 @@
     >
       <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2 text-[11px] font-bold text-slate-600">
         <span class="flex items-center gap-1.5">
-          <span class="w-2 h-2 rounded-full bg-amber-500 animate-pulse"></span>
-          <span>Simulasi Peran Demo (PRD Baru):</span>
+          <span class="w-2 h-2 rounded-full bg-slate-400"></span>
+          <span>Mode demo:</span>
         </span>
         <div class="flex items-center gap-1.5">
           <button
@@ -234,7 +221,7 @@
             @click="handleSwitchRole('pengguna')"
             :class="[
               'px-2 py-0.5 rounded-lg text-xs font-semibold transition',
-              isAuthenticated && !isAdmin && currentUser?.status_akun === 'aktif' ? 'bg-brand-600 text-white shadow-sm' : 'bg-white border border-slate-200 text-slate-600 hover:bg-slate-100'
+              isAuthenticated && !isAdmin && currentUser?.status_akun === 'aktif' ? 'bg-[#065F46] text-white shadow-sm' : 'bg-white border border-slate-200 text-slate-600 hover:bg-slate-100'
             ]"
           >
             Pengguna
@@ -243,7 +230,7 @@
             @click="handleSwitchRole('admin')"
             :class="[
               'px-2 py-0.5 rounded-lg text-xs font-semibold transition',
-              isAdmin ? 'bg-indigo-700 text-white shadow-sm' : 'bg-white border border-slate-200 text-slate-600 hover:bg-slate-100'
+              isAdmin ? 'bg-slate-800 text-white shadow-sm' : 'bg-white border border-slate-200 text-slate-600 hover:bg-slate-100'
             ]"
           >
             Admin (/admin)
