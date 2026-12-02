@@ -81,7 +81,7 @@
           </div>
 
           <h2 class="text-2xl sm:text-3xl font-black leading-tight text-slate-900 font-heading">
-            Jejaring Bahan Sisa & Pasar UMKM Lokal
+            Katalog & Kolaborasi UMKM Lokal
           </h2>
 
           <p class="text-sm text-slate-600 font-medium leading-relaxed">
@@ -96,10 +96,10 @@
               Masuk atau Daftar
             </button>
             <button
-              @click="currentTab = 'etalase'"
+              @click="currentTab = 'cari'"
               class="min-h-[44px] rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-800 transition hover:bg-slate-50"
             >
-              Lihat Produk
+              Jelajahi Katalog
             </button>
             <button
               @click="currentTab = 'kalkulator-kamus'"
@@ -111,7 +111,7 @@
         </div>
       </div>
 
-      <!-- 1. TAB: BAHAN SISA & PENCARIAN RADIUS -->
+      <!-- KATALOG TERPADU & PENCARIAN RADIUS -->
       <section v-if="currentTab === 'cari'">
         <div class="lg:grid lg:grid-cols-12 lg:gap-6 items-start space-y-4 lg:space-y-0">
           <!-- Kolom Kiri Desktop: Pengatur Radius Slider (0-100 km) & Panduan Privasi -->
@@ -133,7 +133,7 @@
             </div>
           </div>
 
-          <!-- Kolom Kanan Desktop: Filter & Daftar Bahan Sisa -->
+          <!-- Kolom Kanan Desktop: Filter & Daftar Katalog -->
           <div class="lg:col-span-8 space-y-3">
             <!-- Filter Bar: Kata Kunci, Kategori, Harga, Urutkan -->
             <div class="bg-white rounded-2xl p-3.5 border border-slate-200 shadow-sm space-y-2.5">
@@ -143,7 +143,7 @@
                   <input
                     type="text"
                     v-model="searchQuery"
-                    placeholder="Cari bahan sisa: ampas kopi, serbuk kayu, kain perca..."
+                    placeholder="Cari bahan, kemasan, produk kuliner, fesyen, atau kerajinan..."
                     class="w-full bg-slate-50 border border-slate-200 rounded-xl pl-9 pr-3 py-2 text-xs font-bold text-slate-800 outline-none focus:ring-2 focus:ring-emerald-600 min-h-[44px]"
                   />
                   <svg class="absolute left-3 top-3 h-4 w-4 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.75" aria-hidden="true">
@@ -171,13 +171,13 @@
                   v-model="selectedCategoryId"
                   class="w-full bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1.5 text-xs font-bold text-slate-800 outline-none min-h-[40px]"
                 >
-                  <option value="semua">Semua Kategori Bahan Sisa</option>
+                  <option value="semua">Semua Bahan Baku Usaha</option>
                   <option
                     v-for="cat in allowedCategories"
                     :key="cat.id"
                     :value="cat.id"
                   >
-                    {{ cat.nama }} ({{ cat.masa_tayang_jam }} jam)
+                    {{ cat.nama }}
                   </option>
                 </select>
 
@@ -196,7 +196,7 @@
 
             <!-- Total Temuan -->
             <div class="flex items-center justify-between text-xs font-bold text-slate-500 px-1">
-              <span>Menampilkan {{ filteredListings.length }} pasokan bahan sisa</span>
+              <span>Menampilkan {{ filteredListings.length }} pasokan lokal</span>
               <span class="text-slate-600">Radius: {{ radiusKm }} km</span>
             </div>
 
@@ -226,7 +226,7 @@
               class="bg-white rounded-3xl p-8 text-center border border-slate-200 text-slate-500 space-y-2 shadow-sm"
             >
               <div class="text-sm font-extrabold text-slate-800 font-heading">
-                Tidak ada bahan sisa dalam radius {{ radiusKm }} km
+                Tidak ada pasokan dalam radius {{ radiusKm }} km
               </div>
               <p class="text-xs text-slate-400 max-w-sm mx-auto">
                 Coba perlebar radius pencarian menjadi 25 km atau 50 km, atau ubah filter kategori di atas.
@@ -240,22 +240,20 @@
             </div>
           </div>
         </div>
-      </section>
-
-      <!-- 2. TAB: PRODUK UMKM -->
-      <section v-else-if="currentTab === 'etalase'">
-        <ShowcaseView
-          :products="showcaseProducts"
-          :current-user-id="currentUser?.id || null"
-          @view-store="handleViewStore"
-          @open-add-product="handleOpenQuickPostWithTab('etalase')"
-          @contact-product="handleProductChat"
-          @share-product="openProductShare"
-          @edit-product="handleEditShowcaseProduct"
-          @report-product="handleReportProduct"
-          @update-status="handleShowcaseStatusChange"
-          @delete-product="handleDeleteShowcaseProduct"
-        />
+        <div class="mt-6 border-t border-slate-200 pt-6">
+          <ShowcaseView
+            :products="showcaseProducts"
+            :current-user-id="currentUser?.id || null"
+            @view-store="handleViewStore"
+            @open-add-product="handleOpenQuickPostWithTab"
+            @contact-product="handleProductChat"
+            @share-product="openProductShare"
+            @edit-product="handleEditShowcaseProduct"
+            @report-product="handleReportProduct"
+            @update-status="handleShowcaseStatusChange"
+            @delete-product="handleDeleteShowcaseProduct"
+          />
+        </div>
       </section>
 
       <!-- 3. TAB: PESAN -->
@@ -364,10 +362,9 @@
       @open-report="openReportModal"
     />
 
-    <!-- Modal form posting bahan sisa atau produk -->
+    <!-- Modal form katalog -->
     <QuickPostModal
       v-if="isQuickPostOpen"
-      :initial-mode="quickPostInitialMode"
       :edit-product="selectedShowcaseProduct"
       @close="isQuickPostOpen = false; selectedShowcaseProduct = null"
       @created="onListingCreated"
@@ -430,7 +427,8 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted, watch } from 'vue';
+import { ref, computed, defineAsyncComponent, onMounted, watch } from 'vue';
+import { mapSafeErrorMessage } from './lib/safeError';
 import { WasteListing, Deal, ShowcaseProduct, TargetLaporan, StatusShowcase, ChatRoom } from './types';
 import { useWasteApp } from './composables/useWasteApp';
 import { useAppRouter } from './composables/useAppRouter';
@@ -450,7 +448,7 @@ import UserSettingsModal from './components/UserSettingsModal.vue';
 import ActivityView from './components/ActivityView.vue';
 import ImpactDashboardView from './components/ImpactDashboardView.vue';
 import AccountView from './components/AccountView.vue';
-import AdminDashboard from './components/admin/AdminDashboard.vue';
+const AdminDashboard = defineAsyncComponent(() => import('./components/admin/AdminDashboard.vue'));
 import ShowcaseView from './components/ShowcaseView.vue';
 import GroupPickupsView from './components/GroupPickupsView.vue';
 import CashbookView from './components/CashbookView.vue';
@@ -483,7 +481,6 @@ const {
   isProfileModalOpen,
   requireAuth,
   completedContextualAction,
-  loginAs,
   showcaseProducts,
   groupPickups,
   joinGroupPickup,
@@ -509,9 +506,7 @@ const {
 const currentTab = ref<string>('cari');
 const isPwaBannerDismissed = ref(false);
 const { canInstall, promptInstall } = usePwaInstall();
-const showBackendConfigWarning = import.meta.env.VITE_DEMO_MODE !== 'true'
-  && (!import.meta.env.VITE_SUPABASE_URL || !import.meta.env.VITE_SUPABASE_ANON_KEY);
-const quickPostInitialMode = ref<'bahan' | 'etalase'>('bahan');
+const showBackendConfigWarning = !import.meta.env.SUPABASE_URL || !import.meta.env.SUPABASE_ANON_KEY;
 const selectedShowcaseProduct = ref<ShowcaseProduct | null>(null);
 const activeChatRoom = ref<ChatRoom | null>(null);
 const activeChatName = ref('');
@@ -608,10 +603,6 @@ onMounted(() => {
 
   if (typeof window !== 'undefined' && window.location.pathname.startsWith('/admin')) {
     currentPath.value = '/admin';
-    const isDemo = typeof import.meta !== 'undefined' && import.meta.env?.VITE_DEMO_MODE === 'true';
-    if (isDemo && (!currentUser.value || currentUser.value.peran_sistem !== 'admin')) {
-      loginAs('admin');
-    }
   }
 });
 
@@ -632,10 +623,6 @@ function handleTabClick(tab: string) {
 }
 
 function handleGoAdmin() {
-  const isDemo = typeof import.meta !== 'undefined' && import.meta.env?.VITE_DEMO_MODE === 'true';
-  if (isDemo && (!currentUser.value || currentUser.value.peran_sistem !== 'admin')) {
-    loginAs('admin');
-  }
   navigateTo('/admin', currentUser.value);
 }
 
@@ -659,15 +646,13 @@ function openListingDetail(listing: WasteListing) {
 function handleOpenQuickPost() {
   if (requireAuth('mengunggah postingan', { type: 'open_post', payload: { mode: 'bahan' } })) {
     selectedShowcaseProduct.value = null;
-    quickPostInitialMode.value = 'bahan';
     isQuickPostOpen.value = true;
   }
 }
 
-function handleOpenQuickPostWithTab(mode: 'bahan' | 'etalase') {
-  if (requireAuth('mengunggah produk karya', { type: 'open_post', payload: { mode } })) {
+function handleOpenQuickPostWithTab() {
+  if (requireAuth('mengunggah item katalog', { type: 'open_post' })) {
     selectedShowcaseProduct.value = null;
-    quickPostInitialMode.value = mode;
     isQuickPostOpen.value = true;
   }
 }
@@ -688,7 +673,7 @@ async function openDirectChat(otherUserId: string, context: { listingId?: string
     activeChatSellerId.value = otherUserId;
     activeChatInitialMessage.value = sendImmediately ? '' : initialMessage;
   } catch (error) {
-    showToast(error instanceof Error ? error.message : 'Ruang chat gagal dibuka.', 'error');
+    showToast(mapSafeErrorMessage(error, 'Ruang chat belum dapat dibuka.'), 'error');
   }
 }
 
@@ -759,7 +744,6 @@ function closeChat() {
 function handleEditShowcaseProduct(product: ShowcaseProduct) {
   if (!requireAuth('mengubah produk etalase')) return;
   selectedShowcaseProduct.value = product;
-  quickPostInitialMode.value = 'etalase';
   isQuickPostOpen.value = true;
 }
 
@@ -815,20 +799,12 @@ async function handleCreateKloter(payload: any) {
   }
 }
 
-function onListingCreated() {
-  if (quickPostInitialMode.value === 'etalase') {
-    currentTab.value = 'etalase';
-  } else {
-    currentTab.value = 'cari';
-  }
-}
+function onListingCreated() { currentTab.value = 'cari'; }
 
 watch(completedContextualAction, (action) => {
   if (!action) return;
   if (action.type === 'open_post') {
-    const payload = action.payload as { mode?: 'bahan' | 'etalase' } | undefined;
     selectedShowcaseProduct.value = null;
-    quickPostInitialMode.value = payload?.mode || 'bahan';
     isQuickPostOpen.value = true;
   } else if (action.type === 'open_report') {
     const payload = action.payload as { type: TargetLaporan; id: string; title: string } | undefined;

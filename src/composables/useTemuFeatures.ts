@@ -12,8 +12,8 @@ import {
   UserProfile
 } from '../types';
 import { isSupabaseConfigured, supabase } from '../lib/supabase';
+import { mapSafeErrorMessage } from '../lib/safeError';
 
-const demoMode = import.meta.env.VITE_DEMO_MODE === 'true';
 const groups = ref<CommunityGroup[]>([]);
 const members = ref<CommunityMember[]>([]);
 const groupBuys = ref<CommunityGroupBuy[]>([]);
@@ -23,27 +23,6 @@ const chatMessages = ref<ChatMessage[]>([]);
 const directRooms = ref<ChatRoom[]>([]);
 let activeRoomId = '';
 let realtimeChannel: ReturnType<NonNullable<typeof supabase>['channel']> | null = null;
-
-function storageRead<T>(key: string, fallback: T): T {
-  if (typeof localStorage === 'undefined') return fallback;
-  const raw = localStorage.getItem(key);
-  return raw ? JSON.parse(raw) as T : fallback;
-}
-
-function storageWrite<T>(key: string, value: T) {
-  if (typeof localStorage === 'undefined') return;
-  localStorage.setItem(key, JSON.stringify(value));
-}
-
-function demoKey(name: string, userId?: string) {
-  return `temuusaha:${name}:${userId || 'public'}`;
-}
-
-function createId() {
-  return typeof crypto !== 'undefined' && 'randomUUID' in crypto
-    ? crypto.randomUUID()
-    : `local-${Date.now()}-${Math.random().toString(16).slice(2)}`;
-}
 
 function finiteNumber(value: unknown) {
   const parsed = Number(value);
@@ -76,14 +55,10 @@ export function useTemuFeatures() {
   });
 
   async function loadCashbook(user: UserProfile) {
-    if (demoMode) {
-      cashbookEntries.value = storageRead(demoKey('cashbook', user.id), []);
-      return cashbookEntries.value;
-    }
     if (!isSupabaseConfigured || !supabase) throw new Error('Supabase belum dikonfigurasi untuk buku kas.');
     const { data, error } = await supabase.from('cashbook_entries').select('*')
       .eq('user_id', user.id).order('entry_date', { ascending: false });
-    if (error) throw new Error(error.message);
+    if (error) throw new Error(mapSafeErrorMessage(error, 'Buku kas belum dapat dimuat.'));
     cashbookEntries.value = (data || []).map((entry) => ({
       ...entry,
       amount: finiteNumber(entry.amount),
@@ -100,56 +75,48 @@ export function useTemuFeatures() {
     if (!payload.title.trim() || !Number.isFinite(amount) || amount < 0 || !Number.isFinite(units) || units < 0) {
       throw new Error('Isi nama transaksi, nominal, dan jumlah unit dengan nilai yang valid.');
     }
-    const entry: CashbookEntry = {
-      id: createId(),
+    if (!isSupabaseConfigured || !supabase) throw new Error('Supabase belum dikonfigurasi untuk buku kas.');
+    const { data, error } = await supabase.from('cashbook_entries').insert({
       user_id: user.id,
       entry_type: payload.entry_type,
       title: payload.title.trim(),
       amount,
       units_produced: units,
       entry_date: payload.entry_date || new Date().toISOString().slice(0, 10)
-    };
-    if (demoMode) {
-      cashbookEntries.value.unshift(entry);
-      storageWrite(demoKey('cashbook', user.id), cashbookEntries.value);
-      return;
-    }
-    if (!isSupabaseConfigured || !supabase) throw new Error('Supabase belum dikonfigurasi untuk buku kas.');
-    const { data, error } = await supabase.from('cashbook_entries').insert({
-      user_id: user.id,
-      entry_type: entry.entry_type,
-      title: entry.title,
-      amount: entry.amount,
-      units_produced: entry.units_produced,
-      entry_date: entry.entry_date
     }).select('*').single();
-    if (error) throw new Error(error.message);
+    if (error) throw new Error(mapSafeErrorMessage(error, 'Catatan buku kas belum dapat disimpan.'));
     cashbookEntries.value.unshift(data);
   }
 
   async function deleteCashbookEntry(user: UserProfile, entryId: string) {
-    if (demoMode) {
-      cashbookEntries.value = cashbookEntries.value.filter((entry) => entry.id !== entryId);
-      storageWrite(demoKey('cashbook', user.id), cashbookEntries.value);
-      return;
-    }
     if (!isSupabaseConfigured || !supabase) throw new Error('Supabase belum dikonfigurasi untuk buku kas.');
     const { error } = await supabase.from('cashbook_entries').delete().eq('user_id', user.id).eq('id', entryId);
-    if (error) throw new Error(error.message);
+    if (error) throw new Error(mapSafeErrorMessage(error, 'Catatan buku kas belum dapat dihapus.'));
     cashbookEntries.value = cashbookEntries.value.filter((entry) => entry.id !== entryId);
   }
 
-  async function loadCommunities(user?: UserProfile) {
-    if (demoMode) {
-      groups.value = storageRead(demoKey('communities'), []);
-      members.value = storageRead(demoKey('community-members'), []);
-      groupBuys.value = storageRead(demoKey('group-buys'), []);
-      groupBuyItems.value = storageRead(demoKey('group-buy-items'), []);
-      return;
+  async function updateCashbookEntry(user: UserProfile, entryId: string, payload: {
+    entry_type: CashbookEntryType; title: string; amount: number; units_produced: number; entry_date: string;
+  }) {
+    const amount = Number(payload.amount);
+    const units = Number(payload.units_produced);
+    if (!payload.title.trim() || !Number.isFinite(amount) || amount < 0 || !Number.isFinite(units) || units < 0) {
+      throw new Error('Isi nama transaksi, nominal, dan jumlah unit dengan nilai yang valid.');
     }
+    if (!isSupabaseConfigured || !supabase) throw new Error('Buku kas belum siap. Silakan coba lagi nanti.');
+    const { data, error } = await supabase.from('cashbook_entries').update({
+      entry_type: payload.entry_type, title: payload.title.trim(), amount,
+      units_produced: units, entry_date: payload.entry_date
+    }).eq('id', entryId).eq('user_id', user.id).select('*').single();
+    if (error) throw new Error('Perubahan catatan belum dapat disimpan. Silakan coba lagi.');
+    const index = cashbookEntries.value.findIndex((entry) => entry.id === entryId);
+    if (index !== -1) cashbookEntries.value[index] = { ...data, amount: finiteNumber(data.amount), units_produced: finiteNumber(data.units_produced) };
+  }
+
+  async function loadCommunities(user?: UserProfile) {
     if (!isSupabaseConfigured || !supabase) throw new Error('Supabase belum dikonfigurasi untuk komunitas.');
     const groupResult = await supabase.from('community_groups').select('*').order('created_at', { ascending: false });
-    if (groupResult.error) throw new Error(groupResult.error.message);
+    if (groupResult.error) throw new Error(mapSafeErrorMessage(groupResult.error, 'Komunitas belum dapat dimuat.'));
     groups.value = groupResult.data || [];
     if (!user) {
       members.value = [];
@@ -158,7 +125,7 @@ export function useTemuFeatures() {
       return;
     }
     const memberResult = await supabase.from('community_members').select('*');
-    if (memberResult.error) throw new Error(memberResult.error.message);
+    if (memberResult.error) throw new Error(mapSafeErrorMessage(memberResult.error, 'Anggota komunitas belum dapat dimuat.'));
     members.value = (memberResult.data || []).map((member) => ({
       ...member,
       user_name: member.user_id === user?.id ? user.nama_tampilan : undefined
@@ -177,8 +144,8 @@ export function useTemuFeatures() {
       supabase.from('community_group_buys').select('*').in('community_id', visibleCommunityIds),
       supabase.from('community_group_buy_items').select('*')
     ]);
-    if (buyResult.error) throw new Error(buyResult.error.message);
-    if (itemResult.error) throw new Error(itemResult.error.message);
+    if (buyResult.error) throw new Error(mapSafeErrorMessage(buyResult.error, 'Rencana pembelian belum dapat dimuat.'));
+    if (itemResult.error) throw new Error(mapSafeErrorMessage(itemResult.error, 'Alokasi pembelian belum dapat dimuat.'));
     groupBuys.value = (buyResult.data || []).map((buy) => ({
       ...buy,
       unit_price: finiteNumber(buy.unit_price),
@@ -191,51 +158,17 @@ export function useTemuFeatures() {
     }));
   }
 
-  function persistDemoCommunities() {
-    storageWrite(demoKey('communities'), groups.value);
-    storageWrite(demoKey('community-members'), members.value);
-    storageWrite(demoKey('group-buys'), groupBuys.value);
-    storageWrite(demoKey('group-buy-items'), groupBuyItems.value);
-  }
-
   async function createCommunity(user: UserProfile, name: string, description: string) {
     if (!name.trim()) throw new Error('Nama komunitas wajib diisi.');
-    if (demoMode) {
-      const group: CommunityGroup = {
-        id: crypto.randomUUID(), name: name.trim(), description: description.trim(),
-        leader_id: user.id, created_at: new Date().toISOString()
-      };
-      groups.value.unshift(group);
-      members.value.push({
-        id: crypto.randomUUID(), community_id: group.id, user_id: user.id,
-        user_name: user.nama_tampilan, status: 'approved', created_at: group.created_at
-      });
-      persistDemoCommunities();
-      return;
-    }
     if (!isSupabaseConfigured || !supabase) throw new Error('Supabase belum dikonfigurasi untuk komunitas.');
     const { error } = await supabase.from('community_groups').insert({
       name: name.trim(), description: description.trim(), leader_id: user.id
     });
-    if (error) throw new Error(error.message);
+    if (error) throw new Error(mapSafeErrorMessage(error, 'Komunitas belum dapat dibuat.'));
     await loadCommunities(user);
   }
 
   async function requestCommunityMembership(user: UserProfile, communityId: string, invited = false) {
-    if (demoMode) {
-      const found = members.value.find((member) => member.community_id === communityId && member.user_id === user.id);
-      if (found) {
-        found.status = invited && found.status === 'invited' ? 'approved' : 'pending';
-      } else {
-        members.value.push({
-          id: crypto.randomUUID(), community_id: communityId, user_id: user.id,
-          user_name: user.nama_tampilan, status: invited ? 'approved' : 'pending',
-          created_at: new Date().toISOString()
-        });
-      }
-      persistDemoCommunities();
-      return;
-    }
     if (!isSupabaseConfigured || !supabase) throw new Error('Supabase belum dikonfigurasi untuk komunitas.');
     const existing = members.value.find((member) => member.community_id === communityId && member.user_id === user.id);
     const result = existing?.status === 'invited'
@@ -243,41 +176,24 @@ export function useTemuFeatures() {
       : await supabase.from('community_members').upsert({
           community_id: communityId, user_id: user.id, status: 'pending'
         }, { onConflict: 'community_id,user_id' });
-    if (result.error) throw new Error(result.error.message);
+    if (result.error) throw new Error(mapSafeErrorMessage(result.error, 'Permintaan keanggotaan belum dapat disimpan.'));
     await loadCommunities(user);
   }
 
   async function inviteCommunityMember(leader: UserProfile, communityId: string, userId: string) {
     if (!userId || userId === leader.id) throw new Error('Pilih UMKM lain untuk diundang.');
-    if (demoMode) {
-      const found = members.value.find((member) => member.community_id === communityId && member.user_id === userId);
-      if (found) found.status = 'invited';
-      else members.value.push({
-        id: crypto.randomUUID(), community_id: communityId, user_id: userId,
-        status: 'invited', created_at: new Date().toISOString()
-      });
-      persistDemoCommunities();
-      return;
-    }
     if (!isSupabaseConfigured || !supabase) throw new Error('Supabase belum dikonfigurasi untuk komunitas.');
     const result = await supabase.from('community_members').upsert({
       community_id: communityId, user_id: userId, status: 'invited'
     }, { onConflict: 'community_id,user_id' });
-    if (result.error) throw new Error(result.error.message);
+    if (result.error) throw new Error(mapSafeErrorMessage(result.error, 'Undangan anggota belum dapat dikirim.'));
     await loadCommunities(leader);
   }
 
   async function reviewCommunityMember(leader: UserProfile, memberId: string, status: Extract<CommunityMemberStatus, 'approved' | 'rejected'>) {
-    if (demoMode) {
-      const member = members.value.find((item) => item.id === memberId);
-      if (!member) throw new Error('Permintaan anggota tidak ditemukan.');
-      member.status = status;
-      persistDemoCommunities();
-      return;
-    }
     if (!isSupabaseConfigured || !supabase) throw new Error('Supabase belum dikonfigurasi untuk komunitas.');
     const { error } = await supabase.from('community_members').update({ status }).eq('id', memberId);
-    if (error) throw new Error(error.message);
+    if (error) throw new Error(mapSafeErrorMessage(error, 'Status anggota belum dapat diperbarui.'));
     await loadCommunities(leader);
   }
 
@@ -294,18 +210,6 @@ export function useTemuFeatures() {
     ))) {
       throw new Error('Sumber barang dan stok yang dibagikan tidak valid.');
     }
-    if (demoMode) {
-      groupBuys.value.unshift({
-        id: crypto.randomUUID(), community_id: communityId, title: payload.title.trim(),
-        product_name: payload.product_name.trim(), unit: payload.unit.trim() || 'kg',
-        unit_price: payload.unit_price, listing_id: payload.listing_id || null,
-        product_id: payload.product_id || null, seller_id: payload.seller_id || null,
-        available_stock: payload.available_stock ?? null, is_finalized: false,
-        created_by: user.id, created_at: new Date().toISOString()
-      });
-      persistDemoCommunities();
-      return;
-    }
     if (!isSupabaseConfigured || !supabase) throw new Error('Supabase belum dikonfigurasi untuk rencana pembelian.');
     const { error } = await supabase.from('community_group_buys').insert({
       community_id: communityId, title: payload.title.trim(), product_name: payload.product_name.trim(),
@@ -313,35 +217,17 @@ export function useTemuFeatures() {
       listing_id: payload.listing_id || null, product_id: payload.product_id || null,
       seller_id: payload.seller_id || null, available_stock: payload.available_stock ?? null
     });
-    if (error) throw new Error(error.message);
+    if (error) throw new Error(mapSafeErrorMessage(error, 'Rencana pembelian belum dapat dibuat.'));
     await loadCommunities(user);
   }
 
   async function setGroupBuyQuantity(user: UserProfile, groupBuy: CommunityGroupBuy, quantity: number) {
     if (!Number.isFinite(quantity) || quantity <= 0) throw new Error('Jumlah patungan harus lebih dari nol.');
-    if (demoMode) {
-      if (groupBuy.is_finalized) throw new Error('Pesanan sudah difiks dan tidak menerima perubahan alokasi.');
-      const found = groupBuyItems.value.find((item) => item.group_buy_id === groupBuy.id && item.user_id === user.id);
-      const reservedByOthers = groupBuyItems.value
-        .filter((item) => item.group_buy_id === groupBuy.id && item.user_id !== user.id)
-        .reduce((sum, item) => sum + finiteNumber(item.quantity), 0);
-      if (groupBuy.available_stock !== null && groupBuy.available_stock !== undefined
-        && reservedByOthers + quantity > finiteNumber(groupBuy.available_stock)) {
-        throw new Error('Jumlah pengajuan melebihi sisa stok penjual.');
-      }
-      if (found) found.quantity = quantity;
-      else groupBuyItems.value.push({
-        id: crypto.randomUUID(), group_buy_id: groupBuy.id, user_id: user.id,
-        user_name: user.nama_tampilan, quantity, created_at: new Date().toISOString()
-      });
-      persistDemoCommunities();
-      return;
-    }
     if (!isSupabaseConfigured || !supabase) throw new Error('Supabase belum dikonfigurasi untuk alokasi pembelian.');
     const { error } = await supabase.from('community_group_buy_items').upsert({
       group_buy_id: groupBuy.id, user_id: user.id, quantity
     }, { onConflict: 'group_buy_id,user_id' });
-    if (error) throw new Error(error.message);
+    if (error) throw new Error(mapSafeErrorMessage(error, 'Alokasi belum dapat disimpan.'));
     await loadCommunities(user);
   }
 
@@ -358,14 +244,9 @@ export function useTemuFeatures() {
       && allocated > finiteNumber(groupBuy.available_stock)) {
       throw new Error('Total pengajuan melebihi stok penjual.');
     }
-    if (demoMode) {
-      groupBuy.is_finalized = true;
-      persistDemoCommunities();
-      return;
-    }
     if (!isSupabaseConfigured || !supabase) throw new Error('Supabase belum dikonfigurasi untuk fiksasi pesanan.');
     const { error } = await supabase.rpc('finalize_community_group_buy', { p_group_buy_id: groupBuy.id });
-    if (error) throw new Error(error.message);
+    if (error) throw new Error(mapSafeErrorMessage(error, 'Pesanan belum dapat difiksasi.'));
     await loadCommunities(user);
   }
 
@@ -374,23 +255,6 @@ export function useTemuFeatures() {
   }): Promise<ChatRoom> {
     if (otherUserId === actor.id) throw new Error('Anda tidak dapat membuka chat dengan akun sendiri.');
     const [one, two] = [actor.id, otherUserId].sort();
-    if (demoMode) {
-      const roomKey = demoKey('chat-rooms');
-      const rooms = storageRead<ChatRoom[]>(roomKey, []);
-      let room = rooms.find((item) => item.type === 'direct' && item.participant_one_id === one
-        && item.participant_two_id === two && item.listing_id === (context.listingId || null)
-        && item.product_id === (context.productId || null));
-      if (!room) {
-        room = {
-          id: crypto.randomUUID(), type: 'direct', participant_one_id: one, participant_two_id: two,
-          listing_id: context.listingId || null, product_id: context.productId || null,
-          created_at: new Date().toISOString()
-        };
-        rooms.push(room);
-        storageWrite(roomKey, rooms);
-      }
-      return room;
-    }
     if (!isSupabaseConfigured || !supabase) throw new Error('Supabase belum dikonfigurasi untuk chat.');
     let query = supabase.from('chat_rooms').select('*').eq('type', 'direct')
       .eq('participant_one_id', one).eq('participant_two_id', two);
@@ -403,23 +267,16 @@ export function useTemuFeatures() {
       type: 'direct', participant_one_id: one, participant_two_id: two,
       listing_id: context.listingId || null, product_id: context.productId || null
     }).select('*').single();
-    if (error) throw new Error(error.message);
+    if (error) throw new Error(mapSafeErrorMessage(error, 'Ruang chat belum dapat dibuat.'));
     return data as ChatRoom;
   }
 
   async function loadMyDirectRooms(actor: UserProfile) {
-    if (demoMode) {
-      directRooms.value = storageRead<ChatRoom[]>(demoKey('chat-rooms'), [])
-        .filter((room) => room.type === 'direct'
-          && (room.participant_one_id === actor.id || room.participant_two_id === actor.id))
-        .sort((left, right) => right.created_at.localeCompare(left.created_at));
-      return directRooms.value;
-    }
     if (!isSupabaseConfigured || !supabase) throw new Error('Supabase belum dikonfigurasi untuk chat.');
     const { data, error } = await supabase.from('chat_rooms').select('*').eq('type', 'direct')
       .or(`participant_one_id.eq.${actor.id},participant_two_id.eq.${actor.id}`)
       .order('created_at', { ascending: false });
-    if (error) throw new Error(error.message);
+    if (error) throw new Error(mapSafeErrorMessage(error, 'Daftar chat belum dapat dimuat.'));
     directRooms.value = (data || []) as ChatRoom[];
     return directRooms.value;
   }
@@ -429,14 +286,10 @@ export function useTemuFeatures() {
     chatMessages.value = [];
     if (realtimeChannel && supabase) void supabase.removeChannel(realtimeChannel);
     realtimeChannel = null;
-    if (demoMode) {
-      chatMessages.value = storageRead(demoKey(`messages:${roomId}`), []);
-      return;
-    }
     if (!isSupabaseConfigured || !supabase) throw new Error('Supabase belum dikonfigurasi untuk chat.');
     const { data, error } = await supabase.from('chat_messages').select('*')
       .eq('room_id', roomId).order('created_at', { ascending: true });
-    if (error) throw new Error(error.message);
+    if (error) throw new Error(mapSafeErrorMessage(error, 'Pesan belum dapat dimuat.'));
     chatMessages.value = data || [];
     realtimeChannel = supabase.channel(`chat-room-${roomId}`)
       .on('postgres_changes', {
@@ -462,54 +315,20 @@ export function useTemuFeatures() {
       room_id: room.id, sender_id: user.id, message: text,
       shared_wa_number: shareNumber ? user.no_wa : null
     };
-    if (demoMode) {
-      const key = demoKey(`messages:${room.id}`);
-      const current = storageRead<ChatMessage[]>(key, []);
-      const outgoing: ChatMessage = { id: crypto.randomUUID(), ...payload, created_at: new Date().toISOString() };
-      current.push(outgoing);
-      storageWrite(key, current);
-      chatMessages.value.push(outgoing);
-      if (room.type === 'direct' && !shareNumber && text) {
-        const otherUserId = room.participant_one_id === user.id ? room.participant_two_id : room.participant_one_id;
-        const reply: ChatMessage = {
-          id: crypto.randomUUID(), room_id: room.id, sender_id: otherUserId || 'demo-seller',
-          message: 'Terima kasih sudah menghubungi. Saya akan segera membantu menjawab pertanyaan Anda.',
-          created_at: new Date(Date.now() + 350).toISOString()
-        };
-        window.setTimeout(() => {
-          if (activeRoomId !== room.id) return;
-          const updated = storageRead<ChatMessage[]>(key, []);
-          updated.push(reply);
-          storageWrite(key, updated);
-          chatMessages.value.push(reply);
-        }, 350);
-      }
-      return;
-    }
     if (!isSupabaseConfigured || !supabase) throw new Error('Supabase belum dikonfigurasi untuk chat.');
     const { data, error } = await supabase.from('chat_messages').insert(payload).select('*').single();
-    if (error) throw new Error(error.message);
+    if (error) throw new Error(mapSafeErrorMessage(error, 'Pesan belum dapat dikirim.'));
     if (!chatMessages.value.some((item) => item.id === data.id)) chatMessages.value.push(data);
   }
 
   async function pinCommunityMessage(room: ChatRoom, messageId: string, pinned: boolean) {
     if (room.type !== 'community') throw new Error('Sematan hanya tersedia pada chat komunitas.');
-    if (demoMode) {
-      const key = demoKey(`messages:${room.id}`);
-      const saved = storageRead<ChatMessage[]>(key, []).map((message) => ({
-        ...message,
-        is_pinned: message.id === messageId ? pinned : false
-      }));
-      storageWrite(key, saved);
-      chatMessages.value = saved;
-      return;
-    }
     if (!isSupabaseConfigured || !supabase) throw new Error('Supabase belum dikonfigurasi untuk sematan pesan.');
     const { error } = await supabase.rpc('pin_community_message', {
       p_message_id: messageId,
       p_is_pinned: pinned
     });
-    if (error) throw new Error(error.message);
+    if (error) throw new Error(mapSafeErrorMessage(error, 'Sematan pesan belum dapat diperbarui.'));
     chatMessages.value = chatMessages.value.map((message) => ({
       ...message,
       is_pinned: message.id === messageId ? pinned : false
@@ -517,8 +336,8 @@ export function useTemuFeatures() {
   }
 
   function subscribeCommunityOrderUpdates(onChange: () => void) {
-    if (demoMode || !isSupabaseConfigured || !supabase) return () => undefined;
-    const channel = supabase.channel(`community-orders-${createId()}`)
+    if (!isSupabaseConfigured || !supabase) return () => undefined;
+    const channel = supabase.channel(`community-orders-${crypto.randomUUID()}`)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'community_group_buys' }, onChange)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'community_group_buy_items' }, onChange)
       .subscribe();
@@ -526,24 +345,10 @@ export function useTemuFeatures() {
   }
 
   async function openCommunityRoom(communityId: string, user: UserProfile): Promise<ChatRoom> {
-    if (demoMode) {
-      const key = demoKey('chat-rooms');
-      const rooms = storageRead<ChatRoom[]>(key, []);
-      let room = rooms.find((item) => item.type === 'community' && item.community_id === communityId);
-      if (!room) {
-        room = {
-          id: crypto.randomUUID(), type: 'community', community_id: communityId,
-          created_at: new Date().toISOString()
-        };
-        rooms.push(room);
-        storageWrite(key, rooms);
-      }
-      return room;
-    }
     if (!isSupabaseConfigured || !supabase) throw new Error('Supabase belum dikonfigurasi untuk chat komunitas.');
     const { data, error } = await supabase.from('chat_rooms').select('*')
       .eq('type', 'community').eq('community_id', communityId).single();
-    if (error) throw new Error(error.message);
+    if (error) throw new Error(mapSafeErrorMessage(error, 'Ruang komunitas belum dapat dibuka.'));
     if (!members.value.some((member) => member.community_id === communityId && member.user_id === user.id && member.status === 'approved')) {
       throw new Error('Chat hanya tersedia bagi anggota komunitas yang disetujui.');
     }
@@ -559,7 +364,7 @@ export function useTemuFeatures() {
   return {
     groups, members, groupBuys, groupBuyItems, cashbookEntries, chatMessages, directRooms,
     myGroups, myPendingGroups, cashbookSummary, loadCashbook, addCashbookEntry,
-    deleteCashbookEntry, loadCommunities, createCommunity, requestCommunityMembership,
+    deleteCashbookEntry, updateCashbookEntry, loadCommunities, createCommunity, requestCommunityMembership,
     inviteCommunityMember, reviewCommunityMember, createGroupBuy, setGroupBuyQuantity,
     finalizeGroupBuy, openDirectRoom, loadMyDirectRooms, openCommunityRoom, loadRoomMessages,
     sendChatMessage, pinCommunityMessage, subscribeCommunityOrderUpdates, closeRoomSubscription

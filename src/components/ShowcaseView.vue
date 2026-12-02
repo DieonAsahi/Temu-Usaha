@@ -229,7 +229,7 @@ const filteredProducts = computed(() => {
     const q = searchQuery.value.toLowerCase().trim();
     list = list.filter(p =>
       p.judul_produk.toLowerCase().includes(q) ||
-      (p.bahan_dasar_sisa || '').toLowerCase().includes(q) ||
+      (p.bahan_dasar || '').toLowerCase().includes(q) ||
       p.kategori_kreatif.toLowerCase().includes(q) ||
       (p.owner_toko && p.owner_toko.toLowerCase().includes(q))
     );

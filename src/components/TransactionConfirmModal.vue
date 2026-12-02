@@ -66,7 +66,7 @@
           </p>
 
           <!-- Toggle Simulasi Kedua Pihak (Untuk Kemudahan Uji Coba Demo) -->
-          <div v-if="isDemoMode" class="pt-2 border-t border-emerald-200/60 flex items-center justify-between">
+          <div v-if="false" class="pt-2 border-t border-emerald-200/60 flex items-center justify-between">
             <label class="text-[11px] font-bold text-emerald-950 flex items-center gap-1.5 cursor-pointer">
               <input type="checkbox" v-model="simulateBoth" class="rounded accent-emerald-600" />
               <span>Simulasi konfirmasi kedua pihak sekaligus (Demo Cepat)</span>
@@ -152,7 +152,6 @@ import { useWasteApp } from '../composables/useWasteApp';
 import { showToast } from '../composables/useToast';
 import { useModalDismiss } from '../composables/useModalDismiss';
 
-const isDemoMode = import.meta.env.VITE_DEMO_MODE === 'true';
 const props = defineProps<{
   deal: Deal;
 }>();
@@ -164,14 +163,14 @@ useModalDismiss(isOpen, () => emit('close'));
 const { confirmDealCompletion, disputeDeal, cancelDeal } = useWasteApp();
 
 const actualQty = ref(props.deal.jumlah_akhir || props.deal.jumlah_diminta || 1);
-const simulateBoth = ref(isDemoMode);
+const simulateBoth = ref(false);
 const isDisputeFormOpen = ref(false);
 const disputeReason = ref('');
 const showCancelConfirm = ref(false);
 useModalDismiss(showCancelConfirm, () => { showCancelConfirm.value = false; });
 
 async function handleConfirm() {
-  const ok = await confirmDealCompletion(props.deal.id, actualQty.value, simulateBoth.value);
+  const ok = await confirmDealCompletion(props.deal.id, actualQty.value);
   if (ok) {
     showToast('Konfirmasi berhasil disimpan!');
     emit('close');

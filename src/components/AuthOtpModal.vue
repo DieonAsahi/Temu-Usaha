@@ -98,28 +98,6 @@
             <span v-else>{{ isSending ? 'Mengirim kode verifikasi...' : 'Kirim Kode Verifikasi' }}</span>
           </button>
 
-          <!-- Jalan Pintas Demo Cepat (Role Switcher Akun Uji) -->
-          <div v-if="isDemoMode" class="pt-3 border-t border-slate-100 space-y-2">
-            <div class="text-[11px] font-bold text-slate-400 text-center uppercase tracking-wider">
-              Uji Coba Cepat (Akun Demo):
-            </div>
-            <div class="grid grid-cols-2 gap-2">
-              <button
-                @click="loginAs('regular')"
-                type="button"
-                class="p-2.5 bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold rounded-xl transition text-center"
-              >
-                Masuk sebagai pengguna
-              </button>
-              <button
-                @click="loginAs('admin')"
-                type="button"
-                class="p-2.5 bg-slate-50 hover:bg-slate-100 text-slate-800 border border-slate-200 text-xs font-bold rounded-xl transition text-center"
-              >
-                Masuk sebagai admin
-              </button>
-            </div>
-          </div>
         </div>
 
         <!-- LANGKAH 2: Masukkan kode verifikasi -->
@@ -137,13 +115,13 @@
               </button>
             </div>
             <p class="text-[11px] text-slate-500 mb-2">
-              Kode verifikasi telah dikirim ke <strong>{{ emailInput }}</strong><template v-if="isDemoMode"> (Kode Demo: <strong class="font-mono text-brand-700">123456</strong>)</template>.
+              Kode verifikasi telah dikirim ke <strong>{{ emailInput }}</strong>.
             </p>
             <input
               v-model="otpCode"
               type="text"
               maxlength="6"
-              placeholder="123456"
+              placeholder="Kode 6 digit"
               class="w-full text-center tracking-[0.5em] px-4 py-3 bg-slate-50 border border-slate-300 rounded-xl text-xl font-mono font-black text-slate-900 focus:bg-white focus:ring-2 focus:ring-brand-500 outline-none"
             />
             <div v-if="failedAttempts > 0" class="text-[11px] text-red-600 font-bold mt-1 text-right">
@@ -191,13 +169,12 @@ import { useWasteApp } from '../composables/useWasteApp';
 import { showToast } from '../composables/useToast';
 import { useModalDismiss } from '../composables/useModalDismiss';
 
-const { isAuthModalOpen, authModalMessage, sendOtpEmail, verifyOtp, loginAs, continueWithGoogle } = useWasteApp();
+const { isAuthModalOpen, authModalMessage, sendOtpEmail, verifyOtp, continueWithGoogle } = useWasteApp();
 useModalDismiss(isAuthModalOpen, () => { isAuthModalOpen.value = false; });
-const isDemoMode = import.meta.env.VITE_DEMO_MODE === 'true';
 
 const step = ref<'email' | 'otp'>('email');
-const emailInput = ref(isDemoMode ? 'mebel.cakmul@umkm.id' : '');
-const otpCode = ref(isDemoMode ? '123456' : '');
+const emailInput = ref('');
+const otpCode = ref('');
 const isSending = ref(false);
 const isVerifying = ref(false);
 const isGoogleSigningIn = ref(false);
@@ -280,9 +257,7 @@ async function handleVerifyOtp() {
     if (failedAttempts.value >= 5) {
       startLockout(60);
     } else {
-      showToast(isDemoMode
-        ? `Kode verifikasi tidak sesuai (Percobaan ${failedAttempts.value}/5). Masukkan kode 123456 untuk demo.`
-        : `Kode verifikasi tidak sesuai (Percobaan ${failedAttempts.value}/5).`);
+      showToast(`Kode verifikasi tidak sesuai (Percobaan ${failedAttempts.value}/5).`);
     }
   } finally {
     isVerifying.value = false;

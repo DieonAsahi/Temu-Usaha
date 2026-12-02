@@ -47,7 +47,7 @@
           <li v-for="category in allowedCategories" :key="category.id">{{ category.nama }}</li>
           <li v-if="!allowedCategories.length">Kategori belum tersedia.</li>
         </ul>
-        <p class="mt-2 text-xs text-emerald-900">Pastikan bahan bersih, aman, dan sesuai kebutuhan penerima. Bahan sisa layak pakai dapat menjadi pilihan pasokan hemat.</p>
+        <p class="mt-2 text-xs text-emerald-900">Pastikan pasokan bersih, aman, dan sesuai kebutuhan penerima.</p>
       </article>
       <article class="rounded-2xl border border-amber-200 bg-amber-50 p-4">
         <h2 class="text-sm font-bold text-amber-950">Bahan yang tidak dapat ditawarkan</h2>
@@ -71,18 +71,30 @@
           </div>
           <div class="flex items-center gap-3">
             <strong :class="entry.entry_type === 'pemasukan' ? 'text-emerald-800' : 'text-slate-800'">Rp {{ money(entry.amount) }}</strong>
+            <button v-if="user" type="button" @click="startEdit(entry)" class="rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50">Edit</button>
             <button v-if="user" type="button" :aria-label="`Hapus catatan ${entry.title}`" @click="removeEntry(entry.id)" class="rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50">Hapus</button>
           </div>
         </article>
       </div>
       <p v-else class="p-8 text-center text-sm text-slate-500">{{ isLoading ? 'Memuat catatan...' : 'Belum ada transaksi. Tambahkan pemasukan atau pengeluaran pertama Anda.' }}</p>
     </section>
+    <div v-if="editingEntry" class="fixed inset-0 z-[70] flex items-center justify-center bg-slate-950/60 p-4" @click.self="editingEntry = null">
+      <form class="w-full max-w-lg space-y-3 rounded-2xl bg-white p-5 shadow-xl" @submit.prevent="saveEdit">
+        <h2 class="text-lg font-extrabold text-slate-900">Ubah transaksi</h2>
+        <select v-model="editForm.entry_type" class="min-h-11 w-full rounded-xl border border-slate-300 px-3"><option value="pemasukan">Pemasukan</option><option value="pengeluaran">Pengeluaran</option></select>
+        <input v-model="editForm.title" required maxlength="160" class="min-h-11 w-full rounded-xl border border-slate-300 px-3" aria-label="Nama transaksi">
+        <input v-model.number="editForm.amount" required type="number" min="0" step="any" class="min-h-11 w-full rounded-xl border border-slate-300 px-3" aria-label="Nominal">
+        <input v-model.number="editForm.units_produced" type="number" min="0" step="any" :disabled="editForm.entry_type !== 'pengeluaran'" class="min-h-11 w-full rounded-xl border border-slate-300 px-3" aria-label="Unit produk">
+        <input v-model="editForm.entry_date" required type="date" class="min-h-11 w-full rounded-xl border border-slate-300 px-3" aria-label="Tanggal">
+        <div class="flex justify-end gap-2"><button type="button" @click="editingEntry = null" class="min-h-10 rounded-xl border border-slate-300 px-4 text-sm font-semibold">Batal</button><button :disabled="isSaving" class="min-h-10 rounded-xl bg-[#065F46] px-4 text-sm font-bold text-white">Simpan perubahan</button></div>
+      </form>
+    </div>
   </div>
 </template>
 
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref, watch } from 'vue';
-import { CashbookEntryType, UserProfile, WasteCategory } from '../types';
+import { CashbookEntry, CashbookEntryType, UserProfile, WasteCategory } from '../types';
 import { useTemuFeatures } from '../composables/useTemuFeatures';
 
 const props = defineProps<{
@@ -90,7 +102,7 @@ const props = defineProps<{
   allowedCategories: WasteCategory[];
   prohibitedCategories: WasteCategory[];
 }>();
-const { cashbookEntries, cashbookSummary, loadCashbook, addCashbookEntry, deleteCashbookEntry } = useTemuFeatures();
+const { cashbookEntries, cashbookSummary, loadCashbook, addCashbookEntry, updateCashbookEntry, deleteCashbookEntry } = useTemuFeatures();
 const error = ref('');
 const isSaving = ref(false);
 const isLoading = ref(false);
@@ -102,6 +114,8 @@ const form = reactive({
   units_produced: 0,
   entry_date: new Date().toISOString().slice(0, 10)
 });
+const editingEntry = ref<CashbookEntry | null>(null);
+const editForm = reactive({ entry_type: 'pemasukan' as CashbookEntryType, title: '', amount: 0, units_produced: 0, entry_date: '' });
 const metrics = computed(() => [
   { label: 'Total Pemasukan', value: cashbookSummary.value.income },
   { label: 'Total Pengeluaran', value: cashbookSummary.value.expenses },
@@ -139,6 +153,19 @@ async function removeEntry(id: string) {
   error.value = '';
   try { await deleteCashbookEntry(props.user, id); }
   catch (cause) { error.value = cause instanceof Error ? cause.message : 'Catatan gagal dihapus.'; }
+}
+function startEdit(entry: CashbookEntry) {
+  editingEntry.value = entry;
+  Object.assign(editForm, entry);
+}
+async function saveEdit() {
+  if (!props.user || !editingEntry.value) return;
+  isSaving.value = true; error.value = '';
+  try {
+    await updateCashbookEntry(props.user, editingEntry.value.id, { ...editForm, units_produced: editForm.entry_type === 'pengeluaran' ? Number(editForm.units_produced) : 0 });
+    editingEntry.value = null;
+  } catch { error.value = 'Perubahan catatan belum dapat disimpan. Silakan coba lagi.'; }
+  finally { isSaving.value = false; }
 }
 function money(value: number) {
   return Math.round(Number.isFinite(value) ? value : 0).toLocaleString('id-ID');

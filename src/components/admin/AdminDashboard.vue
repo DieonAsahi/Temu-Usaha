@@ -17,13 +17,6 @@
 
       <div class="space-y-2.5 pt-2">
         <button
-          v-if="isDemoMode"
-          @click="loginAs('admin')"
-          class="w-full py-3 px-4 bg-[#065F46] hover:bg-[#064E3B] text-white font-bold text-xs sm:text-sm rounded-xl transition flex items-center justify-center gap-2"
-        >
-          <span>Masuk sebagai admin demo</span>
-        </button>
-        <button
           @click="isAuthModalOpen = true"
           class="w-full py-2.5 px-4 bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-xs rounded-xl transition"
         >
@@ -85,7 +78,7 @@
       <!-- 1. STATISTIK RINGKAS PLATFORM (A2) -->
       <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
         <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm">
-          <div class="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Bahan Sisa</div>
+          <div class="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Pasokan Usaha</div>
           <div class="text-2xl font-black text-slate-900 mt-0.5">{{ impactMetrics.total_postingan_aktif }}</div>
           <span class="text-[10px] text-emerald-800 font-bold">Postingan Aktif</span>
         </div>
@@ -401,7 +394,7 @@
               <div class="space-y-0.5 min-w-0">
                 <p class="font-extrabold text-slate-900 text-sm truncate">{{ prod.judul_produk }}</p>
                 <p class="text-slate-500 text-[11px]">
-                  Kategori: <strong>{{ prod.kategori_kreatif }}</strong> • Bahan: {{ prod.bahan_dasar_sisa }}
+                  Kategori: <strong>{{ prod.kategori_kreatif }}</strong> • Bahan: {{ prod.bahan_dasar || 'Tidak dicantumkan' }}
                 </p>
                 <p class="text-emerald-700 font-bold">
                   Rp {{ (prod.harga || 0).toLocaleString('id-ID') }} / {{ prod.satuan_jual }} • Pemilik: {{ prod.owner_toko || prod.owner_nama }}
@@ -555,7 +548,6 @@ defineEmits(['navigate-home']);
 const {
   currentUser,
   isAdmin,
-  loginAs,
   isAuthModalOpen,
   impactMetrics,
   adminReportsQueue,
@@ -575,7 +567,6 @@ const {
   adminDeleteShowcaseProduct
 } = useWasteApp();
 
-const isDemoMode = import.meta.env.VITE_DEMO_MODE === 'true';
 
 const activeAdminTab = ref<'laporan' | 'postingan' | 'etalase' | 'patungan' | 'kategori' | 'edukasi' | 'audit'>('laporan');
 const actionReasons = reactive<Record<string, string>>({});

@@ -86,14 +86,6 @@
           <button type="button" @click="step = 'form'; error = ''" class="min-h-10 w-full rounded-xl border border-slate-300 bg-white px-4 text-sm font-semibold text-slate-700 hover:bg-slate-50">Ganti email atau data</button>
         </form>
 
-        <button
-          v-if="isDemoMode"
-          type="button"
-          @click="enterDemo"
-          class="min-h-11 w-full rounded-xl border border-slate-300 bg-slate-50 px-4 text-sm font-bold text-slate-800 hover:bg-slate-100"
-        >
-          Masuk Langsung ke Beranda (Mode Konsep)
-        </button>
 
         <p class="text-center text-xs text-slate-600">
           {{ mode === 'register' ? 'Sudah punya akun?' : 'Belum punya akun?' }}
@@ -114,8 +106,7 @@ import { UserProfile } from '../types';
 
 const props = defineProps<{ mode: 'login' | 'register' }>();
 const emit = defineEmits<{ (event: 'navigate', path: '/login' | '/register' | '/'): void }>();
-const { currentUser, sendOtpEmail, verifyOtp, continueWithGoogle, updateProfile, loginAs } = useWasteApp();
-const isDemoMode = import.meta.env.VITE_DEMO_MODE === 'true';
+const { currentUser, sendOtpEmail, verifyOtp, continueWithGoogle, updateProfile } = useWasteApp();
 const step = ref<'form' | 'code'>('form');
 const form = reactive({
   email: '',
@@ -171,7 +162,6 @@ async function googleSignIn() {
   isGoogleSigningIn.value = true;
   try {
     await continueWithGoogle();
-    if (isDemoMode) emit('navigate', '/');
   } catch (cause) {
     error.value = cause instanceof Error ? cause.message : 'Google Sign-In gagal.';
   } finally {
@@ -179,8 +169,4 @@ async function googleSignIn() {
   }
 }
 
-function enterDemo() {
-  loginAs('regular');
-  emit('navigate', '/');
-}
 </script>

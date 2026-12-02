@@ -9,7 +9,7 @@
         Ide Pemanfaatan Bahan Usaha
       </h2>
       <p class="text-xs sm:text-sm text-slate-600 font-medium mt-1 leading-relaxed max-w-2xl">
-        Temukan informasi praktis untuk mengolah bahan sisa menjadi peluang produk dan pasokan baru.
+        Temukan informasi praktis untuk mengembangkan produk dan pasokan usaha.
       </p>
     </div>
 

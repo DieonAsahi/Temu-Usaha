@@ -15,7 +15,7 @@
             </h1>
           </div>
           <p class="text-[11px] text-slate-500 font-medium leading-none mt-0.5 hidden sm:block lg:hidden">
-            {{ isCurrentAdminRoute ? 'Panel Pengawas /admin' : 'Kolaborasi Bahan Sisa & Pasar UMKM' }}
+            {{ isCurrentAdminRoute ? 'Panel Pengawas /admin' : 'Katalog & Kolaborasi UMKM' }}
           </p>
         </div>
       </div>
@@ -29,7 +29,7 @@
         >
           <span>List UMKM</span>
         </button>
-        <!-- 1. Bahan Sisa -->
+        <!-- Katalog terpadu -->
         <button
           @click="handleTabClick('cari')"
           :class="[
@@ -39,20 +39,7 @@
               : 'text-slate-600 hover:text-slate-900 hover:bg-white/60'
           ]"
         >
-          <span>Bahan Sisa</span>
-        </button>
-
-        <!-- 2. Produk -->
-        <button
-          @click="handleTabClick('etalase')"
-          :class="[
-            'px-1 py-1.5 rounded-xl text-[11px] xl:text-xs 2xl:text-[13px] font-bold transition flex items-center gap-1 min-h-[36px] whitespace-nowrap',
-            currentTab === 'etalase'
-              ? 'bg-white text-emerald-800 shadow-sm font-extrabold'
-              : 'text-slate-600 hover:text-slate-900 hover:bg-white/60'
-          ]"
-        >
-          <span>Produk</span>
+          <span>Katalog</span>
         </button>
 
         <!-- 3. Pesan -->
@@ -172,7 +159,7 @@
 
         <!-- Tombol Menuju /admin -->
         <button
-          v-if="(isAdmin || isDemoMode) && !isCurrentAdminRoute"
+          v-if="isAdmin && !isCurrentAdminRoute"
           @click="$emit('navigate-admin')"
           class="px-1.5 sm:px-2.5 py-1.5 text-xs font-black bg-slate-900 hover:bg-slate-800 text-white rounded-xl shadow-sm flex items-center gap-1 transition"
           title="Panel Pengawas & Moderasi /admin"
@@ -214,64 +201,11 @@
       </div>
     </div>
 
-    <!-- Quick Role Switcher Bar (Demo 30 Detik) -->
-    <div
-      v-if="isDemoMode"
-      class="bg-slate-50 border-t border-slate-200 px-4 sm:px-6 lg:px-8 py-1.5"
-    >
-      <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2 text-[11px] font-bold text-slate-600">
-        <span class="flex items-center gap-1.5">
-          <span class="w-2 h-2 rounded-full bg-slate-400"></span>
-          <span>Mode demo:</span>
-        </span>
-        <div class="flex items-center gap-1.5">
-          <button
-            @click="handleSwitchRole('tamu')"
-            :class="[
-              'px-2 py-0.5 rounded-lg text-xs font-semibold transition',
-              !isAuthenticated ? 'bg-slate-800 text-white shadow-sm' : 'bg-white border border-slate-200 text-slate-600 hover:bg-slate-100'
-            ]"
-          >
-            Tamu
-          </button>
-          <button
-            @click="handleSwitchRole('pengguna')"
-            :class="[
-              'px-2 py-0.5 rounded-lg text-xs font-semibold transition',
-              isAuthenticated && !isAdmin && currentUser?.status_akun === 'aktif' ? 'bg-[#065F46] text-white shadow-sm' : 'bg-white border border-slate-200 text-slate-600 hover:bg-slate-100'
-            ]"
-          >
-            Pengguna
-          </button>
-          <button
-            @click="handleSwitchRole('admin')"
-            :class="[
-              'px-2 py-0.5 rounded-lg text-xs font-semibold transition',
-              isAdmin ? 'bg-slate-800 text-white shadow-sm' : 'bg-white border border-slate-200 text-slate-600 hover:bg-slate-100'
-            ]"
-          >
-            Admin (/admin)
-          </button>
-          <button
-            @click="handleSwitchRole('disanksi')"
-            :class="[
-              'px-2 py-0.5 rounded-lg text-xs font-semibold transition',
-              currentUser?.status_akun === 'ditangguhkan' ? 'bg-red-700 text-white shadow-sm' : 'bg-white border border-slate-200 text-slate-600 hover:bg-slate-100'
-            ]"
-          >
-            Disanksi
-          </button>
-        </div>
-      </div>
-    </div>
   </header>
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue';
 import { useWasteApp } from '../composables/useWasteApp';
-
-const isDemoMode = computed(() => import.meta.env.VITE_DEMO_MODE === 'true');
 
 const props = defineProps<{
   isCurrentAdminRoute?: boolean;
@@ -296,7 +230,6 @@ const {
   isAuthenticated,
   isAdmin,
   unreadNotificationsCount,
-  loginAs,
   logout
 } = useWasteApp();
 
@@ -305,19 +238,4 @@ function handleTabClick(tab: string) {
   emit('update:tab', tab);
 }
 
-function handleSwitchRole(type: 'tamu' | 'pengguna' | 'admin' | 'disanksi') {
-  if (type === 'tamu') {
-    logout();
-    emit('navigate-home');
-  } else if (type === 'pengguna') {
-    loginAs('regular');
-    emit('navigate-home');
-  } else if (type === 'admin') {
-    loginAs('admin');
-    emit('navigate-admin');
-  } else if (type === 'disanksi') {
-    loginAs('suspended');
-    emit('navigate-home');
-  }
-}
 </script>

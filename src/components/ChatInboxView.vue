@@ -24,7 +24,7 @@
         <span class="shrink-0 text-xs font-bold text-emerald-800">Buka Chat</span>
       </button>
     </div>
-    <p v-else class="mt-3 text-xs text-slate-500">Belum ada percakapan. Gunakan tombol Hubungi Penjual atau Hubungi Pemasok pada produk dan bahan sisa.</p>
+    <p v-else class="mt-3 text-xs text-slate-500">Belum ada percakapan. Gunakan tombol Hubungi Penjual pada item katalog.</p>
   </section>
 </template>
 

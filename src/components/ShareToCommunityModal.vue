@@ -48,6 +48,7 @@
 import { computed, onMounted, ref } from 'vue';
 import { CommunityGroup, ShowcaseProduct, UserProfile, WasteListing } from '../types';
 import { useTemuFeatures } from '../composables/useTemuFeatures';
+import { useModalDismiss } from '../composables/useModalDismiss';
 
 const props = defineProps<{
   user: UserProfile;
@@ -55,6 +56,8 @@ const props = defineProps<{
   product?: ShowcaseProduct | null;
 }>();
 const emit = defineEmits<{ (event: 'close'): void; (event: 'shared'): void }>();
+const isOpen = ref(true);
+useModalDismiss(isOpen, () => emit('close'));
 const { groups, members, loadCommunities, createGroupBuy } = useTemuFeatures();
 const isLoading = ref(true);
 const isSaving = ref(false);

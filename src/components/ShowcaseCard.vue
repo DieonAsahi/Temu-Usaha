@@ -28,9 +28,9 @@
     <div class="p-4 flex-1 flex flex-col justify-between space-y-3">
       <div class="space-y-2">
         <!-- Badge Bahan Dasar Sisa (Highlight Sirkular) -->
-        <div v-if="product.bahan_dasar_sisa" class="inline-flex items-center gap-1.5 bg-slate-50 border border-slate-200 text-slate-800 text-xs font-semibold px-2.5 py-1 rounded-lg">
-          <span class="text-amber-600 font-bold">Bahan Sisa Layak Pakai:</span>
-          <span class="truncate max-w-[200px]">{{ product.bahan_dasar_sisa }}</span>
+        <div v-if="product.bahan_dasar" class="inline-flex items-center gap-1.5 bg-slate-50 border border-slate-200 text-slate-800 text-xs font-semibold px-2.5 py-1 rounded-lg">
+          <span class="text-emerald-800 font-bold">Bahan dasar:</span>
+          <span class="truncate max-w-[200px]">{{ product.bahan_dasar }}</span>
         </div>
 
         <!-- Judul Produk -->

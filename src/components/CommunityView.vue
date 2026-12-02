@@ -3,7 +3,7 @@
     <section class="rounded-2xl border border-slate-200 bg-white p-5 sm:p-6">
       <p class="text-xs font-semibold text-emerald-800">Kolaborasi antar-UMKM</p>
       <h1 class="mt-1 text-xl font-extrabold text-slate-900 sm:text-2xl">Komunitas Patungan</h1>
-      <p class="mt-2 max-w-2xl text-sm leading-relaxed text-slate-600">Bentuk kelompok pembelian, sepakati kebutuhan bersama, dan bagi biaya secara terbuka. Bahan sisa layak pakai dapat menjadi salah satu pilihan pasokan hemat.</p>
+      <p class="mt-2 max-w-2xl text-sm leading-relaxed text-slate-600">Bentuk kelompok pembelian, sepakati kebutuhan bersama, dan bagi biaya secara terbuka.</p>
       <button v-if="user" type="button" @click="isCreateOpen = !isCreateOpen" class="mt-4 min-h-11 rounded-xl bg-[#065F46] px-4 text-sm font-bold text-white hover:bg-[#064E3B]">
         Buat Komunitas
       </button>

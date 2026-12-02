@@ -101,7 +101,7 @@
       </button>
     </div>
 
-    <!-- Tab katalog toko: produk atau bahan sisa -->
+    <!-- Tab katalog toko -->
     <div v-if="store" class="space-y-4">
       <div class="flex items-center gap-2 border-b border-slate-200 pb-2">
         <button
@@ -127,7 +127,7 @@
               : 'text-slate-600 hover:bg-slate-100'
           ]"
         >
-          <span>Bahan Sisa Ditawarkan ({{ storeListings.length }})</span>
+          <span>Pasokan Usaha ({{ storeListings.length }})</span>
         </button>
       </div>
 
@@ -158,7 +158,7 @@
         </div>
       </div>
 
-      <!-- Bagian Bahan Sisa Ditawarkan -->
+      <!-- Bagian pasokan usaha -->
       <div v-if="activeSubTab === 'bahan'">
         <div v-if="storeListings.length > 0" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
           <ListingCard
@@ -169,7 +169,7 @@
           />
         </div>
         <div v-else class="bg-white rounded-2xl border border-slate-200 p-6 text-center text-xs text-slate-500">
-          Toko ini sedang tidak memiliki listing bahan sisa aktif.
+          Toko ini sedang tidak memiliki pasokan aktif.
         </div>
       </div>
     </div>

@@ -201,7 +201,11 @@ async function runLocalVerification() {
     '20261130_01_umkm_directory_profile_fields.sql',
     '20261130_02_functional_workflows.sql',
     '20261201_01_temuusaha_chat_community_cashbook.sql',
-    '20261201_02_community_orders_and_pins.sql'
+    '20261201_02_community_orders_and_pins.sql',
+    '20261202_01_hide_wa_from_public_showcase.sql',
+    '20261203_01_unified_catalog.sql',
+    '20261203_02_lock_public_wa_and_cleanup.sql',
+    '20261203_03_unified_catalog_categories.sql'
   ]) {
     try {
       const migrationPath = path.join(rootDir, 'supabase', 'migrations', migrationName);
@@ -244,7 +248,7 @@ async function runLocalVerification() {
     const nullableMaterial = await db.query(`
       select is_nullable from information_schema.columns
       where table_schema = 'public' and table_name = 'showcase_products'
-        and column_name = 'bahan_dasar_sisa';
+        and column_name = 'bahan_dasar';
     `);
     const securedTables = await db.query(`
       select count(*)::int as count
@@ -584,6 +588,34 @@ async function runLocalVerification() {
       pass('Profil publik hanya membuka kolom aman; nomor WhatsApp dan tabel profil mentah tertutup untuk anon.');
     } else {
       fail('View profil publik atau RLS profil mentah mengekspos data yang tidak semestinya.');
+    }
+
+    const publicShowcase = await db.query(`
+      select to_jsonb(product) ? 'owner' as has_owner,
+        coalesce(to_jsonb(product)->'owner' ? 'no_wa', false) as exposes_phone
+      from public.public_showcase_products product limit 1;
+    `);
+    if (publicShowcase.rows.length === 0 || publicShowcase.rows.every((row) => row.exposes_phone === false)) {
+      pass('View public_showcase_products tidak mengekspos nomor WhatsApp pemilik.');
+    } else {
+      fail('View public_showcase_products masih mengekspos nomor WhatsApp pemilik.');
+    }
+
+    const publicPickups = await db.query(`
+      select coalesce(bool_or(to_jsonb(pickup)->'creator' ? 'no_wa'), false) as exposes_phone
+      from public.public_group_pickups pickup;
+    `);
+    const publicContactRpc = await db.query(`
+      select exists(
+        select 1 from pg_proc proc
+        join pg_namespace ns on ns.oid = proc.pronamespace
+        where ns.nspname = 'public' and proc.proname = 'get_public_store_contact'
+      ) as exists;
+    `);
+    if (publicPickups.rows[0]?.exposes_phone === false && publicContactRpc.rows[0]?.exists === false) {
+      pass('View public_group_pickups dan endpoint publik tidak mengekspos nomor WhatsApp.');
+    } else {
+      fail('Kebocoran nomor WhatsApp masih tersedia dari view atau endpoint publik.');
     }
 
     await asUser(userA);
@@ -1347,7 +1379,7 @@ async function runLocalVerification() {
     await asUser(userA);
     const productResult = await db.query(`
       insert into public.showcase_products (
-        owner_id, judul_produk, kategori_kreatif, bahan_dasar_sisa, harga,
+        owner_id, judul_produk, kategori_kreatif, bahan_dasar, harga,
         satuan_jual, min_order, foto_produk, status
       ) values (
         '${userA}', 'Tas Karya Uji', 'Kriya & Aksesoris', 'Bahan Sisa Layak Pakai',

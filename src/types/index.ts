@@ -10,7 +10,7 @@ export type StatusDeal = 'berjalan' | 'menunggu_otomatis' | 'selesai' | 'dalam_a
 export type TargetLaporan = 'listing' | 'profile' | 'deal' | 'product';
 export type StatusLaporan = 'terbuka' | 'dalam_tinjauan' | 'selesai' | 'diabaikan';
 
-export type AppNavTab = 'bahan-baku' | 'etalase' | 'pesan' | 'patungan' | 'kalkulator-kamus' | 'aktivitas' | 'akun';
+export type AppNavTab = 'katalog' | 'pesan' | 'patungan' | 'kalkulator-kamus' | 'aktivitas' | 'akun';
 
 // SRS FR-NOT-JENIS (Daftar tipe resmi notifikasi)
 export type JenisNotifikasi =
@@ -225,15 +225,18 @@ export interface ImpactMetrics {
 
 // 11. SHOWCASE_PRODUCTS (Etalase Produk Olahan Kreatif UMKM)
 export type KategoriKreatif =
+  | 'Bahan Baku Usaha'
+  | 'Kemasan & Perlengkapan'
+  | 'Kuliner'
+  | 'Fesyen & Batik'
+  | 'Kerajinan'
   | 'Kriya & Aksesoris'
   | 'Pakan Ternak & Maggot'
   | 'Pupuk & Media Tanam'
   | 'Briket & Bioenergi'
   | 'Material & Furnitur'
   | 'Kuliner & Jamur'
-  | 'Kuliner'
-  | 'Mode & Tekstil'
-  | 'Kerajinan';
+  | 'Mode & Tekstil';
 
 export type StatusShowcase = 'aktif' | 'habis' | 'disembunyikan';
 
@@ -243,12 +246,11 @@ export interface ShowcaseProduct {
   owner_nama?: string;
   owner_toko?: string;
   owner_slug?: string;
-  owner_wa?: string;
   owner_transaksi_selesai?: number;
   owner_bergabung_pada?: string;
   judul_produk: string;
   kategori_kreatif: KategoriKreatif;
-  bahan_dasar_sisa: string | null;
+  bahan_dasar?: string | null;
   harga: number;
   available_stock: number;
   satuan_jual: string;
@@ -295,7 +297,7 @@ export interface GroupPickup {
   is_joined?: boolean;
 }
 
-// 13. KALKULATOR HPP & KAMUS SISA USAHA (Non-AI, Murni Deterministik)
+// 13. KALKULATOR HPP & KAMUS USAHA
 export interface HppComparison {
   nama_bahan: string;
   kebutuhan_bulanan: number;

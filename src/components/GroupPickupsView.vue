@@ -7,10 +7,10 @@
           Pengambilan Bersama
         </div>
         <h1 class="text-xl sm:text-2xl font-extrabold font-heading tracking-tight text-slate-900">
-          Pengambilan Bersama Bahan Sisa Lokal
+          Pengambilan Bersama Pasokan Lokal
         </h1>
         <p class="text-xs sm:text-sm text-slate-600 leading-relaxed">
-          Bagi biaya angkutan dengan UMKM lain saat mengambil bahan sisa layak pakai pada rute yang sama.
+          Bagi biaya angkutan dengan UMKM lain saat mengambil pasokan pada rute yang sama.
         </p>
 
         <div class="pt-2">
@@ -68,7 +68,7 @@
     >
       <h3 class="font-heading font-bold text-slate-800 text-base">Belum ada kloter patungan</h3>
       <p class="text-xs text-slate-500 max-w-md mx-auto">
-        Belum ada kloter patungan angkut dengan status ini. Jadilah inisiator pertama untuk membagi ongkos logistik bahan sisa bersama rekan UMKM!
+        Belum ada kloter patungan angkut dengan status ini. Jadilah inisiator pertama untuk membagi ongkos logistik bersama rekan UMKM!
       </p>
       <button
         type="button"
@@ -188,14 +188,14 @@
         <form @submit.prevent="submitNewKloter" class="space-y-3">
           <div>
             <label class="block text-xs font-bold text-slate-700 mb-1">
-              Pilih Pasokan Bahan Sisa *
+              Pilih Pasokan Usaha *
             </label>
             <select
               v-model="newKloterListingId"
               required
               class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-emerald-600 min-h-[44px]"
             >
-              <option value="" disabled>-- Pilih bahan sisa aktif untuk diangkut --</option>
+              <option value="" disabled>-- Pilih pasokan aktif untuk diangkut --</option>
               <option
                 v-for="l in activeListings"
                 :key="l.id"
@@ -402,7 +402,7 @@ function openNewKloterModal() {
 function submitNewKloter() {
   const selectedListing = props.activeListings.find(l => l.id === newKloterListingId.value);
   if (!selectedListing) {
-    newKloterError.value = 'Silakan pilih pasokan bahan sisa yang valid.';
+    newKloterError.value = 'Silakan pilih pasokan yang valid.';
     return;
   }
 

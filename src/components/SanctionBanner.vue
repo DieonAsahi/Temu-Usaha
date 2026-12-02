@@ -9,7 +9,7 @@
           Akun Usaha Anda Sedang {{ currentUser.status_akun === 'diblokir' ? 'DIBLOKIR PERMANEN' : 'DITANGGUHKAN SEMENTARA' }}
         </h3>
         <p class="text-xs text-red-100 mt-1 leading-relaxed">
-          Semua postingan Bahan Sisa Anda disembunyikan dari katalog publik untuk sementara waktu.
+          Semua item katalog Anda disembunyikan dari katalog publik untuk sementara waktu.
         </p>
       </div>
     </div>

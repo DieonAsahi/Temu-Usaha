@@ -39,7 +39,7 @@
         <!-- Kategori & Jenis Harga -->
         <div class="flex items-center justify-between gap-2 mb-1">
           <span class="text-[11px] font-bold text-slate-500 bg-slate-100 px-2 py-0.5 rounded-md flex items-center gap-1">
-            <span>{{ listing.category_nama || 'Bahan Sisa' }}</span>
+            <span>{{ listing.category_nama || 'Pasokan Usaha' }}</span>
           </span>
 
           <!-- Tag Harga / Barter / Gratis -->

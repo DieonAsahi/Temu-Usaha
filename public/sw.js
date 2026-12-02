@@ -1,4 +1,4 @@
-// Service Worker - TemuUsaha PWA (100% Non-AI)
+// Service Worker - TemuUsaha PWA
 const CACHE_NAME = 'temuusaha-cache-v2';
 const STATIC_ASSETS = [
   '/',

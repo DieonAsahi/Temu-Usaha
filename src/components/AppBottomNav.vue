@@ -1,7 +1,7 @@
 <template>
   <nav class="lg:hidden fixed bottom-0 left-0 right-0 z-30 bg-white/95 backdrop-blur border-t border-slate-200 shadow-lg px-1 py-1 max-w-xl mx-auto">
-    <div class="grid grid-cols-7 items-center text-center">
-      <!-- 1. Bahan Sisa -->
+    <div class="grid grid-cols-6 items-center text-center">
+      <!-- Katalog terpadu -->
       <button
         type="button"
         @click="handleTabClick('cari')"
@@ -13,22 +13,7 @@
         <svg class="h-4 w-4 mb-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.75" aria-hidden="true">
           <path stroke-linecap="round" stroke-linejoin="round" d="m4 7 8-4 8 4v10l-8 4-8-4V7Z" /><path stroke-linecap="round" stroke-linejoin="round" d="m4 7 8 4 8-4M12 11v10" />
         </svg>
-        <span class="text-[10px] leading-tight">Bahan Sisa</span>
-      </button>
-
-      <!-- 2. Produk -->
-      <button
-        type="button"
-        @click="handleTabClick('etalase')"
-        :class="[
-          'flex flex-col items-center py-1 px-1 rounded-xl transition min-h-[44px] justify-center',
-          currentTab === 'etalase' ? 'text-emerald-700 font-extrabold' : 'text-slate-500 font-medium hover:text-slate-800'
-        ]"
-      >
-        <svg class="h-4 w-4 mb-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.75" aria-hidden="true">
-          <path stroke-linecap="round" stroke-linejoin="round" d="M4 5h16v14H4zM8 9h8M8 13h5" />
-        </svg>
-        <span class="text-[10px] leading-tight">Produk</span>
+        <span class="text-[10px] leading-tight">Katalog</span>
       </button>
 
       <!-- 3. Pesan -->
