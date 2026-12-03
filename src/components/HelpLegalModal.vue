@@ -17,7 +17,7 @@
           type="button"
           aria-label="Tutup syarat penggunaan"
           @click="$emit('close')"
-          class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500 hover:text-slate-800 flex items-center justify-center text-sm font-bold transition"
+          class="min-h-[44px] min-w-[44px] rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 hover:text-slate-800 flex items-center justify-center text-sm font-bold transition"
         >
           <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.75" aria-hidden="true">
             <path stroke-linecap="round" d="m6 6 12 12M18 6 6 18" />
@@ -33,14 +33,14 @@
             <span>Daftar Barang Terlarang (Dilarang Keras Diposting)</span>
           </div>
           <p class="text-red-900 text-[11px]">
-            Platform TemuUsaha secara tegas melarang posting dan transaksi sisa berbahaya berikut:
+            Platform TemuUsaha secara tegas melarang posting dan transaksi barang berbahaya berikut:
           </p>
           <ul class="list-disc list-inside space-y-1 text-red-900 text-[11px] pl-1 font-semibold">
             <li><strong>Bahan Kimia Berbahaya / Medis:</strong> Oli bekas, aki, bahan kimia industri beracun, dan jarum medis.</li>
             <li><strong>Elektronik & Baterai:</strong> Baterai lithium, PCB elektronik bekas rusak.</li>
             <li><strong>Obat-obatan & Farmasi:</strong> Obat kedaluwarsa, kosmetik kimia berbahaya.</li>
-            <li><strong>Daging Mentah & Bangkai:</strong> Sisa daging mentah hewan, kotoran infeksius.</li>
-            <li><strong>Makanan Konsumsi Manusia:</strong> Platform tidak memfasilitasi makanan untuk manusia; hanya sisa dapur afkir untuk pakan larva maggot / ternak.</li>
+            <li><strong>Daging Mentah & Bangkai:</strong> Potongan daging mentah hewan atau kotoran infeksius.</li>
+            <li><strong>Makanan Konsumsi Manusia:</strong> Platform tidak memfasilitasi makanan untuk manusia; hanya bahan organik afkir untuk pakan larva maggot / ternak.</li>
           </ul>
         </div>
 
@@ -51,8 +51,8 @@
           </div>
           <ul class="list-disc list-inside space-y-1 text-amber-900 text-[11px] pl-1">
             <li>Platform hanya mempertemukan pengguna dan tidak memeriksa fisik barang.</li>
-            <li>Platform tidak menjamin mutu/kualitas sisa dan tidak memfasilitasi pertemuan.</li>
-            <li>Pengambilan barang dilakukan mandiri oleh pencari sisa atas kesepakatan bersama via WhatsApp.</li>
+            <li>Platform tidak menjamin mutu/kualitas pasokan dan tidak memfasilitasi pertemuan.</li>
+            <li>Pengambilan barang dilakukan mandiri oleh pencari pasokan atas kesepakatan bersama via chat atau WhatsApp.</li>
             <li>Tidak ada sistem pembayaran di dalam aplikasi; transaksi uang atau barter disepakati langsung oleh kedua pihak.</li>
           </ul>
         </div>
@@ -60,7 +60,7 @@
         <!-- 3. PANDUAN KESELAMATAN PERTEMUAN -->
         <div class="p-4 bg-slate-50 border border-slate-200 rounded-2xl space-y-2">
           <div class="flex items-center gap-1.5 text-slate-900 font-black text-sm">
-            <span>Panduan Keselamatan Serah Terima Sisa</span>
+            <span>Panduan Keselamatan Serah Terima Pasokan</span>
           </div>
           <ul class="list-disc list-inside space-y-1 text-slate-600 text-[11px] pl-1">
             <li>Bertemu di tempat terang pada siang hari.</li>
@@ -82,7 +82,7 @@
 
         <button
           @click="$emit('close')"
-          class="w-full py-3 bg-[#065F46] hover:bg-[#064E3B] text-white font-extrabold text-xs rounded-xl transition"
+          class="w-full min-h-[44px] py-3 bg-[#065F46] hover:bg-[#064E3B] text-white font-extrabold text-xs rounded-xl transition"
         >
           Saya Mengerti & Setuju dengan Aturan Platform
         </button>

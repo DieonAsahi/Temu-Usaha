@@ -11,10 +11,70 @@
 
     <section class="grid grid-cols-2 gap-3 lg:grid-cols-4">
       <article v-for="metric in metrics" :key="metric.label" class="rounded-2xl border border-slate-200 bg-white p-4">
-        <p class="text-xs text-slate-500">{{ metric.label }}</p>
+        <p class="text-xs text-slate-600">{{ metric.label }}</p>
         <p class="mt-1 break-words text-base font-extrabold text-slate-900 sm:text-lg">Rp {{ money(metric.value) }}</p>
       </article>
     </section>
+
+    <section class="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5 space-y-3">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h2 class="text-sm sm:text-base font-bold text-slate-900">Simulasi Harga Jual</h2>
+          <p class="text-xs text-slate-600">Hitung saran harga jual berdasarkan HPP per unit dan target untung Anda.</p>
+        </div>
+        <span class="rounded-full bg-emerald-50 border border-emerald-200 px-3 py-1 text-xs font-bold text-emerald-900">
+          HPP: Rp {{ money(cashbookSummary.hppPerUnit) }} / unit
+        </span>
+      </div>
+      <div v-if="cashbookSummary.hppPerUnit > 0" class="grid gap-3 md:grid-cols-2 items-center">
+        <div class="space-y-2">
+          <div class="flex flex-wrap gap-2">
+            <button
+              v-for="preset in marginPresets"
+              :key="preset"
+              type="button"
+              @click="targetMarginPct = preset"
+              :class="[
+                'min-h-[44px] min-w-[44px] rounded-xl px-3.5 text-xs font-bold transition',
+                targetMarginPct === preset
+                  ? 'bg-[#065F46] text-white'
+                  : 'border border-slate-300 bg-slate-50 text-slate-800 hover:bg-slate-100'
+              ]"
+            >
+              Untung {{ preset }}%
+            </button>
+          </div>
+          <label class="block text-xs font-semibold text-slate-700">
+            Atau isi persen untung bebas (%)
+            <input
+              v-model.number="targetMarginPct"
+              type="number"
+              min="0"
+              max="1000"
+              step="1"
+              class="mt-1 min-h-[44px] w-full rounded-xl border border-slate-300 bg-white px-3 text-sm"
+            >
+          </label>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div class="rounded-xl border border-emerald-200 bg-emerald-50 p-3">
+            <p class="text-xs font-semibold text-emerald-900">Saran Harga Jual / Unit</p>
+            <p class="mt-1 text-base sm:text-lg font-extrabold text-emerald-950">Rp {{ money(suggestedSellPrice) }}</p>
+          </div>
+          <div class="rounded-xl border border-slate-200 bg-slate-50 p-3">
+            <p class="text-xs font-semibold text-slate-600">Estimasi Untung / Unit</p>
+            <p class="mt-1 text-base sm:text-lg font-extrabold text-slate-900">Rp {{ money(estimatedProfitPerUnit) }}</p>
+          </div>
+        </div>
+      </div>
+      <p v-else class="rounded-xl bg-slate-50 p-3 text-xs text-slate-600">
+        Catat minimal satu pengeluaran beserta jumlah unit produk dihasilkan untuk melihat saran harga jual otomatis.
+      </p>
+    </section>
+
+    <p v-if="patunganNotice" class="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs font-semibold text-emerald-900">
+      {{ patunganNotice }}
+    </p>
 
     <form v-if="user" class="grid gap-3 rounded-2xl border border-slate-200 bg-white p-4 sm:grid-cols-2 lg:grid-cols-6" @submit.prevent="submit">
       <label class="text-xs font-semibold text-slate-700">Jenis transaksi
@@ -69,24 +129,31 @@
             <p class="truncate text-sm font-semibold text-slate-900">{{ entry.title }}</p>
             <p class="text-xs text-slate-500">{{ dateText(entry.entry_date) }} · {{ entry.entry_type }}<span v-if="entry.units_produced > 0"> · {{ entry.units_produced }} unit</span></p>
           </div>
-          <div class="flex items-center gap-3">
+          <div class="flex flex-wrap items-center gap-2">
             <strong :class="entry.entry_type === 'pemasukan' ? 'text-emerald-800' : 'text-slate-800'">Rp {{ money(entry.amount) }}</strong>
-            <button v-if="user" type="button" @click="startEdit(entry)" class="rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50">Edit</button>
-            <button v-if="user" type="button" :aria-label="`Hapus catatan ${entry.title}`" @click="removeEntry(entry.id)" class="rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50">Hapus</button>
+            <button v-if="user" type="button" @click="startEdit(entry)" class="min-h-[44px] min-w-[44px] rounded-lg border border-slate-300 px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50">Edit</button>
+            <button v-if="user" type="button" :aria-label="`Hapus catatan ${entry.title}`" @click="removeEntry(entry.id)" class="min-h-[44px] min-w-[44px] rounded-lg border border-slate-300 px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50">Hapus</button>
           </div>
         </article>
       </div>
-      <p v-else class="p-8 text-center text-sm text-slate-500">{{ isLoading ? 'Memuat catatan...' : 'Belum ada transaksi. Tambahkan pemasukan atau pengeluaran pertama Anda.' }}</p>
+      <p v-else class="p-8 text-center text-sm text-slate-600">{{ isLoading ? 'Memuat catatan...' : 'Belum ada transaksi. Tambahkan pemasukan atau pengeluaran pertama Anda.' }}</p>
     </section>
     <div v-if="editingEntry" class="fixed inset-0 z-[70] flex items-center justify-center bg-slate-950/60 p-4" @click.self="editingEntry = null">
-      <form class="w-full max-w-lg space-y-3 rounded-2xl bg-white p-5 shadow-xl" @submit.prevent="saveEdit">
-        <h2 class="text-lg font-extrabold text-slate-900">Ubah transaksi</h2>
+      <form role="dialog" aria-modal="true" aria-labelledby="cashbook-edit-title" class="w-full max-w-lg space-y-3 rounded-2xl bg-white p-5 shadow-xl" @submit.prevent="saveEdit">
+        <div class="flex items-center justify-between gap-2">
+          <h2 id="cashbook-edit-title" class="text-lg font-extrabold text-slate-900">Ubah transaksi</h2>
+          <button type="button" aria-label="Tutup form ubah transaksi" @click="editingEntry = null" class="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl text-slate-600 hover:bg-slate-100">
+            <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.75" aria-hidden="true">
+              <path stroke-linecap="round" d="m6 6 12 12M18 6 6 18" />
+            </svg>
+          </button>
+        </div>
         <select v-model="editForm.entry_type" class="min-h-11 w-full rounded-xl border border-slate-300 px-3"><option value="pemasukan">Pemasukan</option><option value="pengeluaran">Pengeluaran</option></select>
         <input v-model="editForm.title" required maxlength="160" class="min-h-11 w-full rounded-xl border border-slate-300 px-3" aria-label="Nama transaksi">
         <input v-model.number="editForm.amount" required type="number" min="0" step="any" class="min-h-11 w-full rounded-xl border border-slate-300 px-3" aria-label="Nominal">
         <input v-model.number="editForm.units_produced" type="number" min="0" step="any" :disabled="editForm.entry_type !== 'pengeluaran'" class="min-h-11 w-full rounded-xl border border-slate-300 px-3" aria-label="Unit produk">
         <input v-model="editForm.entry_date" required type="date" class="min-h-11 w-full rounded-xl border border-slate-300 px-3" aria-label="Tanggal">
-        <div class="flex justify-end gap-2"><button type="button" @click="editingEntry = null" class="min-h-10 rounded-xl border border-slate-300 px-4 text-sm font-semibold">Batal</button><button :disabled="isSaving" class="min-h-10 rounded-xl bg-[#065F46] px-4 text-sm font-bold text-white">Simpan perubahan</button></div>
+        <div class="flex justify-end gap-2"><button type="button" @click="editingEntry = null" class="min-h-[44px] min-w-[44px] rounded-xl border border-slate-300 px-4 text-sm font-semibold">Batal</button><button :disabled="isSaving" class="min-h-[44px] rounded-xl bg-[#065F46] px-4 text-sm font-bold text-white">Simpan perubahan</button></div>
       </form>
     </div>
   </div>
@@ -96,17 +163,27 @@
 import { computed, onMounted, reactive, ref, watch } from 'vue';
 import { CashbookEntry, CashbookEntryType, UserProfile, WasteCategory } from '../types';
 import { useTemuFeatures } from '../composables/useTemuFeatures';
+import { useModalDismiss } from '../composables/useModalDismiss';
 
 const props = defineProps<{
   user: UserProfile | null;
   allowedCategories: WasteCategory[];
   prohibitedCategories: WasteCategory[];
 }>();
-const { cashbookEntries, cashbookSummary, loadCashbook, addCashbookEntry, updateCashbookEntry, deleteCashbookEntry } = useTemuFeatures();
+const { cashbookEntries, cashbookSummary, pendingCashbookDraft, consumePendingCashbookDraft, loadCashbook, addCashbookEntry, updateCashbookEntry, deleteCashbookEntry } = useTemuFeatures();
 const error = ref('');
+const patunganNotice = ref('');
 const isSaving = ref(false);
 const isLoading = ref(false);
 const entries = computed(() => cashbookEntries.value);
+const marginPresets = [20, 30, 50];
+const targetMarginPct = ref(30);
+const safeMarginPct = computed(() => {
+  const num = Number(targetMarginPct.value);
+  return Number.isFinite(num) && num >= 0 ? num : 0;
+});
+const suggestedSellPrice = computed(() => cashbookSummary.value.hppPerUnit * (1 + safeMarginPct.value / 100));
+const estimatedProfitPerUnit = computed(() => Math.max(0, suggestedSellPrice.value - cashbookSummary.value.hppPerUnit));
 const form = reactive({
   entry_type: 'pemasukan' as CashbookEntryType,
   title: '',
@@ -115,6 +192,8 @@ const form = reactive({
   entry_date: new Date().toISOString().slice(0, 10)
 });
 const editingEntry = ref<CashbookEntry | null>(null);
+const isEditModalOpen = computed(() => editingEntry.value !== null);
+useModalDismiss(isEditModalOpen, () => { editingEntry.value = null; });
 const editForm = reactive({ entry_type: 'pemasukan' as CashbookEntryType, title: '', amount: 0, units_produced: 0, entry_date: '' });
 const metrics = computed(() => [
   { label: 'Total Pemasukan', value: cashbookSummary.value.income },
@@ -123,7 +202,24 @@ const metrics = computed(() => [
   { label: 'HPP per Unit', value: cashbookSummary.value.hppPerUnit }
 ]);
 
-onMounted(() => { void refresh(); });
+function applyPendingDraft() {
+  const draft = consumePendingCashbookDraft();
+  if (!draft) return;
+  form.entry_type = draft.entry_type;
+  form.title = draft.title;
+  form.amount = draft.amount;
+  form.units_produced = draft.units_produced;
+  form.entry_date = draft.entry_date;
+  patunganNotice.value = 'Form pengeluaran sudah diisi dari pesanan patungan. Periksa nominal lalu klik Simpan Transaksi.';
+}
+
+onMounted(() => {
+  applyPendingDraft();
+  void refresh();
+});
+watch(pendingCashbookDraft, (draft) => {
+  if (draft) applyPendingDraft();
+});
 watch(() => props.user?.id, () => { void refresh(); });
 
 async function refresh() {
@@ -144,6 +240,7 @@ async function submit() {
       ...form, units_produced: form.entry_type === 'pengeluaran' ? Number(form.units_produced) : 0
     });
     form.title = ''; form.amount = 0; form.units_produced = 0;
+    patunganNotice.value = '';
   } catch (cause) {
     error.value = cause instanceof Error ? cause.message : 'Transaksi gagal disimpan.';
   } finally { isSaving.value = false; }

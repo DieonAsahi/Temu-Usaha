@@ -17,10 +17,11 @@
 
       <div class="space-y-2.5 pt-2">
         <button
-          @click="isAuthModalOpen = true"
-          class="w-full py-2.5 px-4 bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-xs rounded-xl transition"
+          type="button"
+          @click="$emit('navigate-login')"
+          class="min-h-[44px] w-full py-2.5 px-4 bg-[#065F46] hover:bg-[#064E3B] text-white font-bold text-xs rounded-xl transition"
         >
-          Masuk dengan Email Admin via OTP
+          Masuk ke Halaman Login
         </button>
       </div>
 
@@ -543,12 +544,11 @@ import { useWasteApp } from '../../composables/useWasteApp';
 import { showToast } from '../../composables/useToast';
 import { useModalDismiss } from '../../composables/useModalDismiss';
 
-defineEmits(['navigate-home']);
+defineEmits(['navigate-home', 'navigate-login']);
 
 const {
   currentUser,
   isAdmin,
-  isAuthModalOpen,
   impactMetrics,
   adminReportsQueue,
   listings,

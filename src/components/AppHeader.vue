@@ -21,20 +21,14 @@
       </div>
 
       <!-- 2. Navigasi Horizontal Desktop (hidden lg:flex) -->
-      <nav class="hidden lg:flex items-center gap-0.5 bg-slate-100/90 p-1 rounded-2xl border border-slate-200">
+      <nav v-if="!isAuthRoute" class="hidden lg:flex items-center gap-0.5 bg-slate-100/90 p-1 rounded-2xl border border-slate-200">
+        <!-- Katalog terpadu (Barang & Toko UMKM) -->
         <button
           type="button"
-          @click="$emit('navigate-directory')"
-          class="px-1 py-1.5 rounded-xl text-[11px] xl:text-xs 2xl:text-[13px] font-bold transition flex items-center gap-1 min-h-[36px] whitespace-nowrap text-slate-600 hover:text-slate-900 hover:bg-white/60"
-        >
-          <span>List UMKM</span>
-        </button>
-        <!-- Katalog terpadu -->
-        <button
           @click="handleTabClick('cari')"
           :class="[
-            'px-1 py-1.5 rounded-xl text-[11px] xl:text-xs 2xl:text-[13px] font-bold transition flex items-center gap-1 min-h-[36px] whitespace-nowrap',
-            currentTab === 'cari'
+            'px-2.5 py-1.5 rounded-xl text-[11px] xl:text-xs 2xl:text-[13px] font-bold transition flex items-center gap-1 min-h-[36px] whitespace-nowrap',
+            isKatalogActive
               ? 'bg-white text-emerald-800 shadow-sm font-extrabold'
               : 'text-slate-600 hover:text-slate-900 hover:bg-white/60'
           ]"
@@ -139,17 +133,10 @@
 
       <!-- 3. Tombol Aksi Kanan -->
       <div class="flex items-center gap-1 shrink-0">
-        <button
-          type="button"
-          @click="$emit('navigate-directory')"
-          class="hidden sm:inline-flex min-h-[38px] items-center rounded-xl border border-slate-300 bg-white px-3 text-xs font-bold text-slate-800 hover:bg-slate-50 lg:hidden"
-        >
-          Direktori UMKM
-        </button>
         <!-- Tombol Syarat & Bantuan -->
         <button
           @click="$emit('open-help')"
-          class="p-2 text-slate-500 hover:text-brand-700 hover:bg-slate-100 rounded-xl transition"
+          class="min-h-[44px] min-w-[44px] flex items-center justify-center p-2 text-slate-600 hover:text-brand-700 hover:bg-slate-100 rounded-xl transition"
           title="Aturan Platform, Barang Terlarang & Panduan Keselamatan"
         >
           <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -161,41 +148,42 @@
         <button
           v-if="isAdmin && !isCurrentAdminRoute"
           @click="$emit('navigate-admin')"
-          class="px-1.5 sm:px-2.5 py-1.5 text-xs font-black bg-slate-900 hover:bg-slate-800 text-white rounded-xl shadow-sm flex items-center gap-1 transition"
+          class="min-h-[44px] px-2.5 py-1.5 text-xs font-black bg-slate-900 hover:bg-slate-800 text-white rounded-xl shadow-sm flex items-center gap-1 transition"
           title="Panel Pengawas & Moderasi /admin"
         >
           <span>/admin</span>
         </button>
 
-        <!-- Tombol Masuk OTP jika Tamu -->
+        <!-- Tombol Masuk jika Tamu di rute non-auth -->
         <button
           v-if="!isAuthenticated && !isAuthRoute"
           @click="$emit('navigate-login')"
-          class="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-bold text-white bg-brand-600 hover:bg-brand-700 active:scale-95 rounded-xl shadow-sm transition"
+          class="inline-flex min-h-[44px] items-center gap-1.5 px-3.5 py-2 text-xs font-bold text-white bg-brand-600 hover:bg-brand-700 active:scale-95 rounded-xl shadow-sm transition"
         >
           <span>Masuk</span>
         </button>
 
-        <!-- Profil & Tombol Keluar jika Login -->
-        <div v-else class="flex items-center gap-1.5">
+        <!-- Profil & Tombol Keluar HANYA saat sudah masuk -->
+        <div v-else-if="isAuthenticated" class="flex items-center gap-1.5">
           <button
             @click="$emit('open-settings')"
-            class="flex items-center gap-1.5 px-1.5 sm:px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 border border-slate-200 text-slate-800 text-xs font-bold transition"
-            title="Pengaturan Akun & 3 Slot Lokasi"
+            class="flex min-h-[44px] items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 border border-slate-200 text-slate-800 text-xs font-bold transition"
+            title="Pengaturan Akun & Alamat Usaha"
           >
-            <span class="max-w-[50px] sm:max-w-[64px] truncate">
+            <span class="max-w-[56px] sm:max-w-[72px] truncate">
               {{ currentUser?.nama_tampilan || 'Profil' }}
             </span>
           </button>
 
           <button
-            @click="logout"
-            class="p-2 text-slate-400 hover:text-red-600 hover:bg-slate-100 rounded-xl transition"
+            @click="handleLogout"
+            class="inline-flex min-h-[44px] items-center gap-1 px-3 py-1.5 text-xs font-bold text-slate-700 hover:text-[#B91C1C] hover:bg-slate-100 rounded-xl transition"
             title="Keluar Akun"
           >
-            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
             </svg>
+            <span>Keluar</span>
           </button>
         </div>
       </div>
@@ -205,6 +193,7 @@
 </template>
 
 <script setup lang="ts">
+import { computed } from 'vue';
 import { useWasteApp } from '../composables/useWasteApp';
 
 const props = defineProps<{
@@ -216,8 +205,8 @@ const props = defineProps<{
 
 const emit = defineEmits([
   'navigate-admin',
-  'navigate-directory',
   'navigate-home',
+  'logged-out',
   'update:tab',
   'open-upload',
   'open-settings',
@@ -233,9 +222,18 @@ const {
   logout
 } = useWasteApp();
 
+const isKatalogActive = computed(
+  () => props.currentTab === 'cari' && (props.currentPath === '/' || props.currentPath === '/umkm')
+);
+
 function handleTabClick(tab: string) {
   if (props.currentPath !== '/') emit('navigate-home');
   emit('update:tab', tab);
+}
+
+async function handleLogout() {
+  const ok = await logout();
+  if (ok) emit('logged-out');
 }
 
 </script>

@@ -25,12 +25,20 @@
           </div>
         </div>
 
-        <div class="flex items-center gap-2">
+        <div class="flex flex-wrap items-center gap-2">
           <button
+            type="button"
             @click="$emit('open-settings')"
-            class="px-3.5 py-2 bg-slate-100 hover:bg-slate-200 active:bg-slate-300 text-slate-800 font-bold text-xs rounded-xl transition flex items-center gap-1.5"
+            class="min-h-[44px] px-3.5 py-2 bg-slate-100 hover:bg-slate-200 active:bg-slate-300 text-slate-800 font-bold text-xs rounded-xl transition flex items-center gap-1.5"
           >
-            <span>Edit Profil & Lokasi</span>
+            <span>Edit Profil & Alamat Usaha</span>
+          </button>
+          <button
+            type="button"
+            @click="handleLogout"
+            class="min-h-[44px] px-3.5 py-2 bg-white hover:bg-rose-50 text-[#B91C1C] border border-rose-200 font-bold text-xs rounded-xl transition"
+          >
+            Keluar
           </button>
         </div>
       </div>
@@ -38,21 +46,21 @@
       <!-- Tanda Kepercayaan & Dampak Pribadi -->
       <div class="grid grid-cols-2 sm:grid-cols-3 gap-2.5 pt-3 border-t border-slate-100 text-xs">
         <div class="p-3 bg-slate-50 rounded-xl border border-slate-200">
-          <span class="text-slate-400 block text-[10px] font-bold uppercase">Transaksi Selesai</span>
+          <span class="text-slate-600 block text-[10px] font-bold uppercase">Transaksi Selesai</span>
           <span class="text-base font-black text-emerald-700 mt-0.5 block">
             {{ currentUser?.jumlah_transaksi_selesai || 0 }} Transaksi
           </span>
         </div>
 
         <div class="p-3 bg-slate-50 rounded-xl border border-slate-200">
-          <span class="text-slate-400 block text-[10px] font-bold uppercase">Kolaborasi Usaha</span>
+          <span class="text-slate-600 block text-[10px] font-bold uppercase">Kolaborasi Usaha</span>
           <span class="text-base font-black text-brand-700 mt-0.5 block">
             {{ myPersonalImpact.total_kg }} kg
           </span>
         </div>
 
         <div class="p-3 bg-slate-50 rounded-xl border border-slate-200 col-span-2 sm:col-span-1">
-          <span class="text-slate-400 block text-[10px] font-bold uppercase">Bergabung Sejak</span>
+          <span class="text-slate-600 block text-[10px] font-bold uppercase">Bergabung Sejak</span>
           <span class="text-xs font-bold text-slate-700 mt-0.5 block">
             {{ formatDate(currentUser?.dibuat_pada) }}
           </span>
@@ -60,20 +68,20 @@
       </div>
     </div>
 
-    <!-- 2. KELOLA 3 SLOT LOKASI -->
+    <!-- 2. KELOLA 3 ALAMAT USAHA -->
     <div class="bg-white rounded-3xl p-5 border border-slate-200 shadow-sm space-y-3">
       <div class="flex items-center justify-between">
         <div>
           <h3 class="text-sm font-extrabold text-slate-900 flex items-center gap-1.5">
-            3 Lokasi Pengambilan
+            3 Alamat Usaha
           </h3>
-          <p class="text-xs text-slate-500 font-medium">Titik acak tetap maksimal 1 km (koordinat asli tidak disimpan)</p>
+          <p class="text-xs text-slate-600 font-medium">Titik acak tetap maksimal 1 km (koordinat asli tidak disimpan)</p>
         </div>
         <button
           @click="$emit('open-settings')"
-          class="text-xs font-bold text-brand-700 hover:underline"
+          class="min-h-[44px] px-2 text-xs font-bold text-brand-700 hover:underline"
         >
-          Kelola Slot
+          Kelola Alamat
         </button>
       </div>
 
@@ -84,15 +92,15 @@
           class="p-3.5 bg-slate-50 rounded-2xl border border-slate-200 space-y-1"
         >
           <div class="flex items-center justify-between text-xs font-bold">
-            <span class="text-slate-700">Slot {{ slotNum }}</span>
+            <span class="text-slate-700">Alamat {{ slotNum }}</span>
             <span v-if="getSlot(slotNum)" class="text-emerald-800 font-extrabold text-[10px]">Aktif</span>
-            <span v-else class="text-slate-400 font-normal text-[10px]">Kosong</span>
+            <span v-else class="text-slate-600 font-normal text-[10px]">Kosong</span>
           </div>
           <div class="font-extrabold text-slate-800 text-xs truncate">
             {{ getSlot(slotNum)?.label || 'Belum diatur' }}
           </div>
-          <div class="text-[10px] text-slate-400">
-            {{ getSlot(slotNum) ? 'Lokasi tersimpan' : 'Kelola untuk menambahkan lokasi' }}
+          <div class="text-[10px] text-slate-600">
+            {{ getSlot(slotNum) ? 'Alamat tersimpan' : 'Kelola untuk menambahkan alamat' }}
           </div>
         </div>
       </div>
@@ -105,15 +113,15 @@
           <h3 class="text-sm font-extrabold text-slate-900 flex items-center gap-1.5">
             Postingan Bahan Saya
           </h3>
-          <p class="text-xs text-slate-500 font-medium">
+          <p class="text-xs text-slate-600 font-medium">
             {{ myActiveListingsCount }} postingan aktif
           </p>
         </div>
         <button
           @click="$emit('open-upload')"
-          class="px-3 py-1.5 bg-brand-600 hover:bg-brand-700 text-white rounded-xl text-xs font-bold shadow transition flex items-center gap-1"
+          class="min-h-[44px] px-3 py-1.5 bg-brand-600 hover:bg-brand-700 text-white rounded-xl text-xs font-bold shadow transition flex items-center gap-1"
         >
-          <span>+ Unggah Sisa</span>
+          <span>+ Unggah Pasokan</span>
         </button>
       </div>
 
@@ -155,30 +163,30 @@
           </div>
           <div v-else class="flex flex-wrap items-center gap-2 shrink-0">
             <button v-if="item.status === 'aktif'" @click="startEdit(item)"
-              class="rounded-lg border border-slate-300 px-2.5 py-1 text-xs font-bold text-slate-700 hover:bg-slate-100">
+              class="min-h-[44px] min-w-[44px] rounded-lg border border-slate-300 px-3 py-1 text-xs font-bold text-slate-700 hover:bg-slate-100">
               Edit
             </button>
             <button
               v-if="item.status === 'aktif'"
               @click="handleCloseListing(item.id)"
-              class="px-2.5 py-1 text-xs font-bold text-red-600 hover:bg-red-50 rounded-lg border border-red-200 transition"
+              class="min-h-[44px] min-w-[44px] px-3 py-1 text-xs font-bold text-[#B91C1C] hover:bg-red-50 rounded-lg border border-red-200 transition"
             >
               Tutup
             </button>
             <button v-if="item.status === 'aktif'" @click="extendListing(item)"
-              class="rounded-lg border border-emerald-300 px-2.5 py-1 text-xs font-bold text-emerald-700 hover:bg-emerald-50">
+              class="min-h-[44px] rounded-lg border border-emerald-300 px-3 py-1 text-xs font-bold text-emerald-800 hover:bg-emerald-50">
               Perpanjang +14 hari
             </button>
             <button v-if="item.status === 'aktif'" @click="markListingDone(item.id)"
-              class="rounded-lg border border-amber-300 px-2.5 py-1 text-xs font-bold text-amber-800 hover:bg-amber-50">
+              class="min-h-[44px] rounded-lg border border-amber-300 px-3 py-1 text-xs font-bold text-amber-800 hover:bg-amber-50">
               Tandai Dipesan / Selesai
             </button>
           </div>
         </div>
       </div>
 
-      <div v-else class="text-center py-6 text-slate-400 text-xs">
-        Anda belum mengunggah postingan sisa. Klik tombol di atas untuk mulai menyalurkan sisa bernilai!
+      <div v-else class="text-center py-6 text-slate-600 text-xs">
+        Anda belum mengunggah postingan pasokan. Klik tombol di atas untuk mulai menawarkan pasokan usaha!
       </div>
     </div>
   </div>
@@ -189,7 +197,7 @@ import { ref } from 'vue';
 import { useWasteApp } from '../composables/useWasteApp';
 import { showToast } from '../composables/useToast';
 
-defineEmits(['open-settings', 'open-upload']);
+const emit = defineEmits(['open-settings', 'open-upload', 'logged-out']);
 
 const {
   currentUser,
@@ -197,8 +205,14 @@ const {
   myListings,
   myActiveListingsCount,
   myPersonalImpact,
-  updateListing
+  updateListing,
+  logout
 } = useWasteApp();
+
+async function handleLogout() {
+  const ok = await logout();
+  if (ok) emit('logged-out');
+}
 const editingListingId = ref<string | null>(null);
 const editTitle = ref('');
 const editDescription = ref('');

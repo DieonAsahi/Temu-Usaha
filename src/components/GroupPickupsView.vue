@@ -35,7 +35,7 @@
           type="button"
           @click="statusFilter = st"
           :class="[
-            'text-xs font-bold px-3 py-1.5 rounded-xl capitalize transition min-h-[36px]',
+            'min-h-[44px] text-xs font-bold px-3.5 py-1.5 rounded-xl capitalize transition',
             statusFilter === st
               ? 'bg-emerald-700 text-white shadow-sm'
               : 'bg-slate-100 hover:bg-slate-200 text-slate-700'
@@ -68,12 +68,12 @@
     >
       <h3 class="font-heading font-bold text-slate-800 text-base">Belum ada kloter patungan</h3>
       <p class="text-xs text-slate-500 max-w-md mx-auto">
-        Belum ada kloter patungan angkut dengan status ini. Jadilah inisiator pertama untuk membagi ongkos logistik bersama rekan UMKM!
+        Belum ada kloter patungan angkut dengan status ini. Jadilah ketua grup pertama untuk membagi ongkos logistik bersama rekan UMKM!
       </p>
       <button
         type="button"
         @click="openNewKloterModal"
-        class="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-700 bg-emerald-50 px-3.5 py-2 rounded-xl"
+        class="inline-flex min-h-[44px] items-center gap-1.5 text-xs font-bold text-emerald-800 bg-emerald-50 px-4 py-2 rounded-xl"
       >
         <span>Buat Kloter Baru Sekarang</span>
       </button>
@@ -92,8 +92,9 @@
           </div>
           <button
             type="button"
+            aria-label="Tutup gabung kloter"
             @click="activeJoinPickup = null"
-            class="text-slate-400 hover:text-slate-600 text-lg w-8 h-8 flex items-center justify-center rounded-lg"
+            class="min-h-[44px] min-w-[44px] text-slate-600 hover:text-slate-800 hover:bg-slate-100 text-lg flex items-center justify-center rounded-xl"
           >
             <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.75" aria-hidden="true">
               <path stroke-linecap="round" d="m6 6 12 12M18 6 6 18" />
@@ -129,7 +130,7 @@
 
           <div>
             <label class="block text-xs font-bold text-slate-700 mb-1">
-              Catatan untuk Inisiator (Opsional)
+              Catatan untuk Ketua Grup (Opsional)
             </label>
             <input
               v-model="joinCatatan"
@@ -177,7 +178,7 @@
             type="button"
             aria-label="Tutup form kloter"
             @click="isNewKloterModalOpen = false"
-            class="text-slate-400 hover:text-slate-600 text-lg w-8 h-8 flex items-center justify-center rounded-lg"
+            class="min-h-[44px] min-w-[44px] text-slate-600 hover:text-slate-800 hover:bg-slate-100 text-lg flex items-center justify-center rounded-xl"
           >
             <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.75" aria-hidden="true">
               <path stroke-linecap="round" d="m6 6 12 12M18 6 6 18" />
@@ -234,7 +235,7 @@
             </div>
             <div>
               <label class="block text-xs font-bold text-slate-700 mb-1">
-                Alokasi Pribadi Inisiator *
+                Alokasi Pribadi Anda *
               </label>
               <input
                 v-model.number="newKloterVolumePribadi"

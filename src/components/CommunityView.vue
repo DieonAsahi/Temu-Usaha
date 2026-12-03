@@ -35,9 +35,9 @@
 
         <div v-if="user && !isApproved(group.id) && group.leader_id !== user.id" class="flex flex-wrap items-center gap-2">
           <span v-if="myStatus(group.id) === 'pending'" class="text-xs font-semibold text-amber-900">Permintaan bergabung menunggu persetujuan.</span>
-          <button v-else-if="myStatus(group.id) === 'invited'" type="button" @click="acceptInvite(group.id)" class="min-h-10 rounded-lg bg-[#065F46] px-3 text-xs font-bold text-white">Terima Undangan</button>
-          <button v-else-if="myStatus(group.id) !== 'rejected'" type="button" @click="requestJoin(group.id)" class="min-h-10 rounded-lg border border-slate-300 px-3 text-xs font-bold text-slate-800 hover:bg-slate-50">Minta Bergabung</button>
-          <button v-else type="button" @click="requestJoin(group.id)" class="min-h-10 rounded-lg border border-slate-300 px-3 text-xs font-bold text-slate-800">Ajukan Kembali</button>
+          <button v-else-if="myStatus(group.id) === 'invited'" type="button" @click="acceptInvite(group.id)" class="min-h-[44px] rounded-lg bg-[#065F46] px-3 text-xs font-bold text-white">Terima Undangan</button>
+          <button v-else-if="myStatus(group.id) !== 'rejected'" type="button" @click="requestJoin(group.id)" class="min-h-[44px] rounded-lg border border-slate-300 px-3 text-xs font-bold text-slate-800 hover:bg-slate-50">Minta Bergabung</button>
+          <button v-else type="button" @click="requestJoin(group.id)" class="min-h-[44px] rounded-lg border border-slate-300 px-3 text-xs font-bold text-slate-800">Ajukan Kembali</button>
         </div>
 
         <div v-if="user && group.leader_id === user.id" class="space-y-3 rounded-xl bg-slate-50 p-3">
@@ -45,33 +45,33 @@
           <div v-for="member in membersFor(group.id)" :key="member.id" class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-2 last:border-0">
             <span class="text-xs text-slate-700">{{ profileName(member.user_id) }} · {{ statusText(member.status) }}</span>
             <div v-if="member.status === 'pending'" class="flex gap-2">
-              <button type="button" @click="review(member.id, 'approved')" class="min-h-9 rounded-lg bg-[#065F46] px-3 text-xs font-bold text-white">Terima</button>
-              <button type="button" @click="review(member.id, 'rejected')" class="min-h-9 rounded-lg border border-slate-300 px-3 text-xs font-bold text-slate-700">Tolak</button>
+              <button type="button" @click="review(member.id, 'approved')" class="min-h-[44px] min-w-[44px] rounded-lg bg-[#065F46] px-3 text-xs font-bold text-white">Terima</button>
+              <button type="button" @click="review(member.id, 'rejected')" class="min-h-[44px] min-w-[44px] rounded-lg border border-slate-300 px-3 text-xs font-bold text-slate-700">Tolak</button>
             </div>
           </div>
           <div class="flex flex-col gap-2 sm:flex-row">
-            <select v-model="inviteeId" class="min-h-10 min-w-0 flex-1 rounded-lg border border-slate-300 bg-white px-3 text-xs">
+            <select v-model="inviteeId" class="min-h-[44px] min-w-0 flex-1 rounded-lg border border-slate-300 bg-white px-3 text-xs">
               <option value="">Pilih UMKM untuk diundang</option>
               <option v-for="profile in inviteableProfiles(group.id)" :key="profile.id" :value="profile.id">{{ profile.nama_toko_profesi || profile.nama_tampilan }}</option>
             </select>
-            <button type="button" @click="invite(group.id)" class="min-h-10 rounded-lg border border-slate-300 bg-white px-3 text-xs font-bold text-slate-800">Undang UMKM</button>
+            <button type="button" @click="invite(group.id)" class="min-h-[44px] rounded-lg border border-slate-300 bg-white px-3 text-xs font-bold text-slate-800">Undang UMKM</button>
           </div>
         </div>
 
         <div v-if="isApproved(group.id)" class="space-y-4 border-t border-slate-200 pt-4">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <h3 class="font-bold text-slate-900">Rencana Pembelian Patungan</h3>
-            <button type="button" @click="openGroupChat(group)" class="min-h-10 rounded-lg border border-slate-300 bg-white px-3 text-xs font-bold text-slate-800 hover:bg-slate-50">Chat Grup</button>
+            <button type="button" @click="openGroupChat(group)" class="min-h-[44px] rounded-lg border border-slate-300 bg-white px-3 text-xs font-bold text-slate-800 hover:bg-slate-50">Chat Grup</button>
           </div>
 
           <form v-if="user" class="grid gap-2 rounded-xl bg-slate-50 p-3 sm:grid-cols-4" @submit.prevent="createBuy(group.id)">
-            <input v-model="buyForm.title" required maxlength="120" placeholder="Nama rencana" class="min-h-10 rounded-lg border border-slate-300 px-3 text-xs">
-            <input v-model="buyForm.product_name" required maxlength="120" placeholder="Bahan/produk (mis. ampas tahu)" class="min-h-10 rounded-lg border border-slate-300 px-3 text-xs">
+            <input v-model="buyForm.title" required maxlength="120" placeholder="Nama rencana" class="min-h-[44px] rounded-lg border border-slate-300 px-3 text-xs">
+            <input v-model="buyForm.product_name" required maxlength="120" placeholder="Bahan/produk (mis. ampas tahu)" class="min-h-[44px] rounded-lg border border-slate-300 px-3 text-xs">
             <div class="flex gap-2">
-              <input v-model="buyForm.unit" required maxlength="20" placeholder="Satuan" class="min-h-10 min-w-0 flex-1 rounded-lg border border-slate-300 px-3 text-xs">
-              <input v-model.number="buyForm.unit_price" type="number" min="0" required placeholder="Harga/unit" class="min-h-10 min-w-0 w-28 rounded-lg border border-slate-300 px-3 text-xs">
+              <input v-model="buyForm.unit" required maxlength="20" placeholder="Satuan" class="min-h-[44px] min-w-0 flex-1 rounded-lg border border-slate-300 px-3 text-xs">
+              <input v-model.number="buyForm.unit_price" type="number" min="0" required placeholder="Harga/unit" class="min-h-[44px] min-w-0 w-28 rounded-lg border border-slate-300 px-3 text-xs">
             </div>
-            <button class="min-h-10 rounded-lg bg-[#065F46] px-3 text-xs font-bold text-white">Buat Rencana</button>
+            <button class="min-h-[44px] rounded-lg bg-[#065F46] px-3 text-xs font-bold text-white">Buat Rencana</button>
           </form>
 
           <div v-if="buysFor(group.id).length" class="grid gap-3 lg:grid-cols-2">
@@ -80,41 +80,49 @@
               <p class="text-xs text-slate-600">{{ buy.product_name }} · Rp {{ money(buy.unit_price) }}/{{ buy.unit }}</p>
               <div v-if="buy.available_stock !== null && buy.available_stock !== undefined" class="mt-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs">
                 <p class="font-semibold text-slate-700">Sisa stok penjual: <strong class="text-slate-900">{{ amountText(remainingStock(buy)) }} {{ buy.unit }}</strong></p>
-                <p class="mt-0.5 text-slate-500">Stok awal {{ amountText(buy.available_stock) }} {{ buy.unit }} · diperbarui saat pengajuan berubah</p>
+                <p class="mt-0.5 text-slate-600">Stok awal {{ amountText(buy.available_stock) }} {{ buy.unit }} · diperbarui saat pengajuan berubah</p>
               </div>
-              <p v-if="buy.is_finalized" class="mt-2 inline-flex rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[11px] font-bold text-emerald-900">Pesanan Fiks</p>
+              <p v-if="buy.is_finalized" class="mt-2 inline-flex rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[11px] font-bold text-emerald-900">Pesanan Dikunci</p>
               <div class="mt-3 space-y-1">
                 <div v-for="item in itemsFor(buy.id)" :key="item.id" class="flex justify-between gap-2 text-xs text-slate-700">
                   <span class="min-w-0 break-words">{{ profileName(item.user_id) }} · {{ amountText(item.quantity) }} {{ buy.unit }}</span>
                   <strong>Rp {{ money(item.quantity * buy.unit_price) }}</strong>
                 </div>
-                <p v-if="!itemsFor(buy.id).length" class="text-xs text-slate-500">Belum ada anggota yang mengisi alokasi.</p>
+                <p v-if="!itemsFor(buy.id).length" class="text-xs text-slate-600">Belum ada anggota yang mengisi alokasi.</p>
               </div>
               <div class="mt-3 flex justify-between border-t border-slate-200 pt-2 text-xs font-bold text-slate-800">
                 <span>Total {{ amountText(totalQuantity(buy.id)) }} {{ buy.unit }}</span>
                 <span>Rp {{ money(totalCost(buy)) }}</span>
               </div>
               <form v-if="user" class="mt-3 flex gap-2" @submit.prevent="saveAllocation(buy)">
-                <input v-model.number="quantities[buy.id]" type="number" min="0.01" step="any" :max="maxQuantity(buy)" :disabled="buy.is_finalized || maxQuantity(buy) <= 0" :placeholder="`Maks. ${amountText(maxQuantity(buy))} ${buy.unit}`" class="min-h-10 min-w-0 flex-1 rounded-lg border border-slate-300 px-3 text-xs disabled:bg-slate-100">
-                <button :disabled="buy.is_finalized || maxQuantity(buy) <= 0" class="min-h-10 rounded-lg border border-slate-300 bg-white px-3 text-xs font-bold text-slate-800 disabled:opacity-50">Simpan Alokasi</button>
+                <input v-model.number="quantities[buy.id]" type="number" min="0.01" step="any" :max="maxQuantity(buy)" :disabled="buy.is_finalized || maxQuantity(buy) <= 0" :placeholder="`Maks. ${amountText(maxQuantity(buy))} ${buy.unit}`" class="min-h-[44px] min-w-0 flex-1 rounded-lg border border-slate-300 px-3 text-xs disabled:bg-slate-100">
+                <button :disabled="buy.is_finalized || maxQuantity(buy) <= 0" class="min-h-[44px] rounded-lg border border-slate-300 bg-white px-3 text-xs font-bold text-slate-800 disabled:opacity-50">Simpan Alokasi</button>
               </form>
-              <p v-if="user" class="mt-2 text-[11px] text-slate-500">Biaya alokasi Anda: Rp {{ money((Number(quantities[buy.id]) || ownQuantity(buy.id)) * buy.unit_price) }}</p>
-              <div v-if="buy.seller_id" class="mt-3 flex flex-wrap gap-2 border-t border-slate-100 pt-3">
+              <p v-if="user" class="mt-2 text-[11px] text-slate-600">Biaya alokasi Anda: Rp {{ money((Number(quantities[buy.id]) || ownQuantity(buy.id)) * buy.unit_price) }}</p>
+              <div v-if="buy.seller_id || buy.is_finalized" class="mt-3 flex flex-wrap gap-2 border-t border-slate-100 pt-3">
                 <button
                   v-if="user && group.leader_id === user.id && !buy.is_finalized"
                   type="button"
                   @click="finalizeBuy(buy)"
-                  class="min-h-10 rounded-lg bg-[#065F46] px-3 text-xs font-bold text-white hover:bg-[#064E3B]"
+                  class="min-h-[44px] rounded-lg bg-[#065F46] px-3 text-xs font-bold text-white hover:bg-[#064E3B]"
                 >
-                  Fiksasi Pesanan
+                  Kunci Pesanan
                 </button>
                 <button
-                  v-if="buy.is_finalized"
+                  v-if="buy.is_finalized && buy.seller_id"
                   type="button"
                   @click="contactSeller(buy)"
-                  class="min-h-10 rounded-lg border border-slate-300 bg-white px-3 text-xs font-bold text-slate-800 hover:bg-slate-50"
+                  class="min-h-[44px] rounded-lg border border-slate-300 bg-white px-3 text-xs font-bold text-slate-800 hover:bg-slate-50"
                 >
                   Chat Penjual (Kirim Rekap Pesanan)
+                </button>
+                <button
+                  v-if="user && buy.is_finalized"
+                  type="button"
+                  @click="recordToCashbook(buy)"
+                  class="min-h-[44px] rounded-lg border border-emerald-300 bg-emerald-50 px-3 text-xs font-bold text-emerald-900 hover:bg-emerald-100"
+                >
+                  Catat ke Buku Kas
                 </button>
               </div>
             </section>
@@ -137,8 +145,9 @@ const props = defineProps<{ user: UserProfile | null; profiles: UserProfile[] }>
 const emit = defineEmits<{
   (event: 'open-chat', room: import('../types').ChatRoom, name: string, sellerId: string, canPin: boolean): void;
   (event: 'contact-seller', payload: { buy: CommunityGroupBuy; sellerName: string; initialMessage: string }): void;
+  (event: 'record-cashbook'): void;
 }>();
-const { groups, members, groupBuys, groupBuyItems, loadCommunities, createCommunity, requestCommunityMembership, inviteCommunityMember, reviewCommunityMember, createGroupBuy, setGroupBuyQuantity, finalizeGroupBuy, openCommunityRoom, subscribeCommunityOrderUpdates } = useTemuFeatures();
+const { groups, members, groupBuys, groupBuyItems, loadCommunities, createCommunity, requestCommunityMembership, inviteCommunityMember, reviewCommunityMember, createGroupBuy, setGroupBuyQuantity, finalizeGroupBuy, openCommunityRoom, subscribeCommunityOrderUpdates, setPendingCashbookDraft } = useTemuFeatures();
 const isCreateOpen = ref(false);
 const isLoading = ref(false);
 const newName = ref('');
@@ -215,8 +224,21 @@ async function finalizeBuy(buy: CommunityGroupBuy) {
   try {
     await finalizeGroupBuy(props.user, buy);
     await refresh();
-    showToast('Pesanan komunitas berhasil difiks.', 'success');
+    showToast('Pesanan komunitas berhasil dikunci.', 'success');
   } catch (cause) { handleError(cause); }
+}
+function recordToCashbook(buy: CommunityGroupBuy) {
+  const myQty = ownQuantity(buy.id);
+  const qty = myQty > 0 ? myQty : totalQuantity(buy.id);
+  const unitPrice = Number(buy.unit_price) || 0;
+  setPendingCashbookDraft({
+    entry_type: 'pengeluaran',
+    title: `Patungan: ${buy.product_name || buy.title}`.slice(0, 160),
+    amount: Math.round(qty * unitPrice),
+    units_produced: qty > 0 ? qty : 1,
+    entry_date: new Date().toISOString().slice(0, 10)
+  });
+  emit('record-cashbook');
 }
 async function openGroupChat(group: CommunityGroup) {
   if (!props.user) return;
@@ -235,7 +257,7 @@ function contactSeller(buy: CommunityGroupBuy) {
     buy,
     sellerName: profileName(buy.seller_id),
     initialMessage: [
-      `Halo ${profileName(buy.seller_id)}, berikut ringkasan pesanan komunitas yang sudah difiks untuk ${buy.product_name}.`,
+      `Halo ${profileName(buy.seller_id)}, berikut ringkasan pesanan komunitas yang sudah dikunci untuk ${buy.product_name}.`,
       ...entries,
       `Total: ${amountText(total)} ${buy.unit}`,
       `Total harga: Rp ${money(total * buy.unit_price)}`

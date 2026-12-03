@@ -1,32 +1,34 @@
 <template>
   <div class="space-y-6 pb-16">
-    <!-- Tombol Kembali -->
-    <div class="flex items-center justify-between">
+    <!-- Tombol Kembali & Bagikan -->
+    <div class="flex flex-wrap items-center justify-between gap-2">
       <button
         type="button"
         @click="$emit('back-home')"
-        class="inline-flex items-center gap-1.5 text-xs font-bold text-slate-600 hover:text-emerald-700 bg-white border border-slate-200 px-3 py-2 rounded-xl transition min-h-[44px]"
+        class="inline-flex items-center gap-1.5 text-xs font-bold text-slate-700 hover:text-emerald-700 bg-white border border-slate-200 px-3 py-2 rounded-xl transition min-h-[44px]"
       >
         <span>←</span>
-        <span>Kembali ke Beranda TemuUsaha</span>
+        <span>Kembali ke Katalog</span>
       </button>
-      <button
-        v-if="store"
-        type="button"
-        @click="isQrOpen = true"
-        class="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs font-bold text-slate-800 hover:bg-slate-50"
-      >
-        Tampilkan QR Code Toko
-      </button>
+      <div class="flex flex-wrap items-center gap-2">
+        <button
+          v-if="store"
+          type="button"
+          @click="isQrOpen = true"
+          class="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs font-bold text-slate-800 hover:bg-slate-50"
+        >
+          QR Code Toko
+        </button>
 
-      <!-- Salin Link Toko -->
-      <button
-        type="button"
-        @click="copyStoreLink"
-        class="inline-flex items-center gap-1.5 text-xs font-bold text-slate-800 bg-white hover:bg-slate-50 border border-slate-300 px-3.5 py-2 rounded-xl transition min-h-[44px]"
-      >
-        <span>{{ copied ? 'Link Toko Tersalin!' : 'Salin Link Toko' }}</span>
-      </button>
+        <!-- Salin Link Toko -->
+        <button
+          type="button"
+          @click="copyStoreLink"
+          class="inline-flex items-center gap-1.5 text-xs font-bold text-slate-800 bg-white hover:bg-slate-50 border border-slate-300 px-3.5 py-2 rounded-xl transition min-h-[44px]"
+        >
+          <span>{{ copied ? 'Tautan Tersalin!' : 'Salin Tautan' }}</span>
+        </button>
+      </div>
     </div>
 
     <!-- Banner Profil Toko UMKM -->
@@ -95,9 +97,9 @@
       <button
         type="button"
         @click="$emit('back-home')"
-        class="bg-[#065F46] text-white text-xs font-bold px-4 py-2 rounded-xl"
+        class="min-h-[44px] bg-[#065F46] text-white text-xs font-bold px-4 py-2 rounded-xl"
       >
-        Kembali ke Beranda
+        Kembali ke Katalog
       </button>
     </div>
 
@@ -108,7 +110,7 @@
           type="button"
           @click="activeSubTab = 'produk'"
           :class="[
-            'text-xs font-bold px-4 py-2 rounded-xl transition min-h-[40px] flex items-center gap-1.5',
+            'text-xs font-bold px-4 py-2 rounded-xl transition min-h-[44px] flex items-center gap-1.5',
             activeSubTab === 'produk'
               ? 'bg-[#065F46] text-white'
               : 'text-slate-600 hover:bg-slate-100'
@@ -121,7 +123,7 @@
           type="button"
           @click="activeSubTab = 'bahan'"
           :class="[
-            'text-xs font-bold px-4 py-2 rounded-xl transition min-h-[40px] flex items-center gap-1.5',
+            'text-xs font-bold px-4 py-2 rounded-xl transition min-h-[44px] flex items-center gap-1.5',
             activeSubTab === 'bahan'
               ? 'bg-[#065F46] text-white'
               : 'text-slate-600 hover:bg-slate-100'
@@ -178,7 +180,7 @@
       <section role="dialog" aria-modal="true" aria-labelledby="store-qr-title" class="w-full max-w-sm space-y-4 rounded-3xl bg-white p-5 text-center shadow-2xl">
         <div class="flex items-center justify-between">
           <h2 id="store-qr-title" class="font-extrabold text-slate-900">QR Code Toko</h2>
-          <button type="button" aria-label="Tutup QR Code" @click="isQrOpen = false" class="rounded-lg p-2 text-slate-500 hover:bg-slate-100">
+          <button type="button" aria-label="Tutup QR Code" @click="isQrOpen = false" class="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl p-2 text-slate-600 hover:bg-slate-100">
             <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.75" aria-hidden="true">
               <path stroke-linecap="round" d="m6 6 12 12M18 6 6 18" />
             </svg>
@@ -201,7 +203,8 @@
 
 <script setup lang="ts">
 import { ref, computed } from 'vue';
-import { UserProfile, ShowcaseProduct, WasteListing, KategoriKreatif } from '../types';
+import { UserProfile, ShowcaseProduct, WasteListing, UnifiedCatalogCategory } from '../types';
+import { UNIFIED_CATALOG_CATEGORIES, mapToUnifiedCategory } from '../lib/apriori';
 import ShowcaseCard from './ShowcaseCard.vue';
 import ListingCard from './ListingCard.vue';
 import { createQrMatrix } from '../lib/qrCode';
@@ -227,21 +230,11 @@ const activeSubTab = ref<'produk' | 'bahan'>('produk');
 const copied = ref(false);
 const isQrOpen = ref(false);
 useModalDismiss(isQrOpen, () => { isQrOpen.value = false; });
-const selectedCreativeCategory = ref('Semua');
-const creativeCategories: KategoriKreatif[] = [
-  'Kriya & Aksesoris',
-  'Pakan Ternak & Maggot',
-  'Pupuk & Media Tanam',
-  'Briket & Bioenergi',
-  'Material & Furnitur',
-  'Kuliner & Jamur',
-  'Kuliner',
-  'Mode & Tekstil',
-  'Kerajinan'
-];
+const selectedCreativeCategory = ref<'Semua' | UnifiedCatalogCategory>('Semua');
+const creativeCategories = UNIFIED_CATALOG_CATEGORIES;
 const filteredStoreProducts = computed(() => selectedCreativeCategory.value === 'Semua'
   ? props.storeProducts
-  : props.storeProducts.filter((product) => product.kategori_kreatif === selectedCreativeCategory.value));
+  : props.storeProducts.filter((product) => mapToUnifiedCategory(product.kategori_kreatif, 'product') === selectedCreativeCategory.value));
 const storeLink = computed(() => `${window.location.origin}/toko/${encodeURIComponent(props.slug)}`);
 const qrMatrix = computed(() => {
   try {

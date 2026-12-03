@@ -7,9 +7,9 @@
       <div class="sticky top-0 z-10 bg-white/95 backdrop-blur px-5 py-3.5 border-b border-slate-100 flex items-center justify-between">
         <div>
           <h2 class="text-base sm:text-lg font-black text-slate-900">
-            Konfirmasi Serah Terima Sisa
+            Konfirmasi Serah Terima
           </h2>
-          <p class="text-[11px] text-slate-500 font-medium">
+          <p class="text-[11px] text-slate-600 font-medium">
             Status: <span class="uppercase font-bold text-brand-700">{{ deal.status }}</span>
           </p>
         </div>
@@ -17,7 +17,7 @@
           type="button"
           aria-label="Tutup konfirmasi transaksi"
           @click="$emit('close')"
-          class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500 hover:text-slate-800 flex items-center justify-center text-sm font-bold transition"
+          class="min-h-[44px] min-w-[44px] rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 hover:text-slate-800 flex items-center justify-center text-sm font-bold transition"
         >
           <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.75" aria-hidden="true">
             <path stroke-linecap="round" d="m6 6 12 12M18 6 6 18" />
@@ -29,7 +29,7 @@
       <div class="p-5 space-y-4">
         <!-- Rincian Transaksi -->
         <div class="bg-slate-50 rounded-2xl p-4 border border-slate-200 space-y-2">
-          <div class="text-xs text-slate-500 font-bold uppercase tracking-wider">Postingan Sisa</div>
+          <div class="text-xs text-slate-600 font-bold uppercase tracking-wider">Rincian Pasokan</div>
           <div class="font-extrabold text-slate-900 text-sm">
             {{ deal.listing_judul }}
           </div>
@@ -62,23 +62,15 @@
             <span class="text-xs font-extrabold text-slate-700">{{ deal.satuan || 'kg' }}</span>
           </div>
           <p class="text-[11px] text-slate-600 leading-relaxed">
-            Kedua pihak saling mengonfirmasi jumlah akhir.             Setelah selesai, jumlah bahan yang tersedia akan diperbarui dan transaksi tercatat.
+            Kedua pihak saling mengonfirmasi jumlah akhir. Setelah selesai, jumlah bahan yang tersedia akan diperbarui dan transaksi tercatat.
           </p>
-
-          <!-- Toggle Simulasi Kedua Pihak (Untuk Kemudahan Uji Coba Demo) -->
-          <div v-if="false" class="pt-2 border-t border-emerald-200/60 flex items-center justify-between">
-            <label class="text-[11px] font-bold text-emerald-950 flex items-center gap-1.5 cursor-pointer">
-              <input type="checkbox" v-model="simulateBoth" class="rounded accent-emerald-600" />
-              <span>Simulasi konfirmasi kedua pihak sekaligus (Demo Cepat)</span>
-            </label>
-          </div>
         </div>
 
         <!-- Tombol Aksi Konfirmasi -->
         <div v-if="deal.status === 'berjalan' || deal.status === 'menunggu_otomatis'" class="space-y-2 pt-1">
           <button
             @click="handleConfirm"
-            class="w-full py-3 px-4 bg-[#065F46] hover:bg-[#064E3B] text-white font-bold text-xs sm:text-sm rounded-xl transition flex items-center justify-center gap-2"
+            class="w-full min-h-[44px] py-3 px-4 bg-[#065F46] hover:bg-[#064E3B] text-white font-bold text-xs sm:text-sm rounded-xl transition flex items-center justify-center gap-2"
           >
             <span>Konfirmasi Transaksi Selesai</span>
           </button>
@@ -87,13 +79,13 @@
           <div class="pt-3 border-t border-slate-100 flex items-center justify-between gap-2">
             <button
               @click="isDisputeFormOpen = !isDisputeFormOpen"
-              class="text-xs text-red-600 hover:text-red-700 font-bold hover:underline"
+              class="min-h-[44px] text-xs text-[#B91C1C] font-bold hover:underline"
             >
               Ajukan Aduan Transaksi
             </button>
             <button
               @click="showCancelConfirm = true"
-              class="text-xs text-slate-500 hover:text-slate-800 font-medium"
+              class="min-h-[44px] text-xs text-slate-600 hover:text-slate-900 font-medium"
             >
               Batalkan Transaksi
             </button>
@@ -102,8 +94,8 @@
           <div v-if="showCancelConfirm" role="alertdialog" aria-modal="true" class="rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs text-amber-950">
             <p>Batalkan transaksi ini? Stok postingan tidak akan berubah.</p>
             <div class="mt-2 flex justify-end gap-2">
-              <button type="button" @click="showCancelConfirm = false" class="rounded-lg bg-white px-3 py-2 font-bold">Kembali</button>
-              <button type="button" @click="handleCancel" class="rounded-lg bg-rose-700 px-3 py-2 font-bold text-white">Ya, Batalkan</button>
+              <button type="button" @click="showCancelConfirm = false" class="min-h-[44px] rounded-lg bg-white px-3 py-2 font-bold">Kembali</button>
+              <button type="button" @click="handleCancel" class="min-h-[44px] rounded-lg bg-[#B91C1C] px-3 py-2 font-bold text-white">Ya, Batalkan</button>
             </div>
           </div>
 
@@ -163,7 +155,6 @@ useModalDismiss(isOpen, () => emit('close'));
 const { confirmDealCompletion, disputeDeal, cancelDeal } = useWasteApp();
 
 const actualQty = ref(props.deal.jumlah_akhir || props.deal.jumlah_diminta || 1);
-const simulateBoth = ref(false);
 const isDisputeFormOpen = ref(false);
 const disputeReason = ref('');
 const showCancelConfirm = ref(false);

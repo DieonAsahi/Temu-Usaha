@@ -6,6 +6,7 @@
  */
 
 import { PGlite } from '@electric-sql/pglite';
+import ts from 'typescript';
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
@@ -205,7 +206,8 @@ async function runLocalVerification() {
     '20261202_01_hide_wa_from_public_showcase.sql',
     '20261203_01_unified_catalog.sql',
     '20261203_02_lock_public_wa_and_cleanup.sql',
-    '20261203_03_unified_catalog_categories.sql'
+    '20261203_03_unified_catalog_categories.sql',
+    '20261204_01_user_catalog_signals.sql'
   ]) {
     try {
       const migrationPath = path.join(rootDir, 'supabase', 'migrations', migrationName);
@@ -1382,7 +1384,7 @@ async function runLocalVerification() {
         owner_id, judul_produk, kategori_kreatif, bahan_dasar, harga,
         satuan_jual, min_order, foto_produk, status
       ) values (
-        '${userA}', 'Tas Karya Uji', 'Kriya & Aksesoris', 'Bahan Sisa Layak Pakai',
+        '${userA}', 'Tas Karya Uji', 'Kriya & Aksesoris', 'Kain Perca & Tali Katun',
         25000, 'pcs', 1, 'https://example.com/karya.jpg', 'aktif'
       ) returning id;
     `);
@@ -1479,6 +1481,203 @@ async function runLocalVerification() {
     }
   } catch (err) {
     fail('Error pada Pengujian 9 (Etalase, Patungan & Workflow Admin)', err);
+  }
+
+  // =========================================================================
+  // 10. RLS user_catalog_signals, PENCARIAN BEBAS JARAK & APRIORI.TS
+  // =========================================================================
+  section('10. Pengujian Sinyal Katalog, Pencarian Bebas Jarak & Algoritma Apriori');
+  try {
+    // 10A. RLS user_catalog_signals
+    await asUser(userA);
+    const sigInsert = await db.query(`
+      insert into public.user_catalog_signals (user_id, signal_type, item_id, keyword, category)
+      values
+        ('${userA}', 'purchase', '${listingIdA}', 'Sisa Kulit Buah', 'Bahan Baku Usaha'),
+        ('${userA}', 'search', null, 'kardus kemasan', 'Kemasan & Perlengkapan'),
+        ('${userA}', 'view', '${listingIdA}', 'Sisa Kulit Buah', 'Bahan Baku Usaha')
+      returning id;
+    `);
+    if (sigInsert.rows.length === 3) {
+      pass('Pengguna terautentikasi dapat mencatat sinyal purchase, search, dan view milik sendiri.');
+    } else {
+      fail('Gagal mencatat sinyal user_catalog_signals milik sendiri.');
+    }
+
+    await asUser(userB);
+    const crossRead = await db.query(`select id from public.user_catalog_signals where user_id = '${userA}';`);
+    if (crossRead.rows.length === 0) {
+      pass('RLS user_catalog_signals terbukti: User B membaca 0 baris sinyal milik User A.');
+    } else {
+      fail('KEBOCORAN RLS: User B dapat membaca sinyal user_catalog_signals milik User A.');
+    }
+
+    let crossInsertBlocked = false;
+    try {
+      await db.query(`
+        insert into public.user_catalog_signals (user_id, signal_type, keyword)
+        values ('${userA}', 'purchase', 'sinyal palsu');
+      `);
+    } catch {
+      crossInsertBlocked = true;
+    }
+    if (crossInsertBlocked) {
+      pass('RLS user_catalog_signals menolak INSERT lintas user_id.');
+    } else {
+      fail('KEBOCORAN RLS: User B dapat menyisipkan sinyal atas nama User A.');
+    }
+
+    await asUser(null);
+    let anonSignalsBlocked = false;
+    try {
+      await db.query(`select id from public.user_catalog_signals limit 1;`);
+    } catch {
+      anonSignalsBlocked = true;
+    }
+    if (anonSignalsBlocked) {
+      pass('Akses anonim ke tabel privat user_catalog_signals ditolak.');
+    } else {
+      fail('KEBOCORAN RLS: Pengguna anonim dapat membaca user_catalog_signals.');
+    }
+
+    // 10B. Pencarian Bebas Jarak (> 100 km dan null = Semua Jarak Lintas Wilayah)
+    await asUser(userB);
+    const surabayaLocRes = await db.query(`
+      select public.save_user_location_shifted('Gudang Surabaya', 1, -7.2655, 112.7480) as loc_id;
+    `);
+    const surabayaLocId = surabayaLocRes.rows[0].loc_id;
+    const catRes2 = await db.query(`select id from public.waste_categories where slug = 'kardus-kertas-bekas' limit 1;`);
+    const catId2 = catRes2.rows[0].id;
+    const distantRes = await db.query(`
+      insert into public.listings (
+        user_id, category_id, location_slot_id, judul, deskripsi, foto_urls, stok, satuan,
+        berat_per_satuan_kg, jenis_harga, area_point, status
+      ) values (
+        '${userB}', '${catId2}', '${surabayaLocId}', 'Kardus Lipat Surabaya Lintas Wilayah',
+        'Kardus bersih siap kirim antarkota.',
+        array['https://images.unsplash.com/photo-1542601906990-b4d3fb778b09'],
+        20, 'ikat', 10, 'uang',
+        (select area_point from public.user_locations where id = '${surabayaLocId}'),
+        'aktif'
+      ) returning id;
+    `);
+    const distantListingId = distantRes.rows[0].id;
+
+    await asUser(userA);
+    // Dari Jakarta (-6.2088, 106.8456) ke Surabaya (~660 km):
+    const within100 = await db.query(`
+      select id from public.search_public_listings(-6.2088, 106.8456, 100)
+      where id = '${distantListingId}';
+    `);
+    const within800 = await db.query(`
+      select id, jarak_teks, jarak_km from public.search_public_listings(-6.2088, 106.8456, 800)
+      where id = '${distantListingId}';
+    `);
+    const unlimitedDist = await db.query(`
+      select id, jarak_teks, jarak_km from public.search_public_listings(-6.2088, 106.8456, null)
+      where id = '${distantListingId}';
+    `);
+    if (
+      within100.rows.length === 0 &&
+      within800.rows.length === 1 &&
+      Number(within800.rows[0].jarak_km) > 100 &&
+      unlimitedDist.rows.length === 1 &&
+      unlimitedDist.rows[0].area_point === undefined &&
+      unlimitedDist.rows[0].no_wa === undefined
+    ) {
+      pass(`Pencarian bebas jarak terbukti: radius 100 km=0, radius 800 km=1 (${within800.rows[0].jarak_teks}), Semua Jarak (null)=1 tanpa kebocoran koordinat/no_wa.`);
+    } else {
+      fail('Pencarian bebas jarak tidak mengembalikan hasil lintas wilayah sesuai spesifikasi.');
+    }
+
+    // 10C. Unit test murni TypeScript: src/lib/apriori.ts
+    const aprioriSource = fs.readFileSync(path.join(rootDir, 'src', 'lib', 'apriori.ts'), 'utf8');
+    const compiled = ts.transpileModule(aprioriSource, {
+      compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 }
+    });
+    const aprioriModule = await import(`data:text/javascript;base64,${Buffer.from(compiled.outputText, 'utf8').toString('base64')}`);
+    const { mineAprioriRules, rankCatalogItems, itemToken } = aprioriModule;
+
+    const nowIso = new Date().toISOString();
+    const sampleItems = [
+      { id: 'item-view', kind: 'product', title: 'Topi Anyam', category: 'Kerajinan', unifiedCategory: 'Kerajinan', searchText: 'Topi Anyam Kerajinan', createdAt: nowIso },
+      { id: 'item-search', kind: 'product', title: 'Batik Tulis', category: 'Fesyen & Batik', unifiedCategory: 'Fesyen & Batik', searchText: 'Batik Tulis Fesyen', createdAt: nowIso },
+      { id: 'item-buy', kind: 'listing', title: 'Ampas Kopi Segar', category: 'Bahan Baku Usaha', unifiedCategory: 'Bahan Baku Usaha', searchText: 'Ampas Kopi Segar Bahan Baku', createdAt: nowIso },
+      { id: 'item-pair', kind: 'product', title: 'Kardus Kemasan Kopi', category: 'Kemasan & Perlengkapan', unifiedCategory: 'Kemasan & Perlengkapan', searchText: 'Kardus Kemasan Kopi', createdAt: nowIso },
+      { id: 'item-other', kind: 'product', title: 'Sambal Botol', category: 'Kuliner', unifiedCategory: 'Kuliner', searchText: 'Sambal Botol Kuliner', createdAt: nowIso }
+    ];
+
+    const baskets = [
+      { id: 'b1', tokens: [itemToken('item-buy'), itemToken('item-pair')] },
+      { id: 'b2', tokens: [itemToken('item-buy'), itemToken('item-pair')] },
+      { id: 'b3', tokens: [itemToken('item-buy'), itemToken('item-pair')] },
+      { id: 'b4', tokens: [itemToken('item-other'), itemToken('item-view')] }
+    ];
+    const rules = mineAprioriRules(baskets, { minSupport: 0.25, minConfidence: 0.5 });
+    const expectedRule = rules.find((r) => r.antecedent === itemToken('item-buy') && r.consequent === itemToken('item-pair'));
+    if (expectedRule && Math.abs(expectedRule.support - 0.75) < 0.001 && Math.abs(expectedRule.confidence - 1.0) < 0.001) {
+      pass(`Perhitungan Apriori Support=${expectedRule.support.toFixed(2)} dan Confidence=${expectedRule.confidence.toFixed(2)} akurat.`);
+    } else {
+      fail('Aturan asosiasi Apriori tidak menghasilkan Support/Confidence yang diharapkan.', { message: JSON.stringify(rules) });
+    }
+
+    const signals = [
+      { id: 's1', signal_type: 'purchase', item_id: 'item-buy', keyword: 'Ampas Kopi', category: 'Bahan Baku Usaha', created_at: nowIso },
+      { id: 's2', signal_type: 'search', keyword: 'Batik Tulis', category: 'Fesyen & Batik', created_at: nowIso },
+      { id: 's3', signal_type: 'view', item_id: 'item-view', keyword: 'Topi Anyam', category: 'Kerajinan', created_at: nowIso }
+    ];
+    const ranked = rankCatalogItems(sampleItems, signals, baskets, { minSupport: 0.25, minConfidence: 0.5 });
+    const orderedIds = ranked.map((r) => r.item.id);
+    const orderedBadges = ranked.map((r) => r.badge);
+    if (
+      orderedIds[0] === 'item-buy' && orderedBadges[0] === 'Sering Dibeli' &&
+      orderedIds[1] === 'item-search' && orderedBadges[1] === 'Sesuai Pencarian' &&
+      orderedIds[2] === 'item-pair' && orderedBadges[2] === 'Cocok Dibeli Bareng' &&
+      orderedIds[3] === 'item-view' &&
+      orderedIds[4] === 'item-other'
+    ) {
+      pass('Peringkat Apriori + riwayat terbukti: purchase > search > Cocok Dibeli Bareng (Apriori) > view > lainnya.');
+    } else {
+      fail('Urutan atau penanda peringkat apriori.ts tidak sesuai prioritas.', {
+        message: JSON.stringify({ orderedIds, orderedBadges })
+      });
+    }
+
+    const { buildBasketsFromRecords } = aprioriModule;
+    const singlePurchaseBaskets = buildBasketsFromRecords({
+      signals: [{ id: 'sp1', user_id: userA, signal_type: 'purchase', item_id: 'item-buy', category: 'Bahan Baku Usaha', created_at: nowIso }],
+      catalogItems: sampleItems
+    });
+    if (!singlePurchaseBaskets.some((b) => b.id.startsWith('user-purchase:'))) {
+      pass('Pembelian tunggal tidak memicu keranjang Apriori palsu antar-kategori.');
+    } else {
+      fail('Pembelian tunggal masih menghasilkan basket user-purchase palsu.');
+    }
+
+    const repeatedSearchSignals = [
+      { id: 'rs0', signal_type: 'purchase', item_id: 'item-buy', keyword: 'Ampas Kopi', category: 'Bahan Baku Usaha', created_at: nowIso },
+      ...Array.from({ length: 8 }, (_, idx) => ({
+        id: `rs-${idx}`,
+        signal_type: 'search',
+        keyword: 'Batik Tulis',
+        category: 'Fesyen & Batik',
+        created_at: nowIso
+      }))
+    ];
+    const cappedRank = rankCatalogItems(sampleItems, repeatedSearchSignals, baskets, { minSupport: 0.25, minConfidence: 0.5 });
+    const buyEntry = cappedRank.find((r) => r.item.id === 'item-buy');
+    const searchEntry = cappedRank.find((r) => r.item.id === 'item-search');
+    if (buyEntry && searchEntry && buyEntry.score > searchEntry.score && cappedRank[0].item.id === 'item-buy') {
+      pass(`Skor pencarian berulang dibatasi (${searchEntry.score.toFixed(1)} < ${buyEntry.score.toFixed(1)}) sehingga purchase tetap unggul.`);
+    } else {
+      fail('Pencarian berulang masih mengalahkan skor pembelian.', {
+        message: JSON.stringify({ buyScore: buyEntry?.score, searchScore: searchEntry?.score })
+      });
+    }
+  } catch (err) {
+    fail('Error pada Pengujian 10 (Sinyal Katalog, Bebas Jarak & Apriori)', err);
+  } finally {
+    await asSystem();
   }
 
   // =========================================================================

@@ -1,13 +1,13 @@
 <template>
   <nav class="lg:hidden fixed bottom-0 left-0 right-0 z-30 bg-white/95 backdrop-blur border-t border-slate-200 shadow-lg px-1 py-1 max-w-xl mx-auto">
     <div class="grid grid-cols-6 items-center text-center">
-      <!-- Katalog terpadu -->
+      <!-- Katalog terpadu (Barang & Toko UMKM) -->
       <button
         type="button"
         @click="handleTabClick('cari')"
         :class="[
           'flex flex-col items-center py-1 px-1 rounded-xl transition min-h-[44px] justify-center',
-          currentTab === 'cari' ? 'text-emerald-700 font-extrabold' : 'text-slate-500 font-medium hover:text-slate-800'
+          isKatalogActive ? 'text-emerald-700 font-extrabold' : 'text-slate-500 font-medium hover:text-slate-800'
         ]"
       >
         <svg class="h-4 w-4 mb-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.75" aria-hidden="true">
@@ -116,6 +116,9 @@ const emit = defineEmits(['update:tab', 'open-upload', 'navigate-home']);
 
 const { unreadNotificationsCount } = useWasteApp();
 const unreadCount = computed(() => unreadNotificationsCount.value);
+const isKatalogActive = computed(
+  () => props.currentTab === 'cari' && (props.currentPath === '/' || props.currentPath === '/umkm')
+);
 
 function handleTabClick(tab: string) {
   if (props.currentPath !== '/') emit('navigate-home');

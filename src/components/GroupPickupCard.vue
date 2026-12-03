@@ -13,7 +13,7 @@
             pickup.status === 'terbuka'
               ? 'bg-emerald-100 text-emerald-800'
               : pickup.status === 'penuh'
-              ? 'bg-blue-100 text-blue-800'
+              ? 'bg-amber-100 text-amber-900'
               : 'bg-slate-100 text-slate-700'
           ]"
         >
@@ -64,28 +64,28 @@
     <!-- Detail Rencana & Biaya -->
     <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
       <div class="bg-slate-50 rounded-xl p-2.5 border border-slate-100">
-        <p class="text-[11px] text-slate-400">Rencana Pengambilan:</p>
+        <p class="text-[11px] text-slate-600">Rencana Pengambilan:</p>
         <p class="font-bold text-slate-800 flex items-center gap-1 mt-0.5">
           <span>{{ formatDate(pickup.tanggal_rencana) }}</span>
         </p>
       </div>
 
       <div class="bg-slate-50 rounded-xl p-2.5 border border-slate-100">
-        <p class="text-[11px] text-slate-400">Estimasi Patungan:</p>
+        <p class="text-[11px] text-slate-600">Estimasi Patungan:</p>
         <p class="font-extrabold text-slate-800 flex items-center gap-1 mt-0.5 font-heading">
           <span>Rp {{ (pickup.estimasi_patungan_per_orang || 0).toLocaleString('id-ID') }} / orang</span>
         </p>
       </div>
     </div>
 
-    <!-- Area Kumpul & Penggagas -->
+    <!-- Area Kumpul & Ketua Grup -->
     <div class="text-xs text-slate-600 space-y-1">
       <p class="flex items-start gap-1">
-        <span class="shrink-0 text-slate-500">Area:</span>
+        <span class="shrink-0 text-slate-600">Area:</span>
         <span class="font-medium text-slate-800">{{ pickup.area_kumpul }}</span>
       </p>
       <p class="flex items-center gap-1">
-        <span class="shrink-0 text-slate-500">Inisiator:</span>
+        <span class="shrink-0 text-slate-600">Ketua Grup:</span>
         <span class="font-medium text-slate-800">{{ pickup.creator_toko || pickup.creator_nama }}</span>
       </p>
     </div>
@@ -97,15 +97,6 @@
         <div class="flex-1 bg-emerald-50 border border-emerald-200 text-emerald-800 font-bold text-xs py-2 px-3 rounded-xl flex items-center justify-center gap-1.5 min-h-[44px]">
           <span>Anda Tergabung di Kloter Ini</span>
         </div>
-        <a
-          v-if="whatsappCreatorUrl"
-          :href="whatsappCreatorUrl"
-          target="_blank"
-          rel="noopener noreferrer"
-          class="bg-[#065F46] hover:bg-[#064E3B] text-white font-bold text-xs py-2 px-4 rounded-xl flex items-center justify-center gap-1.5 min-h-[44px] transition shrink-0"
-        >
-          <span>Hubungi Inisiator</span>
-        </a>
         <button
           type="button"
           @click="$emit('leave-kloter', pickup.id)"
@@ -143,7 +134,6 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import { GroupPickup } from '../types';
-import { normalizeWhatsAppNumber } from '../lib/whatsapp';
 
 const props = defineProps<{
   pickup: GroupPickup;
@@ -179,12 +169,4 @@ function formatDate(dateStr: string): string {
     return dateStr;
   }
 }
-
-const whatsappCreatorUrl = computed(() => {
-  const cleanWa = normalizeWhatsAppNumber(props.pickup.creator_wa);
-  if (!cleanWa) return '';
-
-  const msg = `Halo ${props.pickup.creator_nama}, saya peserta di kloter patungan "${props.pickup.judul_kloter}" di TemuUsaha. Ingin konfirmasi koordinasi penjemputan tanggal ${props.pickup.tanggal_rencana}.`;
-  return `https://wa.me/${cleanWa}?text=${encodeURIComponent(msg)}`;
-});
 </script>

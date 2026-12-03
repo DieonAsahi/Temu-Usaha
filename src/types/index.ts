@@ -11,6 +11,25 @@ export type TargetLaporan = 'listing' | 'profile' | 'deal' | 'product';
 export type StatusLaporan = 'terbuka' | 'dalam_tinjauan' | 'selesai' | 'diabaikan';
 
 export type AppNavTab = 'katalog' | 'pesan' | 'patungan' | 'kalkulator-kamus' | 'aktivitas' | 'akun';
+export type UnifiedCatalogCategory =
+  | 'Bahan Baku Usaha'
+  | 'Kemasan & Perlengkapan'
+  | 'Kuliner'
+  | 'Fesyen & Batik'
+  | 'Kerajinan';
+
+export type CatalogSignalType = 'purchase' | 'search' | 'view';
+export type RecommendationBadge = 'Sering Dibeli' | 'Sesuai Pencarian' | 'Cocok Dibeli Bareng' | null;
+
+export interface UserCatalogSignal {
+  id: string;
+  user_id?: string;
+  signal_type: CatalogSignalType;
+  item_id?: string | null;
+  keyword?: string | null;
+  category?: string | null;
+  created_at: string;
+}
 
 // SRS FR-NOT-JENIS (Daftar tipe resmi notifikasi)
 export type JenisNotifikasi =
@@ -111,6 +130,7 @@ export interface WasteListing {
   jarak_teks?: string; // "kurang dari 2 km", "5 km", "sekitar saya"
   is_following?: boolean;
   lokasi_terverifikasi?: boolean;
+  recommendation_badge?: RecommendationBadge;
 }
 
 // 5. DEALS (Transaksi antar-pengguna)
@@ -259,6 +279,7 @@ export interface ShowcaseProduct {
   deskripsi?: string;
   status: StatusShowcase;
   dibuat_pada: string;
+  recommendation_badge?: RecommendationBadge;
 }
 
 // 12. GROUP_PICKUPS & GROUP_PICKUP_MEMBERS (Patungan Angkut Antar-UMKM)

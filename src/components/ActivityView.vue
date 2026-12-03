@@ -12,11 +12,11 @@
       </div>
 
       <!-- Tab Switcher -->
-      <div class="flex items-center gap-1 bg-slate-100 p-1 rounded-xl text-xs font-bold">
+      <div class="flex flex-wrap items-center gap-1 bg-slate-100 p-1 rounded-xl text-xs font-bold">
         <button
           @click="activeSection = 'deals'"
           :class="[
-            'px-3 py-1.5 rounded-lg transition flex items-center gap-1.5',
+            'min-h-[44px] px-3 py-1.5 rounded-lg transition flex items-center gap-1.5',
             activeSection === 'deals' ? 'bg-white text-brand-800 shadow-sm font-extrabold' : 'text-slate-600 hover:text-slate-900'
           ]"
         >
@@ -29,7 +29,7 @@
         <button
           @click="activeSection = 'notifikasi'"
           :class="[
-            'px-3 py-1.5 rounded-lg transition flex items-center gap-1.5',
+            'min-h-[44px] px-3 py-1.5 rounded-lg transition flex items-center gap-1.5',
             activeSection === 'notifikasi' ? 'bg-white text-brand-800 shadow-sm font-extrabold' : 'text-slate-600 hover:text-slate-900'
           ]"
         >
@@ -42,7 +42,7 @@
         <button
           @click="activeSection = 'riwayat'"
           :class="[
-            'px-3 py-1.5 rounded-lg transition',
+            'min-h-[44px] px-3 py-1.5 rounded-lg transition',
             activeSection === 'riwayat' ? 'bg-white text-brand-800 shadow-sm font-extrabold' : 'text-slate-600 hover:text-slate-900'
           ]"
         >
@@ -74,12 +74,12 @@
             </span>
             <span
               v-else
-              class="px-2.5 py-0.5 rounded-full text-[11px] font-black bg-blue-100 text-blue-900 flex items-center gap-1"
+              class="px-2.5 py-0.5 rounded-full text-[11px] font-black bg-emerald-50 text-emerald-900 border border-emerald-200 flex items-center gap-1"
             >
-              <span>Transaksi Berjalan (WhatsApp)</span>
+              <span>Transaksi Berjalan</span>
             </span>
 
-            <span class="text-xs text-slate-400 font-medium">
+            <span class="text-xs text-slate-600 font-medium">
               Dimulai: {{ formatDate(deal.dibuat_pada) }}
             </span>
           </div>
@@ -121,10 +121,10 @@
       </div>
 
       <!-- State Kosong Deals -->
-      <div v-else class="bg-white rounded-2xl p-8 text-center border border-slate-200 text-slate-500 space-y-2">
+      <div v-else class="bg-white rounded-2xl p-8 text-center border border-slate-200 text-slate-600 space-y-2">
         <div class="text-sm font-extrabold text-slate-800">Tidak ada transaksi yang sedang berjalan</div>
-        <p class="text-xs text-slate-400 max-w-sm mx-auto">
-          Cari sisa yang Anda butuhkan di tab <strong>Cari</strong> dan tekan tombol Hubungi via WhatsApp untuk memulai transaksi baru (maksimal 5 kontak berjalan).
+        <p class="text-xs text-slate-600 max-w-sm mx-auto">
+          Cari barang atau pasokan yang Anda butuhkan di tab <strong>Katalog</strong> untuk memulai transaksi dengan pemasok.
         </p>
       </div>
     </div>
@@ -155,7 +155,7 @@
           <div class="flex-1 min-w-0">
             <div class="flex items-center justify-between gap-2">
               <h4 class="text-xs font-black text-slate-900">{{ notif.judul }}</h4>
-              <span class="text-[10px] text-slate-400">{{ formatDate(notif.dibuat_pada) }}</span>
+              <span class="text-[10px] text-slate-600">{{ formatDate(notif.dibuat_pada) }}</span>
             </div>
             <p class="text-xs text-slate-600 mt-0.5 leading-relaxed">
               {{ notif.isi }}
@@ -164,9 +164,9 @@
         </div>
       </div>
 
-      <div v-else class="bg-white rounded-2xl p-8 text-center border border-slate-200 text-slate-500 space-y-2">
+      <div v-else class="bg-white rounded-2xl p-8 text-center border border-slate-200 text-slate-600 space-y-2">
         <div class="text-sm font-extrabold text-slate-800">Belum ada notifikasi</div>
-        <p class="text-xs text-slate-400">Pemberitahuan kontak, transaksi, dan unggahan pemasok yang diikuti akan muncul di sini.</p>
+        <p class="text-xs text-slate-600">Pemberitahuan kontak, transaksi, dan unggahan pemasok yang diikuti akan muncul di sini.</p>
       </div>
     </div>
 
@@ -183,25 +183,25 @@
               <span v-if="deal.status === 'selesai'">TRANSAKSI SELESAI</span>
               <span v-else>DIBATALKAN</span>
               <span>•</span>
-              <span class="text-slate-400 font-medium">{{ formatDate(deal.selesai_pada || deal.dibuat_pada) }}</span>
+              <span class="text-slate-600 font-medium">{{ formatDate(deal.selesai_pada || deal.dibuat_pada) }}</span>
             </div>
             <h4 class="text-sm font-bold text-slate-800 mt-0.5">
               {{ deal.listing_judul }}
             </h4>
-            <div class="text-xs text-slate-500">
+            <div class="text-xs text-slate-600">
               Jumlah Serah Terima: <strong class="text-slate-700">{{ deal.jumlah_akhir || deal.jumlah_diminta }} {{ deal.satuan || 'kg' }}</strong>
             </div>
           </div>
 
-          <div class="text-xs text-slate-400">
+          <div class="text-xs text-slate-600">
             ID: <span class="font-mono text-[10px]">{{ deal.id.substring(0, 8) }}</span>
           </div>
         </div>
       </div>
 
-      <div v-else class="bg-white rounded-2xl p-8 text-center border border-slate-200 text-slate-500 space-y-2">
+      <div v-else class="bg-white rounded-2xl p-8 text-center border border-slate-200 text-slate-600 space-y-2">
         <div class="text-sm font-extrabold text-slate-800">Belum ada riwayat transaksi selesai</div>
-        <p class="text-xs text-slate-400">Transaksi yang telah Anda konfirmasi selesai akan tercatat di sini.</p>
+        <p class="text-xs text-slate-600">Transaksi yang telah Anda konfirmasi selesai akan tercatat di sini.</p>
       </div>
     </div>
   </div>

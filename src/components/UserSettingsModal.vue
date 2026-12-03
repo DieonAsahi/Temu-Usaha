@@ -9,15 +9,15 @@
           <h2 class="text-base sm:text-lg font-black text-slate-900">
             {{ onboarding ? 'Lengkapi Profil Usaha' : 'Pengaturan Akun & Lokasi' }}
           </h2>
-          <p class="text-[11px] text-slate-500 font-medium">
-            Kelola profil, slot lokasi acak, dan privasi akun Anda
+          <p class="text-[11px] text-slate-600 font-medium">
+            Kelola profil, alamat usaha, dan privasi akun Anda
           </p>
         </div>
         <button
           type="button"
           aria-label="Tutup pengaturan"
           @click="$emit('close')"
-          class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500 hover:text-slate-800 flex items-center justify-center text-sm font-bold transition"
+          class="min-h-[44px] min-w-[44px] rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 hover:text-slate-800 flex items-center justify-center text-sm font-bold transition"
         >
           <svg class="mx-auto h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.75" aria-hidden="true">
             <path stroke-linecap="round" d="m6 6 12 12M18 6 6 18" />
@@ -26,14 +26,14 @@
       </div>
 
       <!-- Tab Switcher Internal -->
-      <div v-if="!onboarding" class="flex border-b border-slate-100 px-5 pt-2 gap-2 text-xs font-bold">
+      <div v-if="!onboarding" class="flex overflow-x-auto border-b border-slate-100 px-5 pt-2 gap-2 text-xs font-bold">
         <button
           @click="activeSubTab = 'profil'"
           :class="[
-            'pb-2.5 px-3 border-b-2 transition flex items-center gap-1',
+            'min-h-[44px] pb-2 px-3 border-b-2 transition flex items-center gap-1 whitespace-nowrap',
             activeSubTab === 'profil'
               ? 'border-brand-600 text-brand-700 font-extrabold'
-              : 'border-transparent text-slate-500 hover:text-slate-800'
+              : 'border-transparent text-slate-600 hover:text-slate-900'
           ]"
         >
           <span>Profil Usaha</span>
@@ -41,21 +41,21 @@
         <button
           @click="activeSubTab = 'lokasi'"
           :class="[
-            'pb-2.5 px-3 border-b-2 transition flex items-center gap-1',
+            'min-h-[44px] pb-2 px-3 border-b-2 transition flex items-center gap-1 whitespace-nowrap',
             activeSubTab === 'lokasi'
               ? 'border-brand-600 text-brand-700 font-extrabold'
-              : 'border-transparent text-slate-500 hover:text-slate-800'
+              : 'border-transparent text-slate-600 hover:text-slate-900'
           ]"
         >
-          <span>Lokasi Usaha</span>
+          <span>Alamat Usaha</span>
         </button>
         <button
           @click="activeSubTab = 'privasi'"
           :class="[
-            'pb-2.5 px-3 border-b-2 transition flex items-center gap-1',
+            'min-h-[44px] pb-2 px-3 border-b-2 transition flex items-center gap-1 whitespace-nowrap',
             activeSubTab === 'privasi'
-              ? 'border-red-600 text-red-700 font-extrabold'
-              : 'border-transparent text-slate-500 hover:text-slate-800'
+              ? 'border-red-700 text-[#B91C1C] font-extrabold'
+              : 'border-transparent text-slate-600 hover:text-slate-900'
           ]"
         >
           <span>Privasi & Hapus Akun</span>
@@ -78,7 +78,7 @@
 
           <div>
             <label class="text-xs font-bold text-slate-700">
-              Nama Toko / Profesi <strong v-if="onboarding" class="text-red-500">*</strong><span v-else class="text-slate-400 font-normal">(Opsional)</span>
+              Nama Toko / Profesi <strong v-if="onboarding" class="text-red-500">*</strong><span v-else class="text-slate-600 font-normal">(Opsional)</span>
             </label>
             <input
               type="text"
@@ -100,7 +100,7 @@
                 class="w-full bg-transparent py-2 font-medium text-slate-900 outline-none"
               />
             </div>
-            <p class="mt-1 text-[11px] text-slate-400">Gunakan huruf kecil, angka, dan tanda hubung.</p>
+            <p class="mt-1 text-[11px] text-slate-600">Gunakan huruf kecil, angka, dan tanda hubung.</p>
           </div>
           <div v-if="!onboarding">
             <label class="text-xs font-bold text-slate-700">Bio Toko</label>
@@ -137,8 +137,8 @@
               placeholder="628xxxxxxxxxx"
               class="w-full mt-1 bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-xs font-bold text-slate-900 outline-none"
             />
-            <p class="text-[11px] text-slate-400 mt-1">
-              Dipakai saat rekan menekan tombol hubungi via WhatsApp untuk menyepakati transaksi.
+            <p class="text-[11px] text-slate-600 mt-1">
+              Dipakai saat mitra menghubungi Anda melalui ruang chat dan kesepakatan transaksi.
             </p>
           </div>
 
@@ -162,18 +162,18 @@
           </div>
         </form>
 
-        <!-- 2. TAB KELOLA 3 SLOT LOKASI (U3, S1, S2) -->
+        <!-- 2. TAB KELOLA 3 ALAMAT USAHA -->
         <div v-else-if="!onboarding && activeSubTab === 'lokasi'" class="space-y-4">
-          <div class="p-3 bg-blue-50 border border-blue-200 rounded-2xl text-xs text-blue-950 space-y-1">
+          <div class="p-3 bg-emerald-50 border border-emerald-200 rounded-2xl text-xs text-emerald-950 space-y-1">
             <div class="font-extrabold flex items-center gap-1.5">
               <span>Perlindungan Privasi Lokasi</span>
             </div>
-            <p class="text-[11px] leading-relaxed text-blue-900 font-medium">
+            <p class="text-[11px] leading-relaxed text-emerald-900 font-medium">
               Untuk menjaga privasi, lokasi yang ditampilkan hanya perkiraan dan tidak menunjukkan alamat tepat Anda.
             </p>
           </div>
 
-          <!-- Daftar 3 Slot Lokasi -->
+          <!-- Daftar 3 Alamat Usaha -->
           <div class="space-y-3">
             <div
               v-for="slotNum in ([1, 2, 3] as const)"
@@ -185,24 +185,24 @@
                   <span class="w-5 h-5 rounded-full bg-brand-600 text-white text-[11px] flex items-center justify-center">
                     {{ slotNum }}
                   </span>
-                  <span>Slot Lokasi {{ slotNum }}</span>
+                  <span>Alamat Usaha {{ slotNum }}</span>
                 </span>
                 <span v-if="getSlot(slotNum)" class="text-[10px] font-extrabold text-emerald-800 bg-emerald-100 px-2 py-0.5 rounded-full">
-                  Tersimpan (Titik Acak Aktif)
+                  Tersimpan (Titik Perkiraan Aktif)
                 </span>
-                <span v-else class="text-[10px] text-slate-400 font-medium">
+                <span v-else class="text-[10px] text-slate-600 font-medium">
                   Belum disetel
                 </span>
               </div>
 
-              <!-- Input Label Slot -->
+              <!-- Input Label Alamat -->
               <div>
                 <label class="text-[11px] font-bold text-slate-600">Nama Tempat (Label):</label>
                 <input
                   type="text"
                   v-model="slotLabels[slotNum]"
-                  :placeholder="`Misal: Rumah, Dapur, Bengkel ${slotNum}`"
-                  class="w-full mt-1 bg-white border border-slate-300 rounded-xl px-3 py-1.5 text-xs font-bold text-slate-800 outline-none"
+                  :placeholder="`Misal: Toko, Dapur, Gudang ${slotNum}`"
+                  class="w-full min-h-[44px] mt-1 bg-white border border-slate-300 rounded-xl px-3 py-1.5 text-xs font-bold text-slate-800 outline-none"
                 />
               </div>
 
@@ -212,7 +212,7 @@
                   type="button"
                   @click="handleSetLocationFromGps(slotNum)"
                   :disabled="locatingSlot === slotNum"
-                  class="flex-1 py-2 px-3 bg-white hover:bg-slate-100 border border-slate-300 text-slate-800 font-bold text-xs rounded-xl transition flex items-center justify-center gap-1.5 shadow-sm disabled:opacity-50"
+                  class="flex-1 min-h-[44px] py-2 px-3 bg-white hover:bg-slate-100 border border-slate-300 text-slate-800 font-bold text-xs rounded-xl transition flex items-center justify-center gap-1.5 shadow-sm disabled:opacity-50"
                 >
                   <span>{{ locatingSlot === slotNum ? 'Membaca lokasi...' : 'Gunakan lokasi saya' }}</span>
                 </button>
@@ -243,19 +243,19 @@
               <span>Zona Bahaya: Hapus Akun Permanen</span>
             </div>
             <p class="text-[11px] text-red-900 leading-relaxed font-medium">
-              Tindakan ini akan menghapus akun, seluruh postingan aktif, slot lokasi, dan riwayat transaksi Anda secara permanen sesuai ketentuan UU Perlindungan Data Pribadi (UU PDP).
+              Tindakan ini akan menghapus akun, seluruh postingan aktif, alamat usaha, dan riwayat transaksi Anda secara permanen sesuai ketentuan UU Perlindungan Data Pribadi (UU PDP).
             </p>
             <button
               @click="showDeleteConfirm = true"
-              class="py-2.5 px-4 bg-red-600 hover:bg-red-700 active:scale-95 text-white font-black text-xs rounded-xl shadow transition"
+              class="min-h-[44px] py-2.5 px-4 bg-[#B91C1C] hover:bg-red-800 active:scale-95 text-white font-black text-xs rounded-xl shadow transition"
             >
               Hapus Akun & Data Pribadi Saya
             </button>
             <div v-if="showDeleteConfirm" role="alertdialog" aria-modal="true" class="rounded-xl border border-red-300 bg-white p-3 text-xs text-red-950">
               <p>Hapus akun dan data profil secara permanen? Tindakan ini tidak dapat dibatalkan.</p>
               <div class="mt-2 flex justify-end gap-2">
-                <button type="button" @click="showDeleteConfirm = false" class="rounded-lg bg-slate-100 px-3 py-2 font-bold text-slate-700">Batal</button>
-                <button type="button" @click="handleDeleteAccount" class="rounded-lg bg-red-700 px-3 py-2 font-bold text-white">Hapus Permanen</button>
+                <button type="button" @click="showDeleteConfirm = false" class="min-h-[44px] rounded-lg bg-slate-100 px-3 py-2 font-bold text-slate-700">Batal</button>
+                <button type="button" @click="handleDeleteAccount" class="min-h-[44px] rounded-lg bg-[#B91C1C] px-3 py-2 font-bold text-white">Hapus Permanen</button>
               </div>
             </div>
           </div>
@@ -272,6 +272,7 @@ import { showToast } from '../composables/useToast';
 import { normalizeWhatsAppNumber } from '../lib/whatsapp';
 import { normalizeStoreSlug } from '../lib/slug';
 import { useModalDismiss } from '../composables/useModalDismiss';
+import { mapSafeErrorMessage } from '../lib/safeError';
 
 const props = withDefaults(defineProps<{ onboarding?: boolean }>(), { onboarding: false });
 const onboarding = props.onboarding;
@@ -356,9 +357,9 @@ function handleSetLocationFromGps(slotNum: 1 | 2 | 3) {
           pos.coords.latitude,
           pos.coords.longitude
         );
-        showToast(`Slot Lokasi ${slotNum} berhasil disetel.`, 'success');
+        showToast(`Alamat Usaha ${slotNum} berhasil disetel.`, 'success');
       } catch (err: any) {
-        showToast(err.message || 'Gagal menyimpan lokasi.', 'error');
+        showToast(mapSafeErrorMessage(err, 'Alamat usaha belum dapat disimpan. Silakan coba lagi.'), 'error');
       } finally {
         locatingSlot.value = null;
       }

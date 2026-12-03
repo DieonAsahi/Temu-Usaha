@@ -17,7 +17,7 @@
           type="button"
           aria-label="Tutup form laporan"
           @click="$emit('close')"
-          class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500 hover:text-slate-800 flex items-center justify-center text-sm font-bold transition"
+          class="min-h-[44px] min-w-[44px] rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 hover:text-slate-800 flex items-center justify-center text-sm font-bold transition"
         >
           <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.75" aria-hidden="true">
             <path stroke-linecap="round" d="m6 6 12 12M18 6 6 18" />
@@ -87,7 +87,7 @@
               type="button"
               aria-label="Hapus foto bukti"
               @click="fotoBukti = ''"
-              class="absolute top-1 right-1 w-6 h-6 bg-red-600 text-white rounded-full flex items-center justify-center text-xs font-bold shadow"
+              class="absolute top-1 right-1 min-h-[44px] min-w-[44px] bg-[#B91C1C] text-white rounded-full flex items-center justify-center text-xs font-bold shadow"
             >
               <svg class="h-3 w-3" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.75" aria-hidden="true">
                 <path stroke-linecap="round" d="m6 6 12 12M18 6 6 18" />
@@ -100,14 +100,14 @@
               <button
                 type="button"
                 @click="setSamplePhoto('https://images.unsplash.com/photo-1611284446314-60a58ac0deb9?auto=format&fit=crop&w=600&q=80')"
-                class="px-3 py-1.5 bg-white border border-slate-300 hover:border-red-400 rounded-xl text-xs font-bold text-slate-700 hover:bg-slate-100 transition"
+                class="min-h-[44px] px-3 py-1.5 bg-white border border-slate-300 hover:border-red-400 rounded-xl text-xs font-bold text-slate-700 hover:bg-slate-100 transition"
               >
                 + Lampirkan Foto Bukti Sampah Kotor
               </button>
               <button
                 type="button"
                 @click="setSamplePhoto('https://images.unsplash.com/photo-1532996122724-e3c354a0b15b?auto=format&fit=crop&w=600&q=80')"
-                class="px-3 py-1.5 bg-white border border-slate-300 hover:border-red-400 rounded-xl text-xs font-bold text-slate-700 hover:bg-slate-100 transition"
+                class="min-h-[44px] px-3 py-1.5 bg-white border border-slate-300 hover:border-red-400 rounded-xl text-xs font-bold text-slate-700 hover:bg-slate-100 transition"
               >
                 + Foto Bahan Terlarang
               </button>
@@ -168,7 +168,7 @@ const targetId = computed<string>(() => {
 });
 
 const targetTitle = computed<string>(() => {
-  return props.targetTitle || props.listing?.judul || 'Postingan Sisa';
+  return props.targetTitle || props.listing?.judul || 'Postingan Katalog';
 });
 
 const terlaporNama = computed<string>(() => {

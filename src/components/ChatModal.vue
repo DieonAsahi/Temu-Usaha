@@ -6,7 +6,7 @@
           <h2 id="chat-title" class="truncate text-base font-bold text-slate-900">Ruang Chat</h2>
           <p class="truncate text-xs text-slate-500">{{ otherName }}</p>
         </div>
-        <button type="button" aria-label="Tutup chat" @click="close" class="rounded-lg p-2 text-slate-500 hover:bg-slate-100">
+        <button type="button" aria-label="Tutup chat" @click="close" class="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-lg p-2 text-slate-600 hover:bg-slate-100">
           <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.75" aria-hidden="true">
             <path stroke-linecap="round" d="m6 6 12 12M18 6 6 18" />
           </svg>
@@ -44,7 +44,7 @@
               Lanjutkan koordinasi di WhatsApp
             </a>
           </div>
-          <time class="mt-1 block text-right text-[10px] text-slate-400">{{ formatTime(item.created_at) }}</time>
+          <time class="mt-1 block text-right text-[10px] text-slate-600">{{ formatTime(item.created_at) }}</time>
         </article>
       </div>
 
@@ -57,11 +57,11 @@
             type="button"
             :disabled="!user.no_wa || isSending"
             @click="shareContact"
-            class="min-h-10 rounded-xl border border-slate-300 bg-white px-3 text-xs font-semibold text-slate-800 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+            class="min-h-[44px] rounded-xl border border-slate-300 bg-white px-3 text-xs font-semibold text-slate-800 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
           >
             Bagikan Nomor WhatsApp Saya
           </button>
-          <button type="submit" :disabled="!draft.trim() || isSending" class="min-h-10 rounded-xl bg-[#065F46] px-5 text-sm font-bold text-white hover:bg-[#064E3B] disabled:opacity-50 sm:ml-auto">
+          <button type="submit" :disabled="!draft.trim() || isSending" class="min-h-[44px] rounded-xl bg-[#065F46] px-5 text-sm font-bold text-white hover:bg-[#064E3B] disabled:opacity-50 sm:ml-auto">
             {{ isSending ? 'Mengirim...' : 'Kirim Pesan' }}
           </button>
         </div>

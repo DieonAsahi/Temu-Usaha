@@ -1,10 +1,10 @@
 <template>
   <div
     @click="$emit('click-detail', listing)"
-    class="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm hover:shadow-md transition cursor-pointer flex flex-col sm:flex-row group"
+    class="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm hover:shadow-md transition cursor-pointer flex flex-col group"
   >
     <!-- Foto Postingan (Foto 1 dengan indikator multi-foto) -->
-    <div class="sm:w-44 h-48 sm:h-auto shrink-0 relative bg-slate-100 overflow-hidden">
+    <div class="h-48 shrink-0 relative bg-slate-100 overflow-hidden">
       <img
         :src="mainPhoto"
         :alt="listing.judul"
@@ -36,6 +36,31 @@
     <!-- Konten Informasi Postingan -->
     <div class="p-4 flex-1 flex flex-col justify-between space-y-2">
       <div>
+        <!-- Badge Rekomendasi (Riwayat / Apriori) -->
+        <div v-if="listing.recommendation_badge" class="mb-1.5">
+          <span
+            :class="[
+              'inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-bold',
+              listing.recommendation_badge === 'Sering Dibeli'
+                ? 'border-emerald-300 bg-emerald-50 text-emerald-900'
+                : listing.recommendation_badge === 'Sesuai Pencarian'
+                ? 'border-slate-300 bg-slate-100 text-slate-800'
+                : 'border-slate-300 bg-white text-slate-700'
+            ]"
+          >
+            <svg v-if="listing.recommendation_badge === 'Sering Dibeli'" class="h-3 w-3 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2" aria-hidden="true">
+              <path stroke-linecap="round" stroke-linejoin="round" d="m5 12 4 4L19 7" />
+            </svg>
+            <svg v-else-if="listing.recommendation_badge === 'Sesuai Pencarian'" class="h-3 w-3 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2" aria-hidden="true">
+              <circle cx="11" cy="11" r="6" /><path stroke-linecap="round" d="m19 19-3.5-3.5" />
+            </svg>
+            <svg v-else class="h-3 w-3 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2" aria-hidden="true">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M8 12h8M9 7H6a4 4 0 0 0 0 8h3m6-8h3a4 4 0 0 1 0 8h-3" />
+            </svg>
+            <span>{{ listing.recommendation_badge }}</span>
+          </span>
+        </div>
+
         <!-- Kategori & Jenis Harga -->
         <div class="flex items-center justify-between gap-2 mb-1">
           <span class="text-[11px] font-bold text-slate-500 bg-slate-100 px-2 py-0.5 rounded-md flex items-center gap-1">
@@ -81,7 +106,7 @@
               (~{{ listing.berat_per_satuan_kg }} kg/{{ listing.satuan }})
             </span>
           </span>
-          <span class="text-[11px] text-slate-400 font-medium">
+          <span class="text-[11px] text-slate-600 font-medium">
             Pengambilan mandiri
           </span>
         </div>
@@ -110,10 +135,10 @@
         <button
           @click.stop="handleFollow"
           :class="[
-            'px-2.5 py-1 text-xs font-bold rounded-xl border transition flex items-center gap-1 shrink-0',
+            'min-h-[44px] min-w-[44px] px-3 py-1.5 text-xs font-bold rounded-xl border transition flex items-center justify-center gap-1 shrink-0',
             listing.is_following
               ? 'bg-amber-50 text-amber-900 border-amber-200'
-              : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
+              : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
           ]"
           :title="listing.is_following ? 'Batal ikuti pemasok ini' : 'Ikuti pemasok ini untuk dapat notifikasi postingan baru'"
         >

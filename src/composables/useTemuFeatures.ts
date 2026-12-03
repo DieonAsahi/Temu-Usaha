@@ -13,6 +13,7 @@ import {
 } from '../types';
 import { isSupabaseConfigured, supabase } from '../lib/supabase';
 import { mapSafeErrorMessage } from '../lib/safeError';
+import { useCatalogSignals } from './useCatalogSignals';
 
 const groups = ref<CommunityGroup[]>([]);
 const members = ref<CommunityMember[]>([]);
@@ -21,6 +22,13 @@ const groupBuyItems = ref<CommunityGroupBuyItem[]>([]);
 const cashbookEntries = ref<CashbookEntry[]>([]);
 const chatMessages = ref<ChatMessage[]>([]);
 const directRooms = ref<ChatRoom[]>([]);
+const pendingCashbookDraft = ref<{
+  entry_type: CashbookEntryType;
+  title: string;
+  amount: number;
+  units_produced: number;
+  entry_date: string;
+} | null>(null);
 let activeRoomId = '';
 let realtimeChannel: ReturnType<NonNullable<typeof supabase>['channel']> | null = null;
 
@@ -30,6 +38,7 @@ function finiteNumber(value: unknown) {
 }
 
 export function useTemuFeatures() {
+  const { recordCatalogSignal } = useCatalogSignals();
   const myGroups = (userId?: string) => groups.value.filter((group) =>
     group.leader_id === userId || members.value.some((member) =>
       member.community_id === group.id && member.user_id === userId && member.status === 'approved'
@@ -86,6 +95,13 @@ export function useTemuFeatures() {
     }).select('*').single();
     if (error) throw new Error(mapSafeErrorMessage(error, 'Catatan buku kas belum dapat disimpan.'));
     cashbookEntries.value.unshift(data);
+    if (payload.entry_type === 'pengeluaran') {
+      void recordCatalogSignal({
+        signal_type: 'purchase',
+        keyword: payload.title.trim(),
+        category: 'Bahan Baku Usaha'
+      });
+    }
   }
 
   async function deleteCashbookEntry(user: UserProfile, entryId: string) {
@@ -228,25 +244,37 @@ export function useTemuFeatures() {
       group_buy_id: groupBuy.id, user_id: user.id, quantity
     }, { onConflict: 'group_buy_id,user_id' });
     if (error) throw new Error(mapSafeErrorMessage(error, 'Alokasi belum dapat disimpan.'));
+    void recordCatalogSignal({
+      signal_type: 'purchase',
+      item_id: groupBuy.product_id || groupBuy.listing_id || null,
+      keyword: groupBuy.product_name || groupBuy.title,
+      category: 'Bahan Baku Usaha'
+    });
     await loadCommunities(user);
   }
 
   async function finalizeGroupBuy(user: UserProfile, groupBuy: CommunityGroupBuy) {
     const community = groups.value.find((item) => item.id === groupBuy.community_id);
     if (!community || community.leader_id !== user.id) {
-      throw new Error('Hanya ketua komunitas yang dapat memfiks pesanan.');
+      throw new Error('Hanya ketua komunitas yang dapat mengunci pesanan.');
     }
     const allocated = groupBuyItems.value
       .filter((item) => item.group_buy_id === groupBuy.id)
       .reduce((sum, item) => sum + finiteNumber(item.quantity), 0);
-    if (allocated <= 0) throw new Error('Tambahkan minimal satu pengajuan sebelum memfiks pesanan.');
+    if (allocated <= 0) throw new Error('Tambahkan minimal satu pengajuan sebelum mengunci pesanan.');
     if (groupBuy.available_stock !== null && groupBuy.available_stock !== undefined
       && allocated > finiteNumber(groupBuy.available_stock)) {
       throw new Error('Total pengajuan melebihi stok penjual.');
     }
-    if (!isSupabaseConfigured || !supabase) throw new Error('Supabase belum dikonfigurasi untuk fiksasi pesanan.');
+    if (!isSupabaseConfigured || !supabase) throw new Error('Layanan pesanan komunitas belum siap. Silakan coba lagi.');
     const { error } = await supabase.rpc('finalize_community_group_buy', { p_group_buy_id: groupBuy.id });
-    if (error) throw new Error(mapSafeErrorMessage(error, 'Pesanan belum dapat difiksasi.'));
+    if (error) throw new Error(mapSafeErrorMessage(error, 'Pesanan belum dapat dikunci.'));
+    void recordCatalogSignal({
+      signal_type: 'purchase',
+      item_id: groupBuy.product_id || groupBuy.listing_id || null,
+      keyword: groupBuy.product_name || groupBuy.title,
+      category: 'Bahan Baku Usaha'
+    });
     await loadCommunities(user);
   }
 
@@ -261,7 +289,7 @@ export function useTemuFeatures() {
     query = context.listingId ? query.eq('listing_id', context.listingId).is('product_id', null)
       : query.eq('product_id', context.productId).is('listing_id', null);
     const { data: existing, error: findError } = await query.maybeSingle();
-    if (findError) throw new Error(findError.message);
+    if (findError) throw new Error(mapSafeErrorMessage(findError, 'Ruang chat belum dapat diakses.'));
     if (existing) return existing as ChatRoom;
     const { data, error } = await supabase.from('chat_rooms').insert({
       type: 'direct', participant_one_id: one, participant_two_id: two,
@@ -361,8 +389,25 @@ export function useTemuFeatures() {
     activeRoomId = '';
   }
 
+  function setPendingCashbookDraft(draft: {
+    entry_type: CashbookEntryType;
+    title: string;
+    amount: number;
+    units_produced: number;
+    entry_date: string;
+  }) {
+    pendingCashbookDraft.value = draft;
+  }
+
+  function consumePendingCashbookDraft() {
+    const draft = pendingCashbookDraft.value;
+    pendingCashbookDraft.value = null;
+    return draft;
+  }
+
   return {
     groups, members, groupBuys, groupBuyItems, cashbookEntries, chatMessages, directRooms,
+    pendingCashbookDraft, setPendingCashbookDraft, consumePendingCashbookDraft,
     myGroups, myPendingGroups, cashbookSummary, loadCashbook, addCashbookEntry,
     deleteCashbookEntry, updateCashbookEntry, loadCommunities, createCommunity, requestCommunityMembership,
     inviteCommunityMember, reviewCommunityMember, createGroupBuy, setGroupBuyQuantity,

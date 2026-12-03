@@ -6,10 +6,10 @@
       <!-- Header Modal -->
       <div class="sticky top-0 z-10 bg-white/95 backdrop-blur px-5 py-3.5 border-b border-slate-100 flex items-center justify-between">
         <div class="flex items-center gap-2">
-          <span class="text-xs font-black uppercase tracking-wider text-slate-500 bg-slate-100 px-2 py-0.5 rounded-md">
-            {{ listing.category_nama || 'Sisa Bernilai' }}
+          <span class="text-xs font-black uppercase tracking-wider text-slate-600 bg-slate-100 px-2 py-0.5 rounded-md">
+            {{ listing.category_nama || 'Pasokan Usaha' }}
           </span>
-          <span class="text-xs text-slate-400 font-semibold">•</span>
+          <span class="text-xs text-slate-500 font-semibold">•</span>
           <span class="text-xs font-bold text-emerald-800 flex items-center gap-1">
             <span>{{ listing.jarak_teks || 'Dekat Anda' }}</span>
           </span>
@@ -18,7 +18,7 @@
           type="button"
           aria-label="Tutup detail bahan"
           @click="$emit('close')"
-          class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500 hover:text-slate-800 flex items-center justify-center text-sm font-bold transition"
+          class="min-h-[44px] min-w-[44px] rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 hover:text-slate-800 flex items-center justify-center text-sm font-bold transition"
         >
           <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.75" aria-hidden="true">
             <path stroke-linecap="round" d="m6 6 12 12M18 6 6 18" />
@@ -62,11 +62,11 @@
         <!-- Judul & Harga / Skema -->
         <div>
           <div class="flex flex-wrap items-center justify-between gap-2 mb-1.5">
-            <span
+              <span
               v-if="listing.jenis_harga === 'gratis'"
               class="text-xs font-extrabold px-3 py-1 rounded-full bg-emerald-100 text-emerald-800"
             >
-              Gratis (Hibah Sisa)
+              Gratis (Hibah)
             </span>
             <span
               v-else-if="listing.jenis_harga === 'barter'"
@@ -97,7 +97,7 @@
 
         <!-- Deskripsi -->
         <div class="bg-slate-50 rounded-2xl p-4 border border-slate-200 space-y-1">
-          <h4 class="text-xs font-bold uppercase tracking-wider text-slate-500">Keterangan Sisa</h4>
+          <h4 class="text-xs font-bold uppercase tracking-wider text-slate-600">Keterangan Pasokan</h4>
           <p class="text-xs sm:text-sm text-slate-700 font-medium leading-relaxed whitespace-pre-line">
             {{ listing.deskripsi }}
           </p>
@@ -138,7 +138,7 @@
             <button
               @click="handleToggleFollow"
               :class="[
-                'px-3 py-1.5 text-xs font-bold rounded-xl border transition flex items-center gap-1',
+                'min-h-[44px] px-3 py-1.5 text-xs font-bold rounded-xl border transition flex items-center gap-1',
                 listing.is_following
                   ? 'bg-amber-50 text-amber-900 border-amber-200'
                   : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-100'
@@ -156,14 +156,16 @@
           />
         </div>
 
-        <!-- Kotak Permintaan Jumlah Sebelum Hubungi WA -->
+        <!-- Kotak Permintaan Jumlah Sebelum Chat -->
         <div class="p-4 bg-slate-50 border border-slate-200 rounded-2xl space-y-2.5">
-          <div class="flex items-center justify-between gap-2">
+          <div class="flex flex-wrap items-center justify-between gap-2">
             <label class="text-xs font-bold text-slate-700">Jumlah yang Dibutuhkan:</label>
             <div class="flex items-center gap-1.5">
               <button
+                type="button"
+                aria-label="Kurangi jumlah"
                 @click="requestedQty = Math.max(1, requestedQty - 1)"
-                class="w-7 h-7 bg-white border border-slate-300 rounded-lg font-bold text-slate-700 hover:bg-slate-100"
+                class="min-h-[44px] min-w-[44px] bg-white border border-slate-300 rounded-lg font-bold text-slate-700 hover:bg-slate-100"
               >
                 -
               </button>
@@ -172,19 +174,22 @@
                 min="1"
                 :max="listing.stok"
                 v-model.number="requestedQty"
-                class="w-16 text-center text-xs font-extrabold bg-white border border-slate-300 rounded-lg py-1 text-slate-900 outline-none"
+                aria-label="Jumlah yang dibutuhkan"
+                class="min-h-[44px] w-16 text-center text-xs font-extrabold bg-white border border-slate-300 rounded-lg py-1 text-slate-900 outline-none"
               />
               <button
+                type="button"
+                aria-label="Tambah jumlah"
                 @click="requestedQty = Math.min(listing.stok, requestedQty + 1)"
-                class="w-7 h-7 bg-white border border-slate-300 rounded-lg font-bold text-slate-700 hover:bg-slate-100"
+                class="min-h-[44px] min-w-[44px] bg-white border border-slate-300 rounded-lg font-bold text-slate-700 hover:bg-slate-100"
               >
                 +
               </button>
               <span class="text-xs font-bold text-slate-600">{{ listing.satuan }}</span>
             </div>
           </div>
-          <p class="text-[11px] text-slate-500 leading-relaxed">
-            Menekan tombol hubungi akan mencatat transaksi berjalan di tab <strong>Aktivitas</strong> dan membuka WhatsApp untuk menyepakati alamat detail & waktu penjemputan.
+          <p class="text-[11px] text-slate-600 leading-relaxed">
+            Menekan tombol <strong>Hubungi Pemasok</strong> akan membuka ruang chat di TemuUsaha untuk menyepakati detail pesanan, harga, dan jadwal penjemputan.
           </p>
         </div>
 
@@ -194,27 +199,27 @@
             v-if="listing.user_id === currentUserId"
             type="button"
             @click="$emit('share-listing', listing)"
-            class="w-full min-h-11 rounded-xl border border-slate-300 bg-white px-4 text-xs font-bold text-slate-800 hover:bg-slate-50"
+            class="w-full min-h-[44px] rounded-xl border border-slate-300 bg-white px-4 text-xs font-bold text-slate-800 hover:bg-slate-50"
           >
             Bagikan ke Komunitas
           </button>
           <!-- Tanya jawab melalui chat sebelum koordinasi lanjutan -->
           <button
             @click="$emit('contact-chat', { listing, quantity: requestedQty })"
-            class="w-full py-3.5 px-4 bg-[#065F46] hover:bg-[#064E3B] text-white font-bold text-xs sm:text-sm rounded-xl transition flex items-center justify-center gap-2"
+            class="w-full min-h-[44px] py-3 px-4 bg-[#065F46] hover:bg-[#064E3B] text-white font-bold text-xs sm:text-sm rounded-xl transition flex items-center justify-center gap-2"
           >
             <span>Hubungi Pemasok</span>
             <span>({{ requestedQty }} {{ listing.satuan }})</span>
           </button>
 
           <!-- Tombol Laporkan Postingan -->
-          <div class="flex justify-between items-center pt-2">
-            <span class="text-[11px] text-slate-400">
+          <div class="flex flex-wrap justify-between items-center gap-2 pt-2">
+            <span class="text-[11px] text-slate-600">
               Menemukan Bahan Kimia Berbahaya / Medis atau pelanggaran?
             </span>
             <button
               @click="$emit('open-report', listing)"
-              class="text-xs text-red-600 hover:text-red-700 font-bold hover:underline flex items-center gap-1"
+              class="min-h-[44px] px-2 text-xs text-[#B91C1C] hover:underline font-bold flex items-center gap-1"
             >
               <span>Laporkan Postingan</span>
             </button>
