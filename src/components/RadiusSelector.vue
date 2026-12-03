@@ -1,5 +1,10 @@
 <template>
-  <div class="bg-white rounded-2xl p-4 border border-[#D7E0DD] shadow-sm space-y-3">
+  <div class="min-w-0 bg-white rounded-2xl p-3 sm:p-4 border border-[#D7E0DD] shadow-sm space-y-3">
+    <button type="button" class="flex w-full items-center justify-between gap-2 text-left lg:hidden" @click="isExpanded = !isExpanded">
+      <span class="min-w-0 text-xs font-semibold text-slate-700 truncate">Jangkauan: {{ radiusKm === null ? 'Semua Jarak' : `${radiusKm} km` }}</span>
+      <span class="shrink-0 text-xs font-bold text-[#065F46]">{{ isExpanded ? 'Tutup' : 'Ubah' }}</span>
+    </button>
+    <div :class="isExpanded ? 'block space-y-3' : 'hidden lg:block lg:space-y-3'">
     <!-- Baris 1: Label & Tombol Lokasi Saya -->
     <div class="space-y-1">
       <div class="flex items-center justify-between gap-2">
@@ -94,6 +99,7 @@
     <div class="p-2.5 bg-[#F7FAF9] border border-[#D7E0DD] rounded-xl text-[11px] text-slate-600">
       Jarak hanya perkiraan. Alamat tepat Anda tidak ditampilkan di katalog.
     </div>
+    </div>
   </div>
 </template>
 
@@ -105,6 +111,7 @@ import { showToast } from '../composables/useToast';
 const { radiusKm, viewerCoords } = useWasteApp();
 
 const isLocating = ref(false);
+const isExpanded = ref(false);
 
 const distancePresets: Array<{ key: string; label: string; value: number }> = [
   { key: '5', label: '5 km', value: 5 },

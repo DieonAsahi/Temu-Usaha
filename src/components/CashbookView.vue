@@ -1,5 +1,5 @@
 <template>
-  <div class="space-y-5 pb-16">
+  <div class="min-w-0 space-y-5 pb-16">
     <section class="rounded-2xl border border-[#D7E0DD] bg-white p-5 shadow-sm">
       <p class="text-xs font-semibold text-[#065F46]">Pencatatan usaha</p>
       <h1 class="mt-1 text-xl font-semibold text-slate-900">Buku Kas & HPP</h1>
@@ -18,7 +18,7 @@
 
     <section class="rounded-2xl border border-[#D7E0DD] bg-white p-4 sm:p-5 shadow-sm space-y-3">
       <div class="flex flex-wrap items-center justify-between gap-2">
-        <div>
+        <div class="min-w-0">
           <h2 class="text-sm sm:text-base font-bold text-slate-900">Simulasi Harga Jual</h2>
           <p class="text-xs text-slate-600">Hitung saran harga jual berdasarkan HPP per unit dan target untung Anda.</p>
         </div>

@@ -1,7 +1,7 @@
 <template>
-  <section class="mb-5 rounded-2xl border border-[#D7E0DD] bg-white p-5 shadow-sm">
+  <section class="mb-5 min-w-0 rounded-2xl border border-[#D7E0DD] bg-white p-3 sm:p-5 shadow-sm">
     <header class="flex items-center justify-between gap-3">
-      <div>
+      <div class="min-w-0">
         <h2 class="text-lg sm:text-xl font-semibold text-slate-900">Pesan</h2>
         <p class="mt-1 text-xs text-slate-600">Tanya jawab dengan pembeli dan pemasok tetap berada di TemuUsaha.</p>
       </div>

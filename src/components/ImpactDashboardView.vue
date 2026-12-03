@@ -1,6 +1,6 @@
 <template>
-  <div class="mx-auto max-w-5xl space-y-4">
-    <section class="rounded-2xl border border-[#D7E0DD] bg-white p-5 shadow-sm">
+  <div class="mx-auto min-w-0 max-w-5xl space-y-4">
+    <section class="min-w-0 rounded-2xl border border-[#D7E0DD] bg-white p-3 sm:p-5 shadow-sm">
       <p class="text-xs font-semibold text-[#065F46]">Aktivitas jejaring</p>
       <h1 class="mt-1 text-xl font-semibold text-slate-900">Ringkasan Kolaborasi UMKM</h1>
       <p class="mt-1.5 max-w-2xl text-sm text-slate-600">Pantau pertumbuhan jejaring, katalog, dan pesanan bersama antar pelaku usaha.</p>

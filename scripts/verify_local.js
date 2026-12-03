@@ -29,12 +29,12 @@ let totalFailed = 0;
 
 function pass(msg) {
   totalPassed++;
-  console.log(`${colors.green}  ✓ [PASS]${colors.reset} ${msg}`);
+  console.log(`${colors.green}  [PASS]${colors.reset} ${msg}`);
 }
 
 function fail(msg, err) {
   totalFailed++;
-  console.error(`${colors.red}  ✗ [FAIL]${colors.reset} ${msg}`);
+  console.error(`${colors.red}  [FAIL]${colors.reset} ${msg}`);
   if (err) console.error(`    ${colors.red}Detail: ${err.message || err}${colors.reset}`);
   process.exitCode = 1;
 }

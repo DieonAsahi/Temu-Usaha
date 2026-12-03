@@ -1,8 +1,8 @@
 <template>
-  <div class="space-y-5 pb-16">
+  <div class="min-w-0 space-y-5 pb-16">
     <section class="rounded-2xl border border-[#D7E0DD] bg-white p-5 shadow-sm">
       <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div>
+        <div class="min-w-0">
           <p class="text-xs font-semibold text-[#065F46]">Kolaborasi antar-UMKM</p>
           <h1 class="mt-0.5 text-xl font-semibold text-slate-900">Komunitas UMKM</h1>
           <p class="mt-1 max-w-2xl text-sm text-slate-600">Bentuk kelompok pembelian, sepakati kebutuhan bersama, dan bagi biaya secara terbuka.</p>

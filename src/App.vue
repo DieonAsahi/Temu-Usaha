@@ -41,12 +41,12 @@
     />
 
     <!-- RUTE 1: /admin (Panel Moderasi & Pengawas) -->
-    <main v-else-if="currentPath === '/admin'" class="flex-1 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 w-full py-4">
+    <main v-else-if="currentPath === '/admin'" class="flex-1 min-w-0 max-w-7xl mx-auto w-full px-3 sm:px-6 lg:px-8 py-4 pb-24 md:pb-8">
       <AdminDashboard @navigate-home="handleGoHome" @navigate-login="navigateTo('/login')" />
     </main>
 
     <!-- RUTE 2: /toko/:slug (Mini-Katalog Profil Toko UMKM) -->
-    <main v-else-if="isStoreProfile" class="flex-1 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 w-full py-4">
+    <main v-else-if="isStoreProfile" class="flex-1 min-w-0 max-w-7xl mx-auto w-full px-3 sm:px-6 lg:px-8 py-4 pb-24 md:pb-8">
       <StoreProfileView
         :slug="currentStoreSlug || ''"
         :store="currentStoreProfile"
@@ -61,7 +61,7 @@
     </main>
 
     <!-- RUTE 3: / dan /umkm (Katalog Terpadu TemuUsaha & Tab Navigasi) -->
-    <main v-else class="flex-1 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 w-full py-4 space-y-4">
+    <main v-else class="flex-1 min-w-0 max-w-7xl mx-auto w-full px-3 sm:px-6 lg:px-8 py-4 pb-24 md:pb-8 space-y-4">
       <!-- Hero untuk pengunjung tamu -->
       <div
         v-if="!isAuthenticated && currentTab === 'cari'"
@@ -101,9 +101,9 @@
 
       <!-- KATALOG TERPADU (BARANG & TOKO UMKM + PERINGKAT APRIORI) -->
       <section v-if="currentTab === 'cari'">
-        <div class="lg:grid lg:grid-cols-12 lg:gap-6 items-start space-y-4 lg:space-y-0">
+        <div class="min-w-0 lg:grid lg:grid-cols-12 lg:gap-6 items-start space-y-4 lg:space-y-0">
           <!-- Kolom Kiri Desktop: Jangkauan Bebas Jarak & Privasi -->
-          <div class="lg:col-span-4 lg:sticky lg:top-20 space-y-3">
+          <div class="min-w-0 lg:col-span-4 lg:sticky lg:top-20 space-y-3">
             <RadiusSelector />
             <div v-if="radiusKm === null || radiusKm > 50" class="rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-950">
               Pencarian lintas wilayah atau di atas 50 km dapat menambah biaya kirim. Pastikan kesepakatan biaya angkut sebelum transaksi.
@@ -131,7 +131,7 @@
             </div>
 
             <!-- Banner Privasi Geospasial Aman -->
-            <div class="bg-white rounded-2xl p-4 border border-[#D7E0DD] text-xs text-slate-600 space-y-1.5 shadow-sm">
+            <div class="hidden lg:block bg-white rounded-2xl p-4 border border-[#D7E0DD] text-xs text-slate-600 space-y-1.5 shadow-sm">
               <div class="font-semibold text-slate-800 flex items-center justify-between">
                 <span>Privasi Lokasi & Kontak</span>
                 <button type="button" @click="isHelpOpen = true" class="text-[#065F46] hover:underline font-semibold">Rincian</button>
@@ -143,24 +143,24 @@
           </div>
 
           <!-- Kolom Kanan Desktop: 1 Pencarian E-Commerce + Switch Tampilan + 5 Kategori + Daftar Terurut -->
-          <div class="lg:col-span-8 space-y-4">
-            <div class="bg-white rounded-2xl p-4 border border-[#D7E0DD] shadow-sm space-y-3">
-              <div class="flex flex-wrap items-center justify-between gap-2">
-                <div>
+          <div class="min-w-0 lg:col-span-8 space-y-4">
+            <div class="min-w-0 bg-white rounded-2xl p-3 sm:p-4 border border-[#D7E0DD] shadow-sm space-y-3">
+              <div class="flex flex-col items-stretch justify-between gap-2 sm:flex-row sm:items-center">
+                <div class="min-w-0">
                   <h2 class="text-lg sm:text-xl font-semibold text-slate-900 font-heading">Katalog UMKM</h2>
                   <p class="text-xs text-slate-600">Cari barang, pasokan usaha, dan toko UMKM terpercaya dalam satu tempat.</p>
                 </div>
                 <button
                   type="button"
                   @click="handleOpenQuickPostWithTab"
-                  class="min-h-[44px] rounded-xl bg-[#065F46] px-3.5 py-2 text-xs font-bold text-white hover:bg-[#064E3B] transition"
+                  class="min-h-[44px] w-full rounded-xl bg-[#065F46] px-3.5 py-2 text-xs font-bold text-white hover:bg-[#064E3B] transition sm:w-auto"
                 >
                   + Pajang Barang / Pasokan
                 </button>
               </div>
 
               <!-- 1 Kolom Pencarian Terpadu Bergaya E-Commerce -->
-              <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+              <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 min-w-0">
                 <div class="relative flex-1">
                   <svg class="pointer-events-none absolute left-3.5 top-3.5 h-4 w-4 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.75" aria-hidden="true">
                     <circle cx="11" cy="11" r="7" />
@@ -186,7 +186,7 @@
                   </button>
                 </div>
 
-                <div v-if="catalogViewMode !== 'toko'" class="flex items-center gap-1.5 shrink-0">
+                <div v-if="catalogViewMode !== 'toko'" class="grid grid-cols-2 gap-2 shrink-0 sm:block">
                   <label class="text-xs text-slate-500 font-semibold sr-only" for="catalog-sort">Urutkan</label>
                   <select
                     id="catalog-sort"
@@ -199,19 +199,29 @@
                     <option value="termurah">Harga Termurah</option>
                     <option value="termahal">Harga Tertinggi</option>
                   </select>
+                  <select
+                    v-model="selectedPriceType"
+                    aria-label="Filter skema harga"
+                    class="w-full rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-2 text-xs font-bold text-slate-700 outline-none min-h-[44px] sm:hidden"
+                  >
+                    <option value="semua">Semua Skema Harga</option>
+                    <option value="uang">Dijual Uang</option>
+                    <option value="gratis">Gratis</option>
+                    <option value="barter">Barter</option>
+                  </select>
                 </div>
               </div>
 
               <!-- Switch Tampilan: Semua / Barang / Toko UMKM -->
-              <div class="flex flex-wrap items-center justify-between gap-2">
-                <div class="inline-flex rounded-xl bg-slate-100 p-1 border border-slate-200" role="tablist" aria-label="Tampilan Katalog">
+              <div class="grid grid-cols-1 gap-2 sm:flex sm:flex-wrap sm:items-center sm:justify-between">
+                <div class="grid w-full grid-cols-3 rounded-xl bg-slate-100 p-1 border border-slate-200" role="tablist" aria-label="Tampilan Katalog">
                   <button
                     type="button"
                     role="tab"
                     :aria-selected="catalogViewMode === 'semua'"
                     @click="setCatalogViewMode('semua')"
                     :class="[
-                      'px-3 py-1.5 rounded-lg text-xs font-bold transition min-h-[44px]',
+                      'min-w-0 px-1 sm:px-3 py-1.5 rounded-lg text-xs sm:text-sm font-bold transition min-h-[44px] truncate',
                       catalogViewMode === 'semua'
                         ? 'bg-white text-emerald-900 shadow-sm'
                         : 'text-slate-600 hover:text-slate-900'
@@ -231,7 +241,7 @@
                         : 'text-slate-600 hover:text-slate-900'
                     ]"
                   >
-                    Barang ({{ rankedCatalogItems.length }})
+                    <span class="truncate">Barang</span>
                   </button>
                   <button
                     type="button"
@@ -245,7 +255,7 @@
                         : 'text-slate-600 hover:text-slate-900'
                     ]"
                   >
-                    Toko UMKM ({{ filteredStores.length }})
+                    <span class="truncate">Toko UMKM</span>
                   </button>
                 </div>
 
@@ -254,7 +264,7 @@
                   v-if="catalogViewMode !== 'toko'"
                   v-model="selectedPriceType"
                   aria-label="Filter skema harga"
-                  class="bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1.5 text-xs font-bold text-slate-700 outline-none min-h-[44px]"
+                  class="hidden w-full bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1.5 text-xs font-bold text-slate-700 outline-none min-h-[44px] sm:block sm:w-auto"
                 >
                   <option value="semua">Semua Skema Harga</option>
                   <option value="uang">Dijual Uang</option>
@@ -264,7 +274,7 @@
               </div>
 
               <!-- 5 Filter Kategori Terpadu -->
-              <div class="flex items-center gap-1.5 overflow-x-auto pb-1 pt-0.5">
+              <div class="no-scrollbar flex items-center gap-1.5 overflow-x-auto pb-1 pt-0.5">
                 <button
                   v-for="cat in unifiedCategoryOptions"
                   :key="cat"

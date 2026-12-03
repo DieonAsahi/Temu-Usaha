@@ -1,7 +1,7 @@
 <template>
-  <div class="space-y-4 max-w-4xl mx-auto">
+  <div class="min-w-0 space-y-4 max-w-4xl mx-auto">
     <!-- Header Tab Aktivitas -->
-    <div class="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200 shadow-sm flex flex-wrap items-center justify-between gap-3">
+    <div class="bg-white rounded-2xl p-3 sm:p-5 border border-slate-200 shadow-sm flex flex-col items-stretch gap-3 sm:flex-row sm:items-center sm:justify-between">
       <div>
         <h2 class="text-base sm:text-lg font-black text-slate-900 flex items-center gap-2">
           <span>Aktivitas Transaksi & Notifikasi</span>
@@ -12,15 +12,15 @@
       </div>
 
       <!-- Tab Switcher -->
-      <div class="flex flex-wrap items-center gap-1 bg-slate-100 p-1 rounded-xl text-xs font-bold">
+      <div class="grid w-full grid-cols-3 gap-1 rounded-xl bg-slate-100 p-1 text-xs font-bold sm:inline-flex sm:w-auto">
         <button
           @click="activeSection = 'deals'"
           :class="[
-            'min-h-[44px] px-3 py-1.5 rounded-lg transition flex items-center gap-1.5',
+            'min-w-0 min-h-[44px] px-1 sm:px-3 py-1.5 rounded-lg transition flex items-center justify-center gap-1',
             activeSection === 'deals' ? 'bg-white text-brand-800 shadow-sm font-extrabold' : 'text-slate-600 hover:text-slate-900'
           ]"
         >
-          <span>Transaksi Berjalan</span>
+          <span class="sm:hidden truncate">Berjalan</span><span class="hidden sm:inline">Transaksi Berjalan</span>
           <span v-if="myActiveDeals.length > 0" class="px-1.5 py-0.2 bg-brand-100 text-brand-800 rounded-full text-[10px]">
             {{ myActiveDeals.length }}
           </span>
@@ -29,7 +29,7 @@
         <button
           @click="activeSection = 'notifikasi'"
           :class="[
-            'min-h-[44px] px-3 py-1.5 rounded-lg transition flex items-center gap-1.5',
+            'min-w-0 min-h-[44px] px-1 sm:px-3 py-1.5 rounded-lg transition flex items-center justify-center gap-1',
             activeSection === 'notifikasi' ? 'bg-white text-brand-800 shadow-sm font-extrabold' : 'text-slate-600 hover:text-slate-900'
           ]"
         >
@@ -42,11 +42,11 @@
         <button
           @click="activeSection = 'riwayat'"
           :class="[
-            'min-h-[44px] px-3 py-1.5 rounded-lg transition',
+            'min-w-0 min-h-[44px] px-1 sm:px-3 py-1.5 rounded-lg transition',
             activeSection === 'riwayat' ? 'bg-white text-brand-800 shadow-sm font-extrabold' : 'text-slate-600 hover:text-slate-900'
           ]"
         >
-          Riwayat Selesai
+          <span class="sm:hidden">Selesai</span><span class="hidden sm:inline">Riwayat Selesai</span>
         </button>
       </div>
     </div>
