@@ -1,10 +1,10 @@
 <template>
-  <div class="fixed inset-0 z-50 overflow-y-auto bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4" @click.self="emit('close')">
+  <div class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-3 backdrop-blur-[1px] sm:p-4" @click.self="emit('close')">
     <div
-      class="bg-white rounded-3xl max-w-xl w-full max-h-[92vh] overflow-y-auto shadow-2xl border border-slate-100 flex flex-col"
+      class="flex max-h-[88dvh] w-full max-w-lg flex-col overflow-hidden rounded-2xl border border-[#D7E0DD] bg-white shadow-xl"
     >
       <!-- Header Modal -->
-      <div class="sticky top-0 z-10 bg-white/95 backdrop-blur px-5 py-3.5 border-b border-slate-100 flex items-center justify-between">
+      <div class="flex shrink-0 items-center justify-between border-b border-slate-200 px-4 py-3.5 sm:px-5">
         <div class="flex items-center gap-2">
           <span class="text-xs font-black uppercase tracking-wider text-slate-600 bg-slate-100 px-2 py-0.5 rounded-md">
             {{ listing.category_nama || 'Pasokan Usaha' }}
@@ -27,7 +27,7 @@
       </div>
 
       <!-- Body Modal -->
-      <div class="p-5 space-y-4">
+      <div class="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain px-4 py-4 sm:px-5">
         <!-- Galeri Foto (1-3 foto) -->
         <div class="space-y-2">
           <div class="w-full h-60 sm:h-72 rounded-2xl overflow-hidden bg-slate-100 relative">

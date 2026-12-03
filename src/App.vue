@@ -170,7 +170,7 @@
                     v-model="searchQuery"
                     type="search"
                     @keydown.enter="commitSearchSignal"
-                    placeholder="Cari nama barang, kategori, bahan dasar, atau nama toko UMKM..."
+                    placeholder="Cari barang atau toko..."
                     class="w-full bg-slate-50 border border-slate-200 rounded-xl pl-10 pr-9 py-2 text-sm font-medium text-slate-900 outline-none focus:ring-2 focus:ring-emerald-600 focus:bg-white min-h-[44px]"
                   />
                   <button
@@ -191,9 +191,9 @@
                   <select
                     id="catalog-sort"
                     v-model="catalogSortBy"
-                    class="w-full sm:w-auto bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-800 outline-none min-h-[44px]"
+                    class="w-full truncate rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 pr-7 text-xs font-bold text-slate-800 outline-none min-h-[44px] sm:w-auto sm:text-sm"
                   >
-                    <option value="relevan">Paling Relevan (Riwayat & Apriori)</option>
+                    <option value="relevan">Paling Relevan</option>
                     <option value="jarak">Terdekat</option>
                     <option value="terbaru">Terbaru Diposting</option>
                     <option value="termurah">Harga Termurah</option>
@@ -202,9 +202,9 @@
                   <select
                     v-model="selectedPriceType"
                     aria-label="Filter skema harga"
-                    class="w-full rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-2 text-xs font-bold text-slate-700 outline-none min-h-[44px] sm:hidden"
+                    class="w-full truncate rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-2 pr-7 text-xs font-bold text-slate-700 outline-none min-h-[44px] sm:hidden sm:text-sm"
                   >
-                    <option value="semua">Semua Skema Harga</option>
+                    <option value="semua">Semua Harga</option>
                     <option value="uang">Dijual Uang</option>
                     <option value="gratis">Gratis</option>
                     <option value="barter">Barter</option>
@@ -264,9 +264,9 @@
                   v-if="catalogViewMode !== 'toko'"
                   v-model="selectedPriceType"
                   aria-label="Filter skema harga"
-                  class="hidden w-full bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1.5 text-xs font-bold text-slate-700 outline-none min-h-[44px] sm:block sm:w-auto"
+                  class="hidden w-full truncate rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-1.5 pr-7 text-xs font-bold text-slate-700 outline-none min-h-[44px] sm:block sm:w-auto sm:text-sm"
                 >
-                  <option value="semua">Semua Skema Harga</option>
+                  <option value="semua">Semua Harga</option>
                   <option value="uang">Dijual Uang</option>
                   <option value="gratis">Gratis (Hibah)</option>
                   <option value="barter">Barter</option>
@@ -570,18 +570,18 @@
     <!-- Konfirmasi Hapus Produk Etalase -->
     <div
       v-if="pendingDeleteProduct"
-      class="fixed inset-0 z-[60] flex items-center justify-center bg-slate-950/60 p-4"
+      class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-3 backdrop-blur-[1px] sm:p-4"
       role="alertdialog"
       aria-modal="true"
       @click.self="pendingDeleteProduct = null"
     >
-      <div class="w-full max-w-sm space-y-3 rounded-2xl bg-white p-5 shadow-2xl">
-        <h2 class="font-bold text-slate-900">Hapus produk katalog?</h2>
-        <p class="text-sm text-slate-600">{{ pendingDeleteProduct.judul_produk }}</p>
-        <div class="flex justify-end gap-2">
+      <div class="flex max-h-[88dvh] w-full max-w-lg flex-col overflow-hidden rounded-2xl border border-[#D7E0DD] bg-white shadow-xl">
+        <div class="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain px-4 py-4 sm:px-5"><h2 class="font-bold text-slate-900">Hapus produk katalog?</h2>
+        <p class="text-sm text-slate-600">{{ pendingDeleteProduct.judul_produk }}</p></div>
+        <footer class="flex shrink-0 justify-end gap-2 border-t border-slate-200 bg-slate-50/70 px-4 py-3 sm:px-5">
           <button type="button" @click="pendingDeleteProduct = null" class="min-h-[44px] min-w-[44px] rounded-lg bg-slate-100 px-3 text-sm font-bold text-slate-700">Batal</button>
           <button type="button" @click="confirmDeleteProduct" class="min-h-[44px] rounded-lg bg-[#B91C1C] px-3 text-sm font-bold text-white">Hapus Produk</button>
-        </div>
+        </footer>
       </div>
     </div>
 

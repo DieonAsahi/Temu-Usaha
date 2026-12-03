@@ -1,7 +1,7 @@
 <template>
-  <div class="fixed inset-0 z-[80] flex items-center justify-center bg-slate-950/60 p-3 sm:p-4" @click.self="close">
-    <section class="flex max-h-[88vh] w-full max-w-xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xl" role="dialog" aria-modal="true" aria-labelledby="chat-title">
-      <header class="flex items-center justify-between border-b border-slate-200 p-4">
+  <div class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-3 backdrop-blur-[1px] sm:p-4" @click.self="close">
+    <section class="flex max-h-[88dvh] w-full max-w-lg flex-col overflow-hidden rounded-2xl border border-[#D7E0DD] bg-white shadow-xl" role="dialog" aria-modal="true" aria-labelledby="chat-title">
+      <header class="flex shrink-0 items-center justify-between border-b border-slate-200 px-4 py-3.5 sm:px-5">
         <div class="min-w-0">
           <h2 id="chat-title" class="truncate text-base font-bold text-slate-900">Ruang Chat</h2>
           <p class="truncate text-xs text-slate-500">{{ otherName }}</p>
@@ -13,12 +13,12 @@
         </button>
       </header>
 
-      <div v-if="room.type === 'community' && pinnedMessage" class="border-b border-emerald-200 bg-emerald-50 px-4 py-2.5">
+      <div v-if="room.type === 'community' && pinnedMessage" class="shrink-0 border-b border-emerald-200 bg-emerald-50 px-4 py-2.5 sm:px-5">
         <p class="text-[10px] font-bold uppercase tracking-wide text-emerald-900">Pesan disematkan</p>
         <p class="mt-0.5 truncate text-xs text-slate-800">{{ senderName(pinnedMessage) }}: {{ pinnedMessage.message || 'Kartu kontak WhatsApp' }}</p>
       </div>
 
-      <div ref="messageList" class="min-h-48 flex-1 space-y-3 overflow-y-auto bg-slate-50 p-4">
+      <div ref="messageList" class="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain bg-slate-50 px-4 py-4 sm:px-5">
         <p v-if="loadError" class="rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-800">{{ loadError }}</p>
         <p v-else-if="!chatMessages.length" class="py-8 text-center text-sm text-slate-500">Belum ada pesan. Mulai percakapan dengan sopan dan jelas.</p>
         <article
@@ -48,7 +48,7 @@
         </article>
       </div>
 
-      <form class="space-y-3 border-t border-slate-200 p-4" @submit.prevent="submitMessage">
+      <form class="shrink-0 space-y-3 border-t border-slate-200 bg-slate-50/70 px-4 py-3 sm:px-5" @submit.prevent="submitMessage">
         <textarea v-model="draft" rows="2" maxlength="4000" placeholder="Tulis pesan..." class="w-full resize-y rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 outline-none focus:ring-2 focus:ring-emerald-700" />
         <p v-if="error" class="text-xs text-rose-700">{{ error }}</p>
         <div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">

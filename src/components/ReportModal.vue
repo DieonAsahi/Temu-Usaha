@@ -1,10 +1,10 @@
 <template>
-  <div class="fixed inset-0 z-50 overflow-y-auto bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4" @click.self="emit('close')">
+  <div class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-3 backdrop-blur-[1px] sm:p-4" @click.self="emit('close')">
     <div
-      class="bg-white rounded-3xl max-w-lg w-full max-h-[92vh] overflow-y-auto shadow-2xl border border-slate-100 flex flex-col"
+      class="flex max-h-[88dvh] w-full max-w-lg flex-col overflow-hidden rounded-2xl border border-[#D7E0DD] bg-white shadow-xl"
     >
       <!-- Header Modal -->
-      <div class="sticky top-0 z-10 bg-white/95 backdrop-blur px-5 py-3.5 border-b border-slate-100 flex items-center justify-between">
+      <div class="flex shrink-0 items-center justify-between border-b border-slate-200 px-4 py-3.5 sm:px-5">
         <div>
           <h2 class="text-base sm:text-lg font-black text-slate-900">
             Laporkan Pelanggaran
@@ -26,7 +26,8 @@
       </div>
 
       <!-- Body Form -->
-      <form @submit.prevent="handleSubmit" class="p-5 space-y-4">
+      <form @submit.prevent="handleSubmit" class="flex min-h-0 flex-1 flex-col">
+        <div class="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain px-4 py-4 sm:px-5">
         <!-- Rincian Target yang Dilaporkan -->
         <div class="p-3 bg-red-50/70 border border-red-200 rounded-2xl text-xs space-y-1">
           <div class="text-red-800 font-bold uppercase text-[10px]">Target Pengaduan</div>
@@ -118,8 +119,9 @@
           </div>
         </div>
 
+        </div>
         <!-- Tombol Kirim -->
-        <div class="pt-1">
+        <div class="shrink-0 border-t border-slate-200 bg-slate-50/70 px-4 py-3 sm:px-5">
           <button
             type="submit"
             :disabled="!fotoBukti || isSubmitting"

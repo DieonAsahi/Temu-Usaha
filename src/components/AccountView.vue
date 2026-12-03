@@ -1,7 +1,7 @@
 <template>
-  <div class="space-y-4 max-w-4xl mx-auto">
+  <div class="mx-auto min-w-0 max-w-4xl space-y-4">
     <!-- 1. KARTU PROFIL PENGGUNA & TANDA KEPERCAYAAN -->
-    <div class="bg-white rounded-3xl p-5 sm:p-6 border border-slate-200 shadow-sm space-y-4">
+    <div class="min-w-0 space-y-4 rounded-2xl border border-[#D7E0DD] bg-white p-4 shadow-sm sm:p-5">
       <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div class="flex items-center gap-3.5">
           <div class="w-14 h-14 rounded-2xl bg-[#065F46] text-white flex items-center justify-center text-xl font-black shrink-0">

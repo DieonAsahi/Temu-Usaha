@@ -1,11 +1,11 @@
 <template>
-  <section class="mb-5 min-w-0 rounded-2xl border border-[#D7E0DD] bg-white p-3 sm:p-5 shadow-sm">
+  <section class="mb-5 min-w-0 rounded-2xl border border-[#D7E0DD] bg-white p-4 sm:p-5 shadow-sm">
     <header class="flex items-center justify-between gap-3">
       <div class="min-w-0">
         <h2 class="text-lg sm:text-xl font-semibold text-slate-900">Pesan</h2>
         <p class="mt-1 text-xs text-slate-600">Tanya jawab dengan pembeli dan pemasok tetap berada di TemuUsaha.</p>
       </div>
-      <button v-if="user" type="button" @click="refresh" class="min-h-[44px] rounded-xl border border-[#D7E0DD] px-3.5 text-xs font-semibold text-slate-700 hover:bg-[#F7FAF9]">Muat ulang</button>
+      <button v-if="user" type="button" @click="refresh" class="min-h-[44px] shrink-0 whitespace-nowrap rounded-xl border border-[#D7E0DD] px-3.5 text-xs font-semibold text-slate-700 hover:bg-[#F7FAF9]">Muat Ulang</button>
     </header>
     <p v-if="error" class="mt-3 rounded-lg border border-rose-200 bg-rose-50 p-3 text-xs text-rose-800">{{ error }}</p>
     <p v-else-if="!user" class="mt-3 text-xs text-slate-500">Masuk untuk melihat dan membalas pesan.</p>

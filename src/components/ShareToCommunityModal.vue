@@ -1,18 +1,20 @@
 <template>
-  <div class="fixed inset-0 z-[70] flex items-center justify-center bg-slate-950/60 p-3 sm:p-4" @click.self="$emit('close')">
-    <section class="w-full max-w-lg space-y-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-xl" role="dialog" aria-modal="true" aria-labelledby="share-community-title">
-      <header class="flex items-start justify-between gap-3">
+  <div class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-3 backdrop-blur-[1px] sm:p-4" @click.self="$emit('close')">
+    <section class="flex max-h-[88dvh] w-full max-w-lg flex-col overflow-hidden rounded-2xl border border-[#D7E0DD] bg-white shadow-xl" role="dialog" aria-modal="true" aria-labelledby="share-community-title">
+      <header class="flex shrink-0 items-start justify-between gap-3 border-b border-slate-200 px-4 py-3.5 sm:px-5">
         <div class="min-w-0">
           <h2 id="share-community-title" class="text-lg font-bold text-slate-900">Bagikan ke Komunitas</h2>
           <p class="mt-1 text-sm text-slate-600">Buat rencana pembelian bersama menggunakan stok dan harga dari katalog Anda.</p>
         </div>
-        <button type="button" aria-label="Tutup" @click="$emit('close')" class="rounded-lg p-2 text-slate-500 hover:bg-slate-100">
+        <button type="button" aria-label="Tutup" @click="$emit('close')" class="min-h-[44px] min-w-[44px] shrink-0 rounded-lg p-2 text-slate-500 hover:bg-slate-100">
           <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.75" aria-hidden="true">
             <path stroke-linecap="round" d="m6 6 12 12M18 6 6 18" />
           </svg>
         </button>
       </header>
 
+      <form class="flex min-h-0 flex-1 flex-col" @submit.prevent="share">
+      <div class="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain px-4 py-4 sm:px-5">
       <div class="rounded-xl border border-slate-200 bg-slate-50 p-3">
         <strong class="block truncate text-sm text-slate-900">{{ source.title }}</strong>
         <p class="mt-1 text-xs text-slate-600">
@@ -22,7 +24,7 @@
 
       <p v-if="error" role="alert" class="rounded-lg border border-rose-200 bg-rose-50 p-3 text-xs text-rose-800">{{ error }}</p>
       <p v-if="isLoading" class="py-4 text-center text-sm text-slate-500">Memuat komunitas...</p>
-      <form v-else class="space-y-3" @submit.prevent="share">
+      <div v-else class="space-y-3">
         <label class="block text-xs font-semibold text-slate-700">
           Pilih komunitas
           <select v-model="communityId" required class="mt-1 min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3 text-sm">
@@ -33,12 +35,12 @@
         <p v-if="!eligibleGroups.length" class="rounded-lg bg-slate-50 p-3 text-xs text-slate-600">
           Anda perlu menjadi anggota yang disetujui atau ketua komunitas untuk membagikan barang ini.
         </p>
-        <div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-          <button type="button" @click="$emit('close')" class="min-h-11 rounded-xl border border-slate-300 bg-white px-4 text-sm font-semibold text-slate-700 hover:bg-slate-50">Batal</button>
-          <button type="submit" :disabled="!eligibleGroups.length || source.stock <= 0 || isSaving" class="min-h-11 rounded-xl bg-[#065F46] px-4 text-sm font-bold text-white hover:bg-[#064E3B] disabled:cursor-not-allowed disabled:opacity-50">
-            {{ isSaving ? 'Membagikan...' : 'Buat Rencana Pembelian' }}
-          </button>
-        </div>
+      </div>
+      </div>
+      <footer v-if="!isLoading && !error" class="flex shrink-0 flex-col-reverse gap-2 border-t border-slate-200 bg-slate-50/70 px-4 py-3 sm:flex-row sm:justify-end sm:px-5">
+        <button type="button" @click="$emit('close')" class="min-h-11 whitespace-nowrap rounded-xl border border-slate-300 bg-white px-4 text-sm font-semibold text-slate-700 hover:bg-slate-50">Batal</button>
+        <button type="submit" :disabled="!eligibleGroups.length || source.stock <= 0 || isSaving" class="min-h-11 whitespace-nowrap rounded-xl bg-[#065F46] px-4 text-sm font-bold text-white hover:bg-[#064E3B] disabled:cursor-not-allowed disabled:opacity-50">{{ isSaving ? 'Membagikan...' : 'Buat Rencana Pembelian' }}</button>
+      </footer>
       </form>
     </section>
   </div>

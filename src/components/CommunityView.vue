@@ -1,6 +1,6 @@
 <template>
   <div class="min-w-0 space-y-5 pb-16">
-    <section class="rounded-2xl border border-[#D7E0DD] bg-white p-5 shadow-sm">
+    <section class="rounded-2xl border border-[#D7E0DD] bg-white p-4 shadow-sm sm:p-5">
       <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div class="min-w-0">
           <p class="text-xs font-semibold text-[#065F46]">Kolaborasi antar-UMKM</p>

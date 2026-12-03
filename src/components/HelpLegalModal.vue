@@ -1,10 +1,10 @@
 <template>
-  <div v-if="isOpen" class="fixed inset-0 z-50 overflow-y-auto bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4" @click.self="$emit('close')">
+  <div v-if="isOpen" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-3 backdrop-blur-[1px] sm:p-4" @click.self="$emit('close')">
     <div
-      class="bg-white rounded-3xl max-w-xl w-full max-h-[92vh] overflow-y-auto shadow-2xl border border-slate-100 flex flex-col"
+      class="flex max-h-[88dvh] w-full max-w-lg flex-col overflow-hidden rounded-2xl border border-[#D7E0DD] bg-white shadow-xl"
     >
       <!-- Header Modal -->
-      <div class="sticky top-0 z-10 bg-white/95 backdrop-blur px-5 py-3.5 border-b border-slate-100 flex items-center justify-between">
+      <div class="flex shrink-0 items-center justify-between border-b border-slate-200 px-4 py-3.5 sm:px-5">
         <div>
           <h2 class="text-base sm:text-lg font-black text-slate-900">
             Syarat Penggunaan & Panduan Keamanan
@@ -26,7 +26,7 @@
       </div>
 
       <!-- Content -->
-      <div class="p-5 space-y-4 text-xs text-slate-700 leading-relaxed font-medium">
+      <div class="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain px-4 py-4 text-xs font-medium leading-relaxed text-slate-700 sm:px-5">
         <!-- 1. Barang terlarang -->
         <div class="p-4 bg-red-50 border border-red-200 rounded-2xl space-y-2">
           <div class="flex items-center gap-1.5 text-red-950 font-black text-sm">

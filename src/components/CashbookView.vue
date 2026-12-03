@@ -1,6 +1,6 @@
 <template>
   <div class="min-w-0 space-y-5 pb-16">
-    <section class="rounded-2xl border border-[#D7E0DD] bg-white p-5 shadow-sm">
+    <section class="rounded-2xl border border-[#D7E0DD] bg-white p-4 shadow-sm sm:p-5">
       <p class="text-xs font-semibold text-[#065F46]">Pencatatan usaha</p>
       <h1 class="mt-1 text-xl font-semibold text-slate-900">Buku Kas & HPP</h1>
       <p class="mt-1.5 max-w-2xl text-sm leading-relaxed text-slate-600">Catat pemasukan dan pengeluaran berdasarkan transaksi Anda sendiri. HPP per unit dihitung dari pengeluaran produksi yang memiliki jumlah unit tercatat.</p>
@@ -138,9 +138,9 @@
       </div>
       <p v-else class="p-8 text-center text-sm text-slate-600">{{ isLoading ? 'Memuat catatan...' : 'Belum ada transaksi. Tambahkan pemasukan atau pengeluaran pertama Anda.' }}</p>
     </section>
-    <div v-if="editingEntry" class="fixed inset-0 z-[70] flex items-center justify-center bg-slate-950/60 p-4" @click.self="editingEntry = null">
-      <form role="dialog" aria-modal="true" aria-labelledby="cashbook-edit-title" class="w-full max-w-lg space-y-3 rounded-2xl bg-white p-5 shadow-xl" @submit.prevent="saveEdit">
-        <div class="flex items-center justify-between gap-2">
+    <div v-if="editingEntry" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-3 backdrop-blur-[1px] sm:p-4" @click.self="editingEntry = null">
+      <form role="dialog" aria-modal="true" aria-labelledby="cashbook-edit-title" class="flex max-h-[88dvh] w-full max-w-lg flex-col overflow-hidden rounded-2xl border border-[#D7E0DD] bg-white shadow-xl" @submit.prevent="saveEdit">
+        <div class="flex shrink-0 items-center justify-between gap-2 border-b border-slate-200 px-4 py-3.5 sm:px-5">
           <h2 id="cashbook-edit-title" class="text-lg font-extrabold text-slate-900">Ubah transaksi</h2>
           <button type="button" aria-label="Tutup form ubah transaksi" @click="editingEntry = null" class="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl text-slate-600 hover:bg-slate-100">
             <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.75" aria-hidden="true">
@@ -148,12 +148,12 @@
             </svg>
           </button>
         </div>
-        <select v-model="editForm.entry_type" class="min-h-11 w-full rounded-xl border border-slate-300 px-3"><option value="pemasukan">Pemasukan</option><option value="pengeluaran">Pengeluaran</option></select>
+        <div class="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain px-4 py-4 sm:px-5"><select v-model="editForm.entry_type" class="min-h-11 w-full rounded-xl border border-slate-300 px-3"><option value="pemasukan">Pemasukan</option><option value="pengeluaran">Pengeluaran</option></select>
         <input v-model="editForm.title" required maxlength="160" class="min-h-11 w-full rounded-xl border border-slate-300 px-3" aria-label="Nama transaksi">
         <input v-model.number="editForm.amount" required type="number" min="0" step="any" class="min-h-11 w-full rounded-xl border border-slate-300 px-3" aria-label="Nominal">
         <input v-model.number="editForm.units_produced" type="number" min="0" step="any" :disabled="editForm.entry_type !== 'pengeluaran'" class="min-h-11 w-full rounded-xl border border-slate-300 px-3" aria-label="Unit produk">
-        <input v-model="editForm.entry_date" required type="date" class="min-h-11 w-full rounded-xl border border-slate-300 px-3" aria-label="Tanggal">
-        <div class="flex justify-end gap-2"><button type="button" @click="editingEntry = null" class="min-h-[44px] min-w-[44px] rounded-xl border border-slate-300 px-4 text-sm font-semibold">Batal</button><button :disabled="isSaving" class="min-h-[44px] rounded-xl bg-[#065F46] px-4 text-sm font-bold text-white">Simpan perubahan</button></div>
+        <input v-model="editForm.entry_date" required type="date" class="min-h-11 w-full rounded-xl border border-slate-300 px-3" aria-label="Tanggal"></div>
+        <footer class="flex shrink-0 justify-end gap-2 border-t border-slate-200 bg-slate-50/70 px-4 py-3 sm:px-5"><button type="button" @click="editingEntry = null" class="min-h-[44px] min-w-[44px] whitespace-nowrap rounded-xl border border-slate-300 px-4 text-sm font-semibold">Batal</button><button :disabled="isSaving" class="min-h-[44px] whitespace-nowrap rounded-xl bg-[#065F46] px-4 text-sm font-bold text-white">Simpan perubahan</button></footer>
       </form>
     </div>
   </div>

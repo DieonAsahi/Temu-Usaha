@@ -1,10 +1,10 @@
 <template>
-  <div class="fixed inset-0 z-50 overflow-y-auto bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4" @click.self="emit('close')">
+  <div class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-3 backdrop-blur-[1px] sm:p-4" @click.self="emit('close')">
     <div
-      class="bg-white rounded-3xl max-w-xl w-full max-h-[92vh] overflow-y-auto shadow-2xl border border-slate-100 flex flex-col"
+      class="flex max-h-[88dvh] w-full max-w-lg flex-col overflow-hidden rounded-2xl border border-[#D7E0DD] bg-white shadow-xl"
     >
       <!-- Header Modal -->
-      <div class="sticky top-0 z-10 bg-white/95 backdrop-blur px-5 py-3.5 border-b border-slate-100 flex items-center justify-between">
+      <div class="flex shrink-0 items-center justify-between border-b border-slate-200 px-4 py-3.5 sm:px-5">
         <div>
           <h2 class="text-base sm:text-lg font-black text-slate-900">
             {{ onboarding ? 'Lengkapi Profil Usaha' : 'Pengaturan Akun & Lokasi' }}
@@ -26,44 +26,44 @@
       </div>
 
       <!-- Tab Switcher Internal -->
-      <div v-if="!onboarding" class="flex overflow-x-auto border-b border-slate-100 px-5 pt-2 gap-2 text-xs font-bold">
+      <div v-if="!onboarding" class="grid shrink-0 grid-cols-3 gap-1 border-b border-slate-200 px-4 py-2 text-xs font-bold sm:px-5">
         <button
           @click="activeSubTab = 'profil'"
           :class="[
-            'min-h-[44px] pb-2 px-3 border-b-2 transition flex items-center gap-1 whitespace-nowrap',
+            'min-h-[44px] rounded-lg px-2 transition whitespace-nowrap',
             activeSubTab === 'profil'
               ? 'border-brand-600 text-brand-700 font-extrabold'
               : 'border-transparent text-slate-600 hover:text-slate-900'
           ]"
         >
-          <span>Profil Usaha</span>
+          <span>Profil</span>
         </button>
         <button
           @click="activeSubTab = 'lokasi'"
           :class="[
-            'min-h-[44px] pb-2 px-3 border-b-2 transition flex items-center gap-1 whitespace-nowrap',
+            'min-h-[44px] rounded-lg px-2 transition whitespace-nowrap',
             activeSubTab === 'lokasi'
               ? 'border-brand-600 text-brand-700 font-extrabold'
               : 'border-transparent text-slate-600 hover:text-slate-900'
           ]"
         >
-          <span>Alamat Usaha</span>
+          <span>Alamat</span>
         </button>
         <button
           @click="activeSubTab = 'privasi'"
           :class="[
-            'min-h-[44px] pb-2 px-3 border-b-2 transition flex items-center gap-1 whitespace-nowrap',
+            'min-h-[44px] rounded-lg px-2 transition whitespace-nowrap',
             activeSubTab === 'privasi'
               ? 'border-red-700 text-[#B91C1C] font-extrabold'
               : 'border-transparent text-slate-600 hover:text-slate-900'
           ]"
         >
-          <span>Privasi & Hapus Akun</span>
+          <span>Privasi</span>
         </button>
       </div>
 
       <!-- Body Modal -->
-      <div class="p-5">
+      <div class="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-4 sm:px-5">
         <!-- 1. TAB PROFIL -->
         <form v-if="activeSubTab === 'profil'" @submit.prevent="handleSaveProfile" class="space-y-3.5">
           <div>

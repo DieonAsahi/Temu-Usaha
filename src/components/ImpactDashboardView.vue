@@ -12,7 +12,7 @@
         </article>
       </div>
     </section>
-    <section v-if="isAuthenticated" class="rounded-2xl border border-[#D7E0DD] bg-white p-5 shadow-sm">
+    <section v-if="isAuthenticated" class="rounded-2xl border border-[#D7E0DD] bg-white p-4 shadow-sm sm:p-5">
       <h2 class="text-base font-semibold text-slate-900">Aktivitas Kolaborasi Saya</h2>
       <p class="mt-1.5 text-sm text-slate-600">{{ personalTransactions }} transaksi usaha telah selesai melalui TemuUsaha.</p>
     </section>
