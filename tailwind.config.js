@@ -49,7 +49,7 @@ export default {
           950: '#022C22',
         },
         surface: '#FFFFFF',
-        background: '#F8FAFC',
+        background: '#EEF2F1',
         textPrimary: '#0F172A',
         textMuted: '#475569',
         danger: '#B91C1C',

@@ -1,5 +1,5 @@
 <template>
-  <header class="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-slate-200 shadow-sm">
+  <header class="sticky top-0 z-30 bg-[#F7FAF9]/95 backdrop-blur border-b border-[#D7E0DD] shadow-sm">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-2.5 flex items-center justify-between gap-2">
       <!-- 1. Logo & Branding -->
       <div class="flex items-center gap-2.5 cursor-pointer shrink-0" @click="$emit('navigate-home')">
@@ -63,7 +63,7 @@
               : 'text-slate-600 hover:text-slate-900 hover:bg-white/60'
           ]"
         >
-          <span>Patungan</span>
+          <span>Komunitas</span>
         </button>
 
         <!-- 4. Buku Kas & HPP -->

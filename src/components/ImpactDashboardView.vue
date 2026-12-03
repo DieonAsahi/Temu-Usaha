@@ -1,20 +1,20 @@
 <template>
-  <div class="mx-auto max-w-4xl space-y-4">
-    <section class="rounded-2xl border border-slate-200 bg-white p-6 sm:p-8">
-      <p class="text-xs font-bold text-emerald-800">Aktivitas jejaring</p>
-      <h2 class="mt-1 text-xl font-black text-slate-900 sm:text-2xl">Ringkasan Kolaborasi UMKM</h2>
-      <p class="mt-2 max-w-2xl text-sm text-slate-600">Pantau pertumbuhan jejaring, katalog, dan pesanan bersama antar pelaku usaha.</p>
-      <div class="mt-5 grid gap-3 sm:grid-cols-2">
-        <article v-for="metric in metrics" :key="metric.label" class="rounded-2xl border border-slate-200 bg-slate-50 p-4">
-          <p class="text-[11px] font-bold uppercase text-slate-600">{{ metric.label }}</p>
-          <p class="mt-1 text-2xl font-black text-slate-900">{{ metric.value }}</p>
-          <p class="mt-1 text-[10px] text-slate-500">{{ metric.help }}</p>
+  <div class="mx-auto max-w-5xl space-y-4">
+    <section class="rounded-2xl border border-[#D7E0DD] bg-white p-5 shadow-sm">
+      <p class="text-xs font-semibold text-[#065F46]">Aktivitas jejaring</p>
+      <h1 class="mt-1 text-xl font-semibold text-slate-900">Ringkasan Kolaborasi UMKM</h1>
+      <p class="mt-1.5 max-w-2xl text-sm text-slate-600">Pantau pertumbuhan jejaring, katalog, dan pesanan bersama antar pelaku usaha.</p>
+      <div class="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <article v-for="metric in metrics" :key="metric.label" class="rounded-xl border border-[#D7E0DD] bg-[#F7FAF9] p-3.5">
+          <p class="text-[11px] font-semibold uppercase tracking-wide text-slate-600">{{ metric.label }}</p>
+          <p class="mt-1 text-xl font-bold text-slate-900">{{ metric.value }}</p>
+          <p class="mt-1 text-[11px] text-slate-600">{{ metric.help }}</p>
         </article>
       </div>
     </section>
-    <section v-if="isAuthenticated" class="rounded-2xl border border-slate-200 bg-white p-5">
-      <h3 class="font-extrabold text-slate-900">Aktivitas Kolaborasi Saya</h3>
-      <p class="mt-2 text-sm text-slate-600">{{ personalTransactions }} transaksi usaha telah selesai melalui TemuUsaha.</p>
+    <section v-if="isAuthenticated" class="rounded-2xl border border-[#D7E0DD] bg-white p-5 shadow-sm">
+      <h2 class="text-base font-semibold text-slate-900">Aktivitas Kolaborasi Saya</h2>
+      <p class="mt-1.5 text-sm text-slate-600">{{ personalTransactions }} transaksi usaha telah selesai melalui TemuUsaha.</p>
     </section>
   </div>
 </template>

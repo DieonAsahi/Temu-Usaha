@@ -1,22 +1,22 @@
 <template>
   <div class="space-y-5 pb-16">
-    <section class="rounded-2xl border border-slate-200 bg-white p-5 sm:p-6">
-      <p class="text-xs font-semibold text-emerald-800">Pencatatan usaha</p>
-      <h1 class="mt-1 text-xl font-extrabold text-slate-900 sm:text-2xl">Buku Kas & HPP</h1>
-      <p class="mt-2 max-w-2xl text-sm leading-relaxed text-slate-600">Catat pemasukan dan pengeluaran berdasarkan transaksi Anda sendiri. HPP per unit dihitung dari pengeluaran produksi yang memiliki jumlah unit tercatat.</p>
+    <section class="rounded-2xl border border-[#D7E0DD] bg-white p-5 shadow-sm">
+      <p class="text-xs font-semibold text-[#065F46]">Pencatatan usaha</p>
+      <h1 class="mt-1 text-xl font-semibold text-slate-900">Buku Kas & HPP</h1>
+      <p class="mt-1.5 max-w-2xl text-sm leading-relaxed text-slate-600">Catat pemasukan dan pengeluaran berdasarkan transaksi Anda sendiri. HPP per unit dihitung dari pengeluaran produksi yang memiliki jumlah unit tercatat.</p>
     </section>
 
     <p v-if="!user" class="rounded-xl border border-slate-200 bg-white p-4 text-sm text-slate-600">Masuk untuk menyimpan catatan pribadi Anda. Catatan buku kas tidak ditampilkan kepada pengguna lain.</p>
     <p v-if="error" class="rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800">{{ error }}</p>
 
     <section class="grid grid-cols-2 gap-3 lg:grid-cols-4">
-      <article v-for="metric in metrics" :key="metric.label" class="rounded-2xl border border-slate-200 bg-white p-4">
+      <article v-for="metric in metrics" :key="metric.label" class="rounded-2xl border border-[#D7E0DD] bg-white p-4 shadow-sm">
         <p class="text-xs text-slate-600">{{ metric.label }}</p>
-        <p class="mt-1 break-words text-base font-extrabold text-slate-900 sm:text-lg">Rp {{ money(metric.value) }}</p>
+        <p class="mt-1 break-words text-base font-bold text-slate-900 sm:text-lg">Rp {{ money(metric.value) }}</p>
       </article>
     </section>
 
-    <section class="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5 space-y-3">
+    <section class="rounded-2xl border border-[#D7E0DD] bg-white p-4 sm:p-5 shadow-sm space-y-3">
       <div class="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h2 class="text-sm sm:text-base font-bold text-slate-900">Simulasi Harga Jual</h2>
@@ -76,7 +76,7 @@
       {{ patunganNotice }}
     </p>
 
-    <form v-if="user" class="grid gap-3 rounded-2xl border border-slate-200 bg-white p-4 sm:grid-cols-2 lg:grid-cols-6" @submit.prevent="submit">
+    <form v-if="user" class="grid gap-3 rounded-2xl border border-[#D7E0DD] bg-white p-4 shadow-sm sm:grid-cols-2 lg:grid-cols-6" @submit.prevent="submit">
       <label class="text-xs font-semibold text-slate-700">Jenis transaksi
         <select v-model="form.entry_type" class="mt-1 min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3 text-sm">
           <option value="pemasukan">Pemasukan</option>
@@ -118,7 +118,7 @@
       </article>
     </section>
 
-    <section class="overflow-hidden rounded-2xl border border-slate-200 bg-white">
+    <section class="overflow-hidden rounded-2xl border border-[#D7E0DD] bg-white shadow-sm">
       <header class="flex items-center justify-between border-b border-slate-200 p-4">
         <h2 class="font-bold text-slate-900">Riwayat transaksi</h2>
         <span class="text-xs text-slate-500">{{ entries.length }} catatan</span>

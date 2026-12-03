@@ -1,16 +1,20 @@
 <template>
   <div class="space-y-5 pb-16">
-    <section class="rounded-2xl border border-slate-200 bg-white p-5 sm:p-6">
-      <p class="text-xs font-semibold text-emerald-800">Kolaborasi antar-UMKM</p>
-      <h1 class="mt-1 text-xl font-extrabold text-slate-900 sm:text-2xl">Komunitas Patungan</h1>
-      <p class="mt-2 max-w-2xl text-sm leading-relaxed text-slate-600">Bentuk kelompok pembelian, sepakati kebutuhan bersama, dan bagi biaya secara terbuka.</p>
-      <button v-if="user" type="button" @click="isCreateOpen = !isCreateOpen" class="mt-4 min-h-11 rounded-xl bg-[#065F46] px-4 text-sm font-bold text-white hover:bg-[#064E3B]">
-        Buat Komunitas
-      </button>
-      <p v-else class="mt-4 rounded-xl bg-slate-50 p-3 text-xs text-slate-600">Masuk untuk membuat komunitas, meminta bergabung, atau mengikuti rencana pembelian.</p>
+    <section class="rounded-2xl border border-[#D7E0DD] bg-white p-5 shadow-sm">
+      <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <p class="text-xs font-semibold text-[#065F46]">Kolaborasi antar-UMKM</p>
+          <h1 class="mt-0.5 text-xl font-semibold text-slate-900">Komunitas UMKM</h1>
+          <p class="mt-1 max-w-2xl text-sm text-slate-600">Bentuk kelompok pembelian, sepakati kebutuhan bersama, dan bagi biaya secara terbuka.</p>
+        </div>
+        <button v-if="user" type="button" @click="isCreateOpen = !isCreateOpen" class="shrink-0 min-h-[44px] rounded-xl bg-[#065F46] px-4 text-sm font-semibold text-white hover:bg-[#064E3B] transition">
+          Buat Komunitas
+        </button>
+      </div>
+      <p v-if="!user" class="mt-3 rounded-xl bg-[#F7FAF9] border border-[#D7E0DD] p-3 text-xs text-slate-600">Masuk untuk membuat komunitas, meminta bergabung, atau mengikuti rencana pembelian.</p>
     </section>
 
-    <form v-if="isCreateOpen && user" class="grid gap-3 rounded-2xl border border-slate-200 bg-white p-4 sm:grid-cols-2" @submit.prevent="createGroup">
+    <form v-if="isCreateOpen && user" class="grid gap-3 rounded-2xl border border-[#D7E0DD] bg-white p-4 shadow-sm sm:grid-cols-2" @submit.prevent="createGroup">
       <label class="text-xs font-semibold text-slate-700">Nama komunitas
         <input v-model="newName" required maxlength="100" class="mt-1 min-h-11 w-full rounded-xl border border-slate-300 px-3 text-sm">
       </label>
@@ -23,7 +27,7 @@
     <p v-if="error" class="rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800">{{ error }}</p>
     <p v-if="isLoading" class="rounded-xl border border-slate-200 bg-white p-6 text-center text-sm text-slate-500">Memuat komunitas...</p>
     <div v-else-if="groups.length" class="space-y-4">
-      <article v-for="group in groups" :key="group.id" class="space-y-4 rounded-2xl border border-slate-200 bg-white p-4 sm:p-5">
+      <article v-for="group in groups" :key="group.id" class="space-y-4 rounded-2xl border border-[#D7E0DD] bg-white p-4 sm:p-5 shadow-sm">
         <header class="flex flex-wrap items-start justify-between gap-3">
           <div class="min-w-0">
             <h2 class="text-lg font-bold text-slate-900">{{ group.name }}</h2>

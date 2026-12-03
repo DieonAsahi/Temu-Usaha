@@ -1,5 +1,5 @@
 <template>
-  <div class="min-h-screen bg-[#F8FAFC] flex flex-col font-sans text-slate-900 pb-24 md:pb-10">
+  <div class="min-h-screen bg-[#EEF2F1] flex flex-col font-sans text-slate-900 pb-24 md:pb-10">
     <!-- Header Aplikasi & Pengalih Rute -->
     <AppHeader
       :is-current-admin-route="currentPath === '/admin'"
@@ -65,18 +65,18 @@
       <!-- Hero untuk pengunjung tamu -->
       <div
         v-if="!isAuthenticated && currentTab === 'cari'"
-        class="rounded-2xl border border-slate-200 bg-white p-6 sm:p-8"
+        class="rounded-2xl border border-[#D7E0DD] bg-white p-5 sm:p-6 shadow-sm"
       >
-        <div class="max-w-2xl space-y-3">
-          <div class="text-xs font-semibold tracking-wide text-emerald-800">
+        <div class="max-w-2xl space-y-2.5">
+          <div class="text-xs font-semibold tracking-wide text-[#065F46]">
             TemuUsaha
           </div>
 
-          <h2 class="text-2xl sm:text-3xl font-black leading-tight text-slate-900 font-heading">
+          <h2 class="text-xl font-semibold leading-snug text-slate-900 font-heading">
             Katalog & Kolaborasi UMKM Lokal
           </h2>
 
-          <p class="text-sm text-slate-600 font-medium leading-relaxed">
+          <p class="text-sm text-slate-600 leading-relaxed">
             Temukan barang, pasokan bahan baku, dan mitra toko UMKM dari sekitar maupun lintas wilayah.
           </p>
 
@@ -110,7 +110,7 @@
             </div>
 
             <!-- Filter Tambahan Toko (Tampil saat mode Semua atau Toko) -->
-            <div v-if="catalogViewMode === 'toko'" class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm space-y-3">
+            <div v-if="catalogViewMode === 'toko'" class="bg-white rounded-2xl p-4 border border-[#D7E0DD] shadow-sm space-y-3">
               <div class="text-xs font-bold uppercase tracking-wider text-slate-500">Filter Direktori Toko</div>
               <label class="block text-xs font-bold text-slate-600">
                 Jenis usaha
@@ -131,10 +131,10 @@
             </div>
 
             <!-- Banner Privasi Geospasial Aman -->
-            <div class="bg-white rounded-2xl p-4 border border-slate-200 text-xs text-slate-500 space-y-1.5 shadow-sm">
-              <div class="font-extrabold text-slate-800 flex items-center justify-between">
+            <div class="bg-white rounded-2xl p-4 border border-[#D7E0DD] text-xs text-slate-600 space-y-1.5 shadow-sm">
+              <div class="font-semibold text-slate-800 flex items-center justify-between">
                 <span>Privasi Lokasi & Kontak</span>
-                <button type="button" @click="isHelpOpen = true" class="text-emerald-700 hover:underline font-bold">Rincian</button>
+                <button type="button" @click="isHelpOpen = true" class="text-[#065F46] hover:underline font-semibold">Rincian</button>
               </div>
               <p class="text-[11px] leading-relaxed">
                 Lokasi tepat dan nomor WhatsApp tidak dibuka di katalog publik. Komunikasi dilakukan aman lewat ruang chat.
@@ -144,11 +144,11 @@
 
           <!-- Kolom Kanan Desktop: 1 Pencarian E-Commerce + Switch Tampilan + 5 Kategori + Daftar Terurut -->
           <div class="lg:col-span-8 space-y-4">
-            <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm space-y-3">
+            <div class="bg-white rounded-2xl p-4 border border-[#D7E0DD] shadow-sm space-y-3">
               <div class="flex flex-wrap items-center justify-between gap-2">
                 <div>
-                  <h2 class="text-base sm:text-lg font-extrabold text-slate-900 font-heading">Katalog UMKM</h2>
-                  <p class="text-xs text-slate-500">Cari barang, pasokan usaha, dan toko UMKM terpercaya dalam satu tempat.</p>
+                  <h2 class="text-lg sm:text-xl font-semibold text-slate-900 font-heading">Katalog UMKM</h2>
+                  <p class="text-xs text-slate-600">Cari barang, pasokan usaha, dan toko UMKM terpercaya dalam satu tempat.</p>
                 </div>
                 <button
                   type="button"
@@ -481,8 +481,8 @@
           @contact-seller="handleFinalizedSellerOrder"
           @record-cashbook="currentTab = 'kalkulator-kamus'"
         />
-        <details class="rounded-2xl border border-slate-200 bg-white p-4">
-          <summary class="cursor-pointer text-sm font-bold text-slate-800">Pengambilan dan angkutan bersama</summary>
+        <details class="rounded-2xl border border-[#D7E0DD] bg-white p-4 shadow-sm">
+          <summary class="cursor-pointer text-sm font-semibold text-slate-800">Pengambilan dan angkutan bersama</summary>
           <GroupPickupsView
             class="mt-4"
             :pickups="groupPickups"

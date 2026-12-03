@@ -1,5 +1,5 @@
 <template>
-  <nav class="lg:hidden fixed bottom-0 left-0 right-0 z-30 bg-white/95 backdrop-blur border-t border-slate-200 shadow-lg px-1 py-1 max-w-xl mx-auto">
+  <nav class="lg:hidden fixed bottom-0 left-0 right-0 z-30 bg-[#F7FAF9]/95 backdrop-blur border-t border-[#D7E0DD] shadow-lg px-1 py-1 max-w-xl mx-auto">
     <div class="grid grid-cols-6 items-center text-center">
       <!-- Katalog terpadu (Barang & Toko UMKM) -->
       <button
@@ -44,7 +44,7 @@
         <svg class="h-4 w-4 mb-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.75" aria-hidden="true">
           <path stroke-linecap="round" stroke-linejoin="round" d="M3 7h11v10H3zM14 10h4l3 3v4h-7z" /><circle cx="7.5" cy="18" r="1.5" /><circle cx="18" cy="18" r="1.5" />
         </svg>
-        <span class="text-[10px] leading-tight">Patungan</span>
+        <span class="text-[10px] leading-tight">Komunitas</span>
       </button>
 
       <!-- 4. Buku Kas & HPP -->

@@ -1,99 +1,98 @@
 <template>
-  <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm">
-    <!-- Jangkauan Pencarian -->
-    <div class="flex items-center justify-between gap-2 mb-3">
-      <div>
-        <label class="text-xs font-bold uppercase tracking-wider text-slate-500">
+  <div class="bg-white rounded-2xl p-4 border border-[#D7E0DD] shadow-sm space-y-3">
+    <!-- Baris 1: Label & Tombol Lokasi Saya -->
+    <div class="space-y-1">
+      <div class="flex items-center justify-between gap-2">
+        <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-600">
           Jangkauan Pencarian
-        </label>
-        <div class="flex items-baseline gap-1.5 mt-0.5">
-          <template v-if="radiusKm === null">
-            <span class="text-xl font-black text-emerald-800">
-              Semua Jarak
-            </span>
-            <span class="text-xs font-bold text-slate-600">
-              (Lintas Wilayah)
-            </span>
-          </template>
-          <template v-else>
-            <span class="text-2xl font-black text-emerald-800">
-              {{ radiusKm }}
-            </span>
-            <span class="text-sm font-bold text-slate-600">
-              Kilometer
-            </span>
-          </template>
-        </div>
+        </span>
+        <button
+          type="button"
+          @click="handleDetectGps"
+          :disabled="isLocating"
+          class="inline-flex shrink-0 items-center gap-1.5 px-3 py-1.5 bg-[#EEF2F1] hover:bg-slate-200 active:bg-slate-300 text-slate-800 text-xs font-semibold rounded-xl transition disabled:opacity-60 min-h-[44px]"
+          title="Gunakan lokasi perangkat untuk memperkirakan jarak"
+        >
+          <svg v-if="!isLocating" class="w-4 h-4 text-[#065F46]" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
+          </svg>
+          <svg v-else class="w-4 h-4 text-[#065F46] animate-spin" fill="none" viewBox="0 0 24 24" aria-hidden="true">
+            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+            <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z"></path>
+          </svg>
+          <span>{{ isLocating ? 'Membaca...' : 'Lokasi Saya' }}</span>
+        </button>
       </div>
-
-      <!-- Gunakan lokasi saya -->
-      <button
-        type="button"
-        @click="handleDetectGps"
-        :disabled="isLocating"
-        class="inline-flex items-center gap-1.5 px-3 py-2 bg-slate-100 hover:bg-slate-200 active:bg-slate-300 text-slate-700 text-xs font-bold rounded-xl transition disabled:opacity-60 min-h-[44px]"
-        title="Gunakan lokasi perangkat untuk memperkirakan jarak"
-      >
-        <svg v-if="!isLocating" class="w-4 h-4 text-emerald-700" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
-          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
-        </svg>
-        <svg v-else class="w-4 h-4 text-emerald-700 animate-spin" fill="none" viewBox="0 0 24 24" aria-hidden="true">
-          <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
-          <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z"></path>
-        </svg>
-        <span>{{ isLocating ? 'Membaca lokasi...' : 'Lokasi Saya' }}</span>
-      </button>
+      <!-- Baris 2: Nilai Aktif Satu Baris Bersih -->
+      <p class="text-base font-semibold text-[#065F46] truncate">
+        {{ radiusKm === null ? 'Semua Jarak (Lintas Wilayah)' : `Dalam radius ${radiusKm} km` }}
+      </p>
     </div>
 
-    <!-- Presets Cepat termasuk Semua Jarak (Lintas Wilayah) -->
-    <div class="flex flex-wrap gap-1.5 mb-3">
+    <!-- Presets Cepat: Semua Jarak penuh di atas + grid 2x2 simetris -->
+    <div class="space-y-2">
       <button
-        v-for="item in presets"
-        :key="item.key"
         type="button"
-        @click="selectPreset(item.value)"
+        @click="selectPreset(null)"
         :class="[
-          'px-2.5 py-1.5 text-xs font-bold rounded-xl transition min-h-[44px]',
-          radiusKm === item.value
+          'w-full px-3 py-2 text-xs font-semibold rounded-xl transition min-h-[44px]',
+          radiusKm === null
             ? 'bg-[#065F46] text-white shadow-sm'
-            : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+            : 'bg-[#EEF2F1] text-slate-800 hover:bg-slate-200'
         ]"
       >
-        {{ item.label }}
+        Semua Jarak (Lintas Wilayah)
       </button>
+      <div class="grid grid-cols-2 gap-2">
+        <button
+          v-for="item in distancePresets"
+          :key="item.key"
+          type="button"
+          @click="selectPreset(item.value)"
+          :class="[
+            'px-3 py-2 text-xs font-semibold rounded-xl transition min-h-[44px]',
+            radiusKm === item.value
+              ? 'bg-[#065F46] text-white shadow-sm'
+              : 'bg-[#EEF2F1] text-slate-800 hover:bg-slate-200'
+          ]"
+        >
+          {{ item.label }}
+        </button>
+      </div>
     </div>
 
     <!-- Input Jarak Bebas (Tanpa Batas Maksimal) -->
-    <div class="space-y-2 pt-2 border-t border-slate-100">
-      <label class="block text-xs font-bold text-slate-600">
+    <div class="space-y-1.5 pt-2 border-t border-[#D7E0DD]">
+      <label class="block text-xs font-semibold text-slate-700" for="free-radius-input">
         Atur jarak bebas (km)
-        <div class="mt-1 flex gap-2">
-          <input
-            v-model="radiusInput"
-            type="number"
-            min="1"
-            step="1"
-            placeholder="Bebas (contoh: 150, 500, 1200)"
-            @keyup.enter="applyRadiusInput"
-            @change="applyRadiusInput"
-            class="min-h-[44px] min-w-0 flex-1 rounded-xl border border-slate-300 bg-slate-50 px-3 text-sm text-slate-900 outline-none focus:ring-2 focus:ring-emerald-600"
-          />
-          <button
-            type="button"
-            @click="applyRadiusInput"
-            class="min-h-[44px] rounded-xl border border-slate-300 bg-white px-3.5 text-xs font-bold text-slate-800 hover:bg-slate-50"
-          >
-            Terapkan
-          </button>
-        </div>
       </label>
-      <p v-if="validationMessage" class="text-xs font-bold text-rose-700" role="alert">{{ validationMessage }}</p>
+      <div class="flex items-center gap-2">
+        <input
+          id="free-radius-input"
+          v-model="radiusInput"
+          type="number"
+          min="1"
+          step="1"
+          placeholder="Contoh: 150, 500"
+          @keyup.enter="applyRadiusInput"
+          @change="applyRadiusInput"
+          class="min-h-[44px] min-w-0 flex-1 rounded-xl border border-[#D7E0DD] bg-[#F7FAF9] px-3 text-sm text-slate-900 outline-none focus:ring-2 focus:ring-[#065F46] focus:bg-white"
+        />
+        <button
+          type="button"
+          @click="applyRadiusInput"
+          class="min-h-[44px] shrink-0 rounded-xl border border-[#D7E0DD] bg-white px-3.5 text-xs font-semibold text-slate-800 hover:bg-[#F7FAF9]"
+        >
+          Terapkan
+        </button>
+      </div>
+      <p v-if="validationMessage" class="text-xs font-semibold text-[#B91C1C]" role="alert">{{ validationMessage }}</p>
     </div>
 
     <!-- Info Privasi Jarak -->
-    <div class="mt-3 p-2.5 bg-slate-50 border border-slate-200 rounded-xl text-[11px] text-slate-500 flex items-center gap-2">
-      <span>Jarak antar-pengguna hanya perkiraan. Lokasi dan alamat tepat Anda tidak ditampilkan.</span>
+    <div class="p-2.5 bg-[#F7FAF9] border border-[#D7E0DD] rounded-xl text-[11px] text-slate-600">
+      Jarak hanya perkiraan. Alamat tepat Anda tidak ditampilkan di katalog.
     </div>
   </div>
 </template>
@@ -107,8 +106,7 @@ const { radiusKm, viewerCoords } = useWasteApp();
 
 const isLocating = ref(false);
 
-const presets: Array<{ key: string; label: string; value: number | null }> = [
-  { key: 'all', label: 'Semua Jarak (Lintas Wilayah)', value: null },
+const distancePresets: Array<{ key: string; label: string; value: number }> = [
   { key: '5', label: '5 km', value: 5 },
   { key: '25', label: '25 km', value: 25 },
   { key: '100', label: '100 km', value: 100 },
