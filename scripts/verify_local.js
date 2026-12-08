@@ -207,7 +207,8 @@ async function runLocalVerification() {
     '20261203_01_unified_catalog.sql',
     '20261203_02_lock_public_wa_and_cleanup.sql',
     '20261203_03_unified_catalog_categories.sql',
-    '20261204_01_user_catalog_signals.sql'
+    '20261204_01_user_catalog_signals.sql',
+    '20261208_01_blueprint_v2_3_schema.sql'
   ]) {
     try {
       const migrationPath = path.join(rootDir, 'supabase', 'migrations', migrationName);
@@ -1676,6 +1677,214 @@ async function runLocalVerification() {
     }
   } catch (err) {
     fail('Error pada Pengujian 10 (Sinyal Katalog, Bebas Jarak & Apriori)', err);
+  } finally {
+    await asSystem();
+  }
+
+  // =========================================================================
+  // 11. PENGUJIAN BLUEPRINT FINAL v2.3 (SCHEMA, TRIGGER, & RLS)
+  // =========================================================================
+  section('11. Pengujian Blueprint Final v2.3 (Permintaan Beli, Komitmen, Negosiasi, Kas & Profil)');
+  try {
+    // 11A. RLS purchase_requests
+    await asUser(userA);
+    const reqRes = await db.query(`
+      insert into public.purchase_requests (
+        buyer_id, title, category, qty, unit, area, budget_min, budget_max
+      ) values (
+        '${userA}', 'Butuh Kardus Bekas Bersih 500 kg', 'Kemasan & Perlengkapan',
+        500, 'kg', 'Surabaya Timur', 1500, 2200
+      ) returning id;
+    `);
+    const reqId = reqRes.rows[0].id;
+
+    await asUser(null);
+    const anonOpenReq = await db.query(`select id from public.purchase_requests where id = '${reqId}';`);
+    if (anonOpenReq.rows.length === 1) {
+      pass('Permintaan beli berstatus open dapat dilihat pada katalog publik.');
+    } else {
+      fail('Permintaan beli open tidak terbaca.');
+    }
+
+    await asUser(userB);
+    const crossUpdateReq = await db.query(`
+      update public.purchase_requests set status = 'closed' where id = '${reqId}';
+    `);
+    if (crossUpdateReq.rowCount === 0) {
+      pass('RLS purchase_requests menolak perubahan oleh pengguna lain.');
+    } else {
+      fail('KEBOCORAN RLS: Pengguna lain dapat mengubah purchase_requests.');
+    }
+
+    // 11B. Trigger auto-reset komitmen saat ongkir/harga berubah & room order_negotiation
+    await asUser(userA);
+    const commRes = await db.query(`
+      insert into public.community_groups (name, description, leader_id)
+      values ('Grup Beli v2.3', 'Uji komitmen dan room negosiasi', '${userA}')
+      returning id;
+    `);
+    const commId23 = commRes.rows[0].id;
+
+    await asUser(userB);
+    await db.query(`
+      insert into public.community_members (community_id, user_id, status)
+      values ('${commId23}', '${userB}', 'pending');
+    `);
+    await asUser(userA);
+    await db.query(`
+      update public.community_members set status = 'approved'
+      where community_id = '${commId23}' and user_id = '${userB}';
+    `);
+
+    const listingMeta = await db.query(`
+      select nominal_harga, satuan, stok from public.listings where id = '${listingIdA}';
+    `);
+    const metaPrice = Number(listingMeta.rows[0]?.nominal_harga ?? 0);
+    const metaUnit = listingMeta.rows[0]?.satuan || 'kg';
+    const metaStock = Number(listingMeta.rows[0]?.stok ?? 10);
+
+    const buy23Res = await db.query(`
+      insert into public.community_group_buys (
+        community_id, title, product_name, unit, unit_price, listing_id, seller_id, sharer_id,
+        available_stock, shipping_cost, shipping_split_mode, status, created_by
+      ) values (
+        '${commId23}', 'Patungan Tepung v2.3', 'Tepung Terigu', '${metaUnit}', ${metaPrice},
+        '${listingIdA}', '${userA}', '${userA}', ${metaStock}, 20000, 'proportional_qty', 'open', '${userA}'
+      ) returning id;
+    `);
+    const buy23Id = buy23Res.rows[0].id;
+
+    await asUser(userB);
+    await db.query(`
+      insert into public.community_group_buy_items (
+        group_buy_id, user_id, quantity, is_committed, committed_at, committed_total_amount
+      ) values (
+        '${buy23Id}', '${userB}', 10, true, now(), 120000
+      );
+    `);
+
+    await asUser(userA);
+    await db.query(`
+      update public.community_group_buys set shipping_cost = 30000 where id = '${buy23Id}';
+    `);
+    const resetCheck = await db.query(`
+      select is_committed, committed_at, committed_total_amount
+      from public.community_group_buy_items
+      where group_buy_id = '${buy23Id}' and user_id = '${userB}';
+    `);
+    if (
+      resetCheck.rows[0]?.is_committed === false &&
+      resetCheck.rows[0]?.committed_at === null &&
+      resetCheck.rows[0]?.committed_total_amount === null
+    ) {
+      pass('Trigger auto-reset komitmen aktif saat shipping_cost/unit_price berubah.');
+    } else {
+      fail('Trigger auto-reset komitmen tidak mereset is_committed.', { message: JSON.stringify(resetCheck.rows) });
+    }
+
+    // Room order_negotiation: Read-Only untuk anggota approved, Write untuk seller/sharer/owner
+    const negRoomRes = await db.query(`
+      insert into public.chat_rooms (type, community_id, group_buy_id, sharer_id, is_archived)
+      values ('order_negotiation', '${commId23}', '${buy23Id}', '${userA}', false)
+      returning id;
+    `);
+    const negRoomId = negRoomRes.rows[0].id;
+
+    await asUser(userA); // seller_id
+    await db.query(`
+      insert into public.chat_messages (room_id, sender_id, message)
+      values ('${negRoomId}', '${userA}', 'Stok siap dikirim besok pagi.');
+    `);
+    pass('Penjual (seller_id) dapat mengirim pesan di room order_negotiation.');
+
+    await asUser(userB); // anggota approved
+    const memberReadNeg = await db.query(`
+      select message from public.chat_messages where room_id = '${negRoomId}';
+    `);
+    if (memberReadNeg.rows.length === 1) {
+      pass('Anggota komunitas approved dapat membaca (Read-Only) room order_negotiation.');
+    } else {
+      fail('Anggota komunitas approved tidak bisa membaca room order_negotiation.');
+    }
+
+    let memberWriteBlocked = false;
+    try {
+      await db.query(`
+        insert into public.chat_messages (room_id, sender_id, message)
+        values ('${negRoomId}', '${userB}', 'Pesan anggota biasa');
+      `);
+    } catch {
+      memberWriteBlocked = true;
+    }
+    if (memberWriteBlocked) {
+      pass('RLS order_negotiation menolak INSERT pesan dari anggota biasa (Read-Only).');
+    } else {
+      fail('KEBOCORAN RLS: Anggota biasa dapat mengirim pesan di room order_negotiation.');
+    }
+
+    // Arsip otomatis saat status = 'completed'
+    await asUser(userA);
+    await db.query(`
+      update public.community_group_buys set status = 'completed' where id = '${buy23Id}';
+    `);
+    const archivedRoom = await db.query(`select is_archived from public.chat_rooms where id = '${negRoomId}';`);
+    let writeArchivedBlocked = false;
+    try {
+      await db.query(`
+        insert into public.chat_messages (room_id, sender_id, message)
+        values ('${negRoomId}', '${userA}', 'Pesan setelah selesai');
+      `);
+    } catch {
+      writeArchivedBlocked = true;
+    }
+    if (archivedRoom.rows[0]?.is_archived === true && writeArchivedBlocked) {
+      pass('Trigger arsip otomatis menonaktifkan penulisan di room order_negotiation saat pesanan completed.');
+    } else {
+      fail('Room order_negotiation tidak terarsip otomatis saat status completed.');
+    }
+
+    // 11C. public_profiles: show_wa_public default false vs true
+    await asUser(userA);
+    await db.query(`update public.profiles set no_wa = '081234567890', show_wa_public = false where id = '${userA}';`);
+    await asUser(null);
+    const hiddenWa = await db.query(`select public_wa from public.public_profiles where id = '${userA}';`);
+    await asUser(userA);
+    await db.query(`update public.profiles set show_wa_public = true where id = '${userA}';`);
+    await asUser(null);
+    const shownWa = await db.query(`select public_wa from public.public_profiles where id = '${userA}';`);
+    if (hiddenWa.rows[0]?.public_wa === null && Boolean(shownWa.rows[0]?.public_wa)) {
+      pass('View public_profiles menyembunyikan public_wa saat show_wa_public=false dan menampilkannya saat true.');
+    } else {
+      fail('View public_profiles tidak menjaga visibilitas public_wa sesuai show_wa_public.');
+    }
+
+    // 11D. RLS daily_sales_logs & pricing_proposals
+    await asUser(userA);
+    await db.query(`
+      insert into public.daily_sales_logs (user_id, product_name, qty_sold, selling_price, unit_hpp)
+      values ('${userA}', 'Kue Kering', 20, 25000, 15000);
+    `);
+    await db.query(`
+      insert into public.pricing_proposals (user_id, product_name, current_price, unit_hpp, margin_pct, suggested_price)
+      values ('${userA}', 'Kue Kering', 25000, 15000, 40, 25000);
+    `);
+    await asUser(userB);
+    const crossSales = await db.query(`select id from public.daily_sales_logs where user_id = '${userA}';`);
+    const crossProposals = await db.query(`select id from public.pricing_proposals where user_id = '${userA}';`);
+    await asUser(null);
+    let anonSalesBlocked = false;
+    try {
+      await db.query(`select id from public.daily_sales_logs limit 1;`);
+    } catch {
+      anonSalesBlocked = true;
+    }
+    if (crossSales.rows.length === 0 && crossProposals.rows.length === 0 && anonSalesBlocked) {
+      pass('RLS ketat daily_sales_logs & pricing_proposals terbukti menolak anonim dan pengguna lain.');
+    } else {
+      fail('KEBOCORAN RLS pada daily_sales_logs atau pricing_proposals.');
+    }
+  } catch (err) {
+    fail('Error pada Pengujian 11 (Blueprint Final v2.3)', err);
   } finally {
     await asSystem();
   }

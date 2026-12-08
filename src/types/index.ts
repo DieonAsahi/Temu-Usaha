@@ -62,6 +62,10 @@ export interface UserProfile {
   jenis_usaha?: string;
   email_terverifikasi?: boolean;
   lokasi_terverifikasi?: boolean;
+  store_theme_color?: string;
+  show_wa_public?: boolean;
+  store_banner_url?: string | null;
+  public_wa?: string | null;
   peran_sistem: PeranSistem;
   status_akun: StatusAkun;
   alasan_sanksi?: string;
@@ -272,6 +276,8 @@ export interface ShowcaseProduct {
   kategori_kreatif: KategoriKreatif;
   bahan_dasar?: string | null;
   harga: number;
+  group_price?: number | null;
+  min_group_qty?: number | null;
   available_stock: number;
   satuan_jual: string;
   min_order: number;
@@ -340,13 +346,17 @@ export interface DictionaryItem {
   potensi_hemat: string;
 }
 
-export type ChatRoomType = 'direct' | 'community';
+export type ChatRoomType = 'direct' | 'community' | 'order_negotiation';
 export interface ChatRoom {
   id: string;
   type: ChatRoomType;
   listing_id?: string | null;
   product_id?: string | null;
+  purchase_request_id?: string | null;
   community_id?: string | null;
+  group_buy_id?: string | null;
+  sharer_id?: string | null;
+  is_archived?: boolean;
   participant_one_id?: string | null;
   participant_two_id?: string | null;
   created_at: string;
@@ -380,6 +390,9 @@ export interface CommunityMember {
   created_at: string;
 }
 
+export type ShippingSplitMode = 'proportional_qty' | 'proportional_value' | 'equal';
+export type GroupBuyStatus = 'open' | 'locked' | 'completed' | 'cancelled';
+
 export interface CommunityGroupBuy {
   id: string;
   community_id: string;
@@ -390,6 +403,11 @@ export interface CommunityGroupBuy {
   listing_id?: string | null;
   product_id?: string | null;
   seller_id?: string | null;
+  sharer_id?: string | null;
+  shipping_cost?: number;
+  shipping_split_mode?: ShippingSplitMode;
+  retail_ref_price?: number | null;
+  status?: GroupBuyStatus;
   available_stock?: number | null;
   is_finalized?: boolean;
   created_by: string;
@@ -402,17 +420,74 @@ export interface CommunityGroupBuyItem {
   user_id: string;
   user_name?: string;
   quantity: number;
+  is_committed?: boolean;
+  committed_at?: string | null;
+  committed_total_amount?: number | null;
   created_at: string;
 }
 
 export type CashbookEntryType = 'pemasukan' | 'pengeluaran';
+export type CashbookCostScope = 'belanja_bahan' | 'pemakaian_batch' | 'operasional' | 'penjualan';
 export interface CashbookEntry {
   id: string;
   user_id: string;
   entry_type: CashbookEntryType;
+  cost_scope?: CashbookCostScope;
   title: string;
   amount: number;
   units_produced: number;
+  qty_purchased?: number | null;
+  unit_effective_cost?: number | null;
   entry_date: string;
+}
+
+export type PurchaseRequestStatus = 'open' | 'fulfilled' | 'closed';
+export interface PurchaseRequest {
+  id: string;
+  buyer_id: string;
+  buyer_nama?: string;
+  buyer_toko?: string;
+  title: string;
+  category: UnifiedCatalogCategory;
+  qty: number;
+  unit: string;
+  area: string;
+  budget_min?: number | null;
+  budget_max?: number | null;
+  deadline?: string | null;
+  notes?: string;
+  status: PurchaseRequestStatus;
+  created_at: string;
+  updated_at?: string;
+}
+
+export interface DailySalesLog {
+  id: string;
+  user_id: string;
+  product_id?: string | null;
+  product_name: string;
+  qty_sold: number;
+  selling_price: number;
+  unit_hpp: number;
+  sale_date: string;
+  notes?: string;
+  created_at: string;
+}
+
+export type PricingProposalStatus = 'pending' | 'approved' | 'dismissed';
+export interface PricingProposal {
+  id: string;
+  user_id: string;
+  product_id?: string | null;
+  product_name: string;
+  current_price: number;
+  unit_hpp: number;
+  margin_pct: number;
+  status_category: string;
+  suggested_price: number;
+  recommendation_text: string;
+  status: PricingProposalStatus;
+  created_at: string;
+  decided_at?: string | null;
 }
 

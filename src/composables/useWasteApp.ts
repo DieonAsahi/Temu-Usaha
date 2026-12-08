@@ -22,7 +22,10 @@ import {
   StatusGroupPickup,
   HppComparison,
   DictionaryItem,
-  AppNavTab
+  AppNavTab,
+  PurchaseRequest,
+  PurchaseRequestStatus,
+  UnifiedCatalogCategory
 } from '../types';
 import { supabase, isSupabaseConfigured, uploadImageToStorage } from '../lib/supabase';
 import { normalizeWhatsAppNumber } from '../lib/whatsapp';
@@ -63,6 +66,7 @@ const showcaseProducts = ref<ShowcaseProduct[]>([]);
 const groupPickups = ref<GroupPickup[]>([]);
 const hppComparisons = ref<HppComparison[]>([]);
 const dictionaryItems = ref<DictionaryItem[]>([]);
+const purchaseRequests = ref<PurchaseRequest[]>([]);
 
 // Tab Navigasi Aktif
 const activeNavTab = ref<AppNavTab>('katalog');
@@ -242,7 +246,110 @@ export function useWasteApp() {
         d.status === 'selesai'
     );
 
-    return {
+    // =========================================================================
+  // PERMINTAAN BELI 2-ARAH (PURCHASE_REQUESTS - BLUEPRINT v2.3)
+  // =========================================================================
+  async function loadPurchaseRequests(statusFilter: PurchaseRequestStatus | 'all' = 'open'): Promise<PurchaseRequest[]> {
+    if (!isSupabaseConfigured || !supabase) return purchaseRequests.value;
+    try {
+      let query = supabase
+        .from('purchase_requests')
+        .select('*, buyer:public_profiles!purchase_requests_buyer_id_fkey(nama_tampilan, nama_toko_profesi)')
+        .order('created_at', { ascending: false });
+      if (statusFilter !== 'all') {
+        query = query.eq('status', statusFilter);
+      }
+      const { data, error } = await query;
+      if (error) throw error;
+      purchaseRequests.value = (data || []).map((row: any) => ({
+        ...row,
+        qty: Number(row.qty) || 0,
+        budget_min: row.budget_min !== null && row.budget_min !== undefined ? Number(row.budget_min) : null,
+        budget_max: row.budget_max !== null && row.budget_max !== undefined ? Number(row.budget_max) : null,
+        buyer_nama: row.buyer?.nama_tampilan || 'Pembeli UMKM',
+        buyer_toko: row.buyer?.nama_toko_profesi || ''
+      })) as PurchaseRequest[];
+      return purchaseRequests.value;
+    } catch (err: unknown) {
+      showToast(mapSafeErrorMessage(err, 'Daftar permintaan beli belum dapat dimuat.'), 'error');
+      return purchaseRequests.value;
+    }
+  }
+
+  async function createPurchaseRequest(payload: {
+    title: string;
+    category: UnifiedCatalogCategory;
+    qty: number;
+    unit: string;
+    area: string;
+    budget_min?: number | null;
+    budget_max?: number | null;
+    deadline?: string | null;
+    notes?: string;
+  }): Promise<{ success: boolean; message: string; request?: PurchaseRequest }> {
+    if (!currentUser.value) {
+      return { success: false, message: 'Harap masuk terlebih dahulu untuk membuat permintaan beli.' };
+    }
+    const qty = Number(payload.qty);
+    if (!payload.title.trim() || !payload.area.trim() || !Number.isFinite(qty) || qty <= 0) {
+      return { success: false, message: 'Judul, area, dan jumlah permintaan harus diisi dengan benar.' };
+    }
+    if (!isSupabaseConfigured || !supabase) {
+      return { success: false, message: 'Layanan permintaan beli belum tersedia.' };
+    }
+    try {
+      const { data, error } = await supabase
+        .from('purchase_requests')
+        .insert({
+          buyer_id: currentUser.value.id,
+          title: payload.title.trim(),
+          category: payload.category,
+          qty,
+          unit: payload.unit.trim() || 'kg',
+          area: payload.area.trim(),
+          budget_min: payload.budget_min ?? null,
+          budget_max: payload.budget_max ?? null,
+          deadline: payload.deadline || null,
+          notes: payload.notes?.trim() || '',
+          status: 'open'
+        })
+        .select('*')
+        .single();
+      if (error) throw error;
+      const created: PurchaseRequest = {
+        ...(data as PurchaseRequest),
+        qty: Number(data.qty) || qty,
+        buyer_nama: currentUser.value.nama_tampilan,
+        buyer_toko: currentUser.value.nama_toko_profesi || ''
+      };
+      purchaseRequests.value.unshift(created);
+      return { success: true, message: 'Permintaan beli berhasil dipublikasikan.', request: created };
+    } catch (err: unknown) {
+      const msg = mapSafeErrorMessage(err, 'Permintaan beli belum dapat disimpan.');
+      showToast(msg, 'error');
+      return { success: false, message: msg };
+    }
+  }
+
+  async function updatePurchaseRequestStatus(requestId: string, status: PurchaseRequestStatus): Promise<boolean> {
+    if (!currentUser.value || !isSupabaseConfigured || !supabase) return false;
+    try {
+      const { error } = await supabase
+        .from('purchase_requests')
+        .update({ status, updated_at: new Date().toISOString() })
+        .eq('id', requestId)
+        .eq('buyer_id', currentUser.value.id);
+      if (error) throw error;
+      const target = purchaseRequests.value.find((item) => item.id === requestId);
+      if (target) target.status = status;
+      return true;
+    } catch (err: unknown) {
+      showToast(mapSafeErrorMessage(err, 'Status permintaan beli belum dapat diperbarui.'), 'error');
+      return false;
+    }
+  }
+
+  return {
       total_kg: 0,
       deals_selesai: myDeals.length,
       total_transaksi: myDeals.length,
@@ -301,7 +408,7 @@ export function useWasteApp() {
     if (isSupabaseConfigured && supabase) {
       const { data, error } = await supabase
         .from('public_profiles')
-        .select('id,nama_tampilan,nama_toko_profesi,slug_toko,bio_toko,foto,peran_sistem,status_akun,jumlah_transaksi_selesai,dibuat_pada,area_kota,jenis_usaha,email_terverifikasi,lokasi_terverifikasi')
+        .select('id,nama_tampilan,nama_toko_profesi,slug_toko,bio_toko,foto,peran_sistem,status_akun,jumlah_transaksi_selesai,dibuat_pada,area_kota,jenis_usaha,email_terverifikasi,lokasi_terverifikasi,store_theme_color,show_wa_public,store_banner_url,public_wa')
         .eq('status_akun', 'aktif')
         .neq('peran_sistem', 'admin')
         .order('nama_tampilan');
@@ -397,7 +504,110 @@ export function useWasteApp() {
         console.warn(`Gagal membuat tautan foto bukti laporan ${report.id}:`, error.message);
         return report as ReportItem;
       }
-      return { ...report, foto_bukti: data.signedUrl } as ReportItem;
+      // =========================================================================
+  // PERMINTAAN BELI 2-ARAH (PURCHASE_REQUESTS - BLUEPRINT v2.3)
+  // =========================================================================
+  async function loadPurchaseRequests(statusFilter: PurchaseRequestStatus | 'all' = 'open'): Promise<PurchaseRequest[]> {
+    if (!isSupabaseConfigured || !supabase) return purchaseRequests.value;
+    try {
+      let query = supabase
+        .from('purchase_requests')
+        .select('*, buyer:public_profiles!purchase_requests_buyer_id_fkey(nama_tampilan, nama_toko_profesi)')
+        .order('created_at', { ascending: false });
+      if (statusFilter !== 'all') {
+        query = query.eq('status', statusFilter);
+      }
+      const { data, error } = await query;
+      if (error) throw error;
+      purchaseRequests.value = (data || []).map((row: any) => ({
+        ...row,
+        qty: Number(row.qty) || 0,
+        budget_min: row.budget_min !== null && row.budget_min !== undefined ? Number(row.budget_min) : null,
+        budget_max: row.budget_max !== null && row.budget_max !== undefined ? Number(row.budget_max) : null,
+        buyer_nama: row.buyer?.nama_tampilan || 'Pembeli UMKM',
+        buyer_toko: row.buyer?.nama_toko_profesi || ''
+      })) as PurchaseRequest[];
+      return purchaseRequests.value;
+    } catch (err: unknown) {
+      showToast(mapSafeErrorMessage(err, 'Daftar permintaan beli belum dapat dimuat.'), 'error');
+      return purchaseRequests.value;
+    }
+  }
+
+  async function createPurchaseRequest(payload: {
+    title: string;
+    category: UnifiedCatalogCategory;
+    qty: number;
+    unit: string;
+    area: string;
+    budget_min?: number | null;
+    budget_max?: number | null;
+    deadline?: string | null;
+    notes?: string;
+  }): Promise<{ success: boolean; message: string; request?: PurchaseRequest }> {
+    if (!currentUser.value) {
+      return { success: false, message: 'Harap masuk terlebih dahulu untuk membuat permintaan beli.' };
+    }
+    const qty = Number(payload.qty);
+    if (!payload.title.trim() || !payload.area.trim() || !Number.isFinite(qty) || qty <= 0) {
+      return { success: false, message: 'Judul, area, dan jumlah permintaan harus diisi dengan benar.' };
+    }
+    if (!isSupabaseConfigured || !supabase) {
+      return { success: false, message: 'Layanan permintaan beli belum tersedia.' };
+    }
+    try {
+      const { data, error } = await supabase
+        .from('purchase_requests')
+        .insert({
+          buyer_id: currentUser.value.id,
+          title: payload.title.trim(),
+          category: payload.category,
+          qty,
+          unit: payload.unit.trim() || 'kg',
+          area: payload.area.trim(),
+          budget_min: payload.budget_min ?? null,
+          budget_max: payload.budget_max ?? null,
+          deadline: payload.deadline || null,
+          notes: payload.notes?.trim() || '',
+          status: 'open'
+        })
+        .select('*')
+        .single();
+      if (error) throw error;
+      const created: PurchaseRequest = {
+        ...(data as PurchaseRequest),
+        qty: Number(data.qty) || qty,
+        buyer_nama: currentUser.value.nama_tampilan,
+        buyer_toko: currentUser.value.nama_toko_profesi || ''
+      };
+      purchaseRequests.value.unshift(created);
+      return { success: true, message: 'Permintaan beli berhasil dipublikasikan.', request: created };
+    } catch (err: unknown) {
+      const msg = mapSafeErrorMessage(err, 'Permintaan beli belum dapat disimpan.');
+      showToast(msg, 'error');
+      return { success: false, message: msg };
+    }
+  }
+
+  async function updatePurchaseRequestStatus(requestId: string, status: PurchaseRequestStatus): Promise<boolean> {
+    if (!currentUser.value || !isSupabaseConfigured || !supabase) return false;
+    try {
+      const { error } = await supabase
+        .from('purchase_requests')
+        .update({ status, updated_at: new Date().toISOString() })
+        .eq('id', requestId)
+        .eq('buyer_id', currentUser.value.id);
+      if (error) throw error;
+      const target = purchaseRequests.value.find((item) => item.id === requestId);
+      if (target) target.status = status;
+      return true;
+    } catch (err: unknown) {
+      showToast(mapSafeErrorMessage(err, 'Status permintaan beli belum dapat diperbarui.'), 'error');
+      return false;
+    }
+  }
+
+  return { ...report, foto_bukti: data.signedUrl } as ReportItem;
     }));
   }
 
@@ -725,7 +935,110 @@ export function useWasteApp() {
           }
         });
         if (error) throw error;
-        return { success: true };
+        // =========================================================================
+  // PERMINTAAN BELI 2-ARAH (PURCHASE_REQUESTS - BLUEPRINT v2.3)
+  // =========================================================================
+  async function loadPurchaseRequests(statusFilter: PurchaseRequestStatus | 'all' = 'open'): Promise<PurchaseRequest[]> {
+    if (!isSupabaseConfigured || !supabase) return purchaseRequests.value;
+    try {
+      let query = supabase
+        .from('purchase_requests')
+        .select('*, buyer:public_profiles!purchase_requests_buyer_id_fkey(nama_tampilan, nama_toko_profesi)')
+        .order('created_at', { ascending: false });
+      if (statusFilter !== 'all') {
+        query = query.eq('status', statusFilter);
+      }
+      const { data, error } = await query;
+      if (error) throw error;
+      purchaseRequests.value = (data || []).map((row: any) => ({
+        ...row,
+        qty: Number(row.qty) || 0,
+        budget_min: row.budget_min !== null && row.budget_min !== undefined ? Number(row.budget_min) : null,
+        budget_max: row.budget_max !== null && row.budget_max !== undefined ? Number(row.budget_max) : null,
+        buyer_nama: row.buyer?.nama_tampilan || 'Pembeli UMKM',
+        buyer_toko: row.buyer?.nama_toko_profesi || ''
+      })) as PurchaseRequest[];
+      return purchaseRequests.value;
+    } catch (err: unknown) {
+      showToast(mapSafeErrorMessage(err, 'Daftar permintaan beli belum dapat dimuat.'), 'error');
+      return purchaseRequests.value;
+    }
+  }
+
+  async function createPurchaseRequest(payload: {
+    title: string;
+    category: UnifiedCatalogCategory;
+    qty: number;
+    unit: string;
+    area: string;
+    budget_min?: number | null;
+    budget_max?: number | null;
+    deadline?: string | null;
+    notes?: string;
+  }): Promise<{ success: boolean; message: string; request?: PurchaseRequest }> {
+    if (!currentUser.value) {
+      return { success: false, message: 'Harap masuk terlebih dahulu untuk membuat permintaan beli.' };
+    }
+    const qty = Number(payload.qty);
+    if (!payload.title.trim() || !payload.area.trim() || !Number.isFinite(qty) || qty <= 0) {
+      return { success: false, message: 'Judul, area, dan jumlah permintaan harus diisi dengan benar.' };
+    }
+    if (!isSupabaseConfigured || !supabase) {
+      return { success: false, message: 'Layanan permintaan beli belum tersedia.' };
+    }
+    try {
+      const { data, error } = await supabase
+        .from('purchase_requests')
+        .insert({
+          buyer_id: currentUser.value.id,
+          title: payload.title.trim(),
+          category: payload.category,
+          qty,
+          unit: payload.unit.trim() || 'kg',
+          area: payload.area.trim(),
+          budget_min: payload.budget_min ?? null,
+          budget_max: payload.budget_max ?? null,
+          deadline: payload.deadline || null,
+          notes: payload.notes?.trim() || '',
+          status: 'open'
+        })
+        .select('*')
+        .single();
+      if (error) throw error;
+      const created: PurchaseRequest = {
+        ...(data as PurchaseRequest),
+        qty: Number(data.qty) || qty,
+        buyer_nama: currentUser.value.nama_tampilan,
+        buyer_toko: currentUser.value.nama_toko_profesi || ''
+      };
+      purchaseRequests.value.unshift(created);
+      return { success: true, message: 'Permintaan beli berhasil dipublikasikan.', request: created };
+    } catch (err: unknown) {
+      const msg = mapSafeErrorMessage(err, 'Permintaan beli belum dapat disimpan.');
+      showToast(msg, 'error');
+      return { success: false, message: msg };
+    }
+  }
+
+  async function updatePurchaseRequestStatus(requestId: string, status: PurchaseRequestStatus): Promise<boolean> {
+    if (!currentUser.value || !isSupabaseConfigured || !supabase) return false;
+    try {
+      const { error } = await supabase
+        .from('purchase_requests')
+        .update({ status, updated_at: new Date().toISOString() })
+        .eq('id', requestId)
+        .eq('buyer_id', currentUser.value.id);
+      if (error) throw error;
+      const target = purchaseRequests.value.find((item) => item.id === requestId);
+      if (target) target.status = status;
+      return true;
+    } catch (err: unknown) {
+      showToast(mapSafeErrorMessage(err, 'Status permintaan beli belum dapat diperbarui.'), 'error');
+      return false;
+    }
+  }
+
+  return { success: true };
       } catch (err: any) {
         throw new Error(mapSafeErrorMessage(err, 'Kode verifikasi belum dapat dikirim.'));
       }
@@ -746,7 +1059,110 @@ export function useWasteApp() {
           await syncUserProfile(data.user.id, data.user.email || email);
           isAuthModalOpen.value = false;
           if (!isProfileModalOpen.value) await executePendingAction();
-          return { success: true };
+          // =========================================================================
+  // PERMINTAAN BELI 2-ARAH (PURCHASE_REQUESTS - BLUEPRINT v2.3)
+  // =========================================================================
+  async function loadPurchaseRequests(statusFilter: PurchaseRequestStatus | 'all' = 'open'): Promise<PurchaseRequest[]> {
+    if (!isSupabaseConfigured || !supabase) return purchaseRequests.value;
+    try {
+      let query = supabase
+        .from('purchase_requests')
+        .select('*, buyer:public_profiles!purchase_requests_buyer_id_fkey(nama_tampilan, nama_toko_profesi)')
+        .order('created_at', { ascending: false });
+      if (statusFilter !== 'all') {
+        query = query.eq('status', statusFilter);
+      }
+      const { data, error } = await query;
+      if (error) throw error;
+      purchaseRequests.value = (data || []).map((row: any) => ({
+        ...row,
+        qty: Number(row.qty) || 0,
+        budget_min: row.budget_min !== null && row.budget_min !== undefined ? Number(row.budget_min) : null,
+        budget_max: row.budget_max !== null && row.budget_max !== undefined ? Number(row.budget_max) : null,
+        buyer_nama: row.buyer?.nama_tampilan || 'Pembeli UMKM',
+        buyer_toko: row.buyer?.nama_toko_profesi || ''
+      })) as PurchaseRequest[];
+      return purchaseRequests.value;
+    } catch (err: unknown) {
+      showToast(mapSafeErrorMessage(err, 'Daftar permintaan beli belum dapat dimuat.'), 'error');
+      return purchaseRequests.value;
+    }
+  }
+
+  async function createPurchaseRequest(payload: {
+    title: string;
+    category: UnifiedCatalogCategory;
+    qty: number;
+    unit: string;
+    area: string;
+    budget_min?: number | null;
+    budget_max?: number | null;
+    deadline?: string | null;
+    notes?: string;
+  }): Promise<{ success: boolean; message: string; request?: PurchaseRequest }> {
+    if (!currentUser.value) {
+      return { success: false, message: 'Harap masuk terlebih dahulu untuk membuat permintaan beli.' };
+    }
+    const qty = Number(payload.qty);
+    if (!payload.title.trim() || !payload.area.trim() || !Number.isFinite(qty) || qty <= 0) {
+      return { success: false, message: 'Judul, area, dan jumlah permintaan harus diisi dengan benar.' };
+    }
+    if (!isSupabaseConfigured || !supabase) {
+      return { success: false, message: 'Layanan permintaan beli belum tersedia.' };
+    }
+    try {
+      const { data, error } = await supabase
+        .from('purchase_requests')
+        .insert({
+          buyer_id: currentUser.value.id,
+          title: payload.title.trim(),
+          category: payload.category,
+          qty,
+          unit: payload.unit.trim() || 'kg',
+          area: payload.area.trim(),
+          budget_min: payload.budget_min ?? null,
+          budget_max: payload.budget_max ?? null,
+          deadline: payload.deadline || null,
+          notes: payload.notes?.trim() || '',
+          status: 'open'
+        })
+        .select('*')
+        .single();
+      if (error) throw error;
+      const created: PurchaseRequest = {
+        ...(data as PurchaseRequest),
+        qty: Number(data.qty) || qty,
+        buyer_nama: currentUser.value.nama_tampilan,
+        buyer_toko: currentUser.value.nama_toko_profesi || ''
+      };
+      purchaseRequests.value.unshift(created);
+      return { success: true, message: 'Permintaan beli berhasil dipublikasikan.', request: created };
+    } catch (err: unknown) {
+      const msg = mapSafeErrorMessage(err, 'Permintaan beli belum dapat disimpan.');
+      showToast(msg, 'error');
+      return { success: false, message: msg };
+    }
+  }
+
+  async function updatePurchaseRequestStatus(requestId: string, status: PurchaseRequestStatus): Promise<boolean> {
+    if (!currentUser.value || !isSupabaseConfigured || !supabase) return false;
+    try {
+      const { error } = await supabase
+        .from('purchase_requests')
+        .update({ status, updated_at: new Date().toISOString() })
+        .eq('id', requestId)
+        .eq('buyer_id', currentUser.value.id);
+      if (error) throw error;
+      const target = purchaseRequests.value.find((item) => item.id === requestId);
+      if (target) target.status = status;
+      return true;
+    } catch (err: unknown) {
+      showToast(mapSafeErrorMessage(err, 'Status permintaan beli belum dapat diperbarui.'), 'error');
+      return false;
+    }
+  }
+
+  return { success: true };
         }
       } catch (err: any) {
         throw new Error(mapSafeErrorMessage(err, 'Kode verifikasi tidak valid.'));
@@ -765,42 +1181,51 @@ export function useWasteApp() {
       provider: 'google',
       options: { redirectTo: window.location.origin }
     });
-    if (error) throw error;
+    if (error) throw new Error(mapSafeErrorMessage(error, 'Gagal masuk dengan Google.'));
   }
 
-  function enterSessionWithoutAuth(input?: {
-    name?: string;
+  async function loginWithPassword(email: string, password: string) {
+    if (!isSupabaseConfigured || !supabase) {
+      throw new Error('Layanan autentikasi belum tersedia. Silakan coba lagi nanti.');
+    }
+    const { data, error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
+    if (error) throw new Error(mapSafeErrorMessage(error, 'Email atau kata sandi tidak sesuai.'));
+    if (data?.user) {
+      await syncUserProfile(data.user.id, data.user.email || email.trim());
+    }
+    return { success: true };
+  }
+
+  async function registerWithPassword(payload: {
+    name: string;
     username?: string;
-    email?: string;
+    email: string;
+    password: string;
   }) {
-    const rawEmail = input?.email?.trim() || '';
-    const rawName = input?.name?.trim() || '';
-    const rawUsername = input?.username?.trim() || '';
-    const emailPrefix = rawEmail.includes('@') ? rawEmail.split('@')[0] : rawEmail;
-    const displayName = rawName || rawUsername || emailPrefix || 'Pelaku UMKM';
-    const storeLabel = rawUsername || rawName || displayName;
-    const slugBase = normalizeStoreSlug(storeLabel) || 'pelaku-umkm';
+    if (!isSupabaseConfigured || !supabase) {
+      throw new Error('Layanan pendaftaran belum tersedia. Silakan coba lagi nanti.');
+    }
+    const cleanEmail = payload.email.trim();
+    const cleanName = payload.name.trim() || payload.username?.trim() || cleanEmail.split('@')[0];
+    const { data, error } = await supabase.auth.signUp({
+      email: cleanEmail,
+      password: payload.password,
+      options: {
+        data: {
+          nama_tampilan: cleanName,
+          nama_toko_profesi: payload.username?.trim() || cleanName
+        }
+      }
+    });
+    if (error) throw new Error(mapSafeErrorMessage(error, 'Pendaftaran akun belum dapat diproses.'));
+    if (data?.user && data?.session) {
+      await syncUserProfile(data.user.id, data.user.email || cleanEmail);
+    }
+    return { success: true, needsEmailVerification: !data?.session };
+  }
 
-    const sessionId =
-      typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
-        ? crypto.randomUUID()
-        : `00000000-0000-4000-8000-${Date.now().toString(16).padStart(12, '0').slice(0, 12)}`;
-
-    currentUser.value = {
-      id: sessionId,
-      email: rawEmail,
-      nama_tampilan: displayName,
-      nama_toko_profesi: storeLabel,
-      slug_toko: slugBase,
-      no_wa: '',
-      peran_sistem: 'pengguna',
-      status_akun: 'aktif',
-      jumlah_transaksi_selesai: 0,
-      dibuat_pada: new Date().toISOString()
-    };
-    isAuthModalOpen.value = false;
-    isProfileModalOpen.value = false;
-    void executePendingAction();
+  async function verifyEmailOtp(email: string, code: string) {
+    return verifyOtp(email, code);
   }
 
   async function logout() {
@@ -857,6 +1282,9 @@ export function useWasteApp() {
             bio_toko: data.bio_toko !== undefined ? data.bio_toko : currentUser.value.bio_toko,
             no_wa: normalizedPhone,
             foto: data.foto || currentUser.value.foto,
+            store_theme_color: data.store_theme_color !== undefined ? data.store_theme_color : currentUser.value.store_theme_color,
+            show_wa_public: data.show_wa_public !== undefined ? data.show_wa_public : currentUser.value.show_wa_public,
+            store_banner_url: data.store_banner_url !== undefined ? data.store_banner_url : currentUser.value.store_banner_url,
             diperbarui_pada: new Date().toISOString()
           })
           .eq('id', currentUser.value.id)
@@ -1016,25 +1444,437 @@ export function useWasteApp() {
     keterangan_barter?: string;
   }): Promise<{ success: boolean; message?: string }> {
     if (!requireAuth('mengunggah postingan pasokan')) {
-      return { success: false, message: 'Harap masuk terlebih dahulu.' };
+      // =========================================================================
+  // PERMINTAAN BELI 2-ARAH (PURCHASE_REQUESTS - BLUEPRINT v2.3)
+  // =========================================================================
+  async function loadPurchaseRequests(statusFilter: PurchaseRequestStatus | 'all' = 'open'): Promise<PurchaseRequest[]> {
+    if (!isSupabaseConfigured || !supabase) return purchaseRequests.value;
+    try {
+      let query = supabase
+        .from('purchase_requests')
+        .select('*, buyer:public_profiles!purchase_requests_buyer_id_fkey(nama_tampilan, nama_toko_profesi)')
+        .order('created_at', { ascending: false });
+      if (statusFilter !== 'all') {
+        query = query.eq('status', statusFilter);
+      }
+      const { data, error } = await query;
+      if (error) throw error;
+      purchaseRequests.value = (data || []).map((row: any) => ({
+        ...row,
+        qty: Number(row.qty) || 0,
+        budget_min: row.budget_min !== null && row.budget_min !== undefined ? Number(row.budget_min) : null,
+        budget_max: row.budget_max !== null && row.budget_max !== undefined ? Number(row.budget_max) : null,
+        buyer_nama: row.buyer?.nama_tampilan || 'Pembeli UMKM',
+        buyer_toko: row.buyer?.nama_toko_profesi || ''
+      })) as PurchaseRequest[];
+      return purchaseRequests.value;
+    } catch (err: unknown) {
+      showToast(mapSafeErrorMessage(err, 'Daftar permintaan beli belum dapat dimuat.'), 'error');
+      return purchaseRequests.value;
+    }
+  }
+
+  async function createPurchaseRequest(payload: {
+    title: string;
+    category: UnifiedCatalogCategory;
+    qty: number;
+    unit: string;
+    area: string;
+    budget_min?: number | null;
+    budget_max?: number | null;
+    deadline?: string | null;
+    notes?: string;
+  }): Promise<{ success: boolean; message: string; request?: PurchaseRequest }> {
+    if (!currentUser.value) {
+      return { success: false, message: 'Harap masuk terlebih dahulu untuk membuat permintaan beli.' };
+    }
+    const qty = Number(payload.qty);
+    if (!payload.title.trim() || !payload.area.trim() || !Number.isFinite(qty) || qty <= 0) {
+      return { success: false, message: 'Judul, area, dan jumlah permintaan harus diisi dengan benar.' };
+    }
+    if (!isSupabaseConfigured || !supabase) {
+      return { success: false, message: 'Layanan permintaan beli belum tersedia.' };
+    }
+    try {
+      const { data, error } = await supabase
+        .from('purchase_requests')
+        .insert({
+          buyer_id: currentUser.value.id,
+          title: payload.title.trim(),
+          category: payload.category,
+          qty,
+          unit: payload.unit.trim() || 'kg',
+          area: payload.area.trim(),
+          budget_min: payload.budget_min ?? null,
+          budget_max: payload.budget_max ?? null,
+          deadline: payload.deadline || null,
+          notes: payload.notes?.trim() || '',
+          status: 'open'
+        })
+        .select('*')
+        .single();
+      if (error) throw error;
+      const created: PurchaseRequest = {
+        ...(data as PurchaseRequest),
+        qty: Number(data.qty) || qty,
+        buyer_nama: currentUser.value.nama_tampilan,
+        buyer_toko: currentUser.value.nama_toko_profesi || ''
+      };
+      purchaseRequests.value.unshift(created);
+      return { success: true, message: 'Permintaan beli berhasil dipublikasikan.', request: created };
+    } catch (err: unknown) {
+      const msg = mapSafeErrorMessage(err, 'Permintaan beli belum dapat disimpan.');
+      showToast(msg, 'error');
+      return { success: false, message: msg };
+    }
+  }
+
+  async function updatePurchaseRequestStatus(requestId: string, status: PurchaseRequestStatus): Promise<boolean> {
+    if (!currentUser.value || !isSupabaseConfigured || !supabase) return false;
+    try {
+      const { error } = await supabase
+        .from('purchase_requests')
+        .update({ status, updated_at: new Date().toISOString() })
+        .eq('id', requestId)
+        .eq('buyer_id', currentUser.value.id);
+      if (error) throw error;
+      const target = purchaseRequests.value.find((item) => item.id === requestId);
+      if (target) target.status = status;
+      return true;
+    } catch (err: unknown) {
+      showToast(mapSafeErrorMessage(err, 'Status permintaan beli belum dapat diperbarui.'), 'error');
+      return false;
+    }
+  }
+
+  return { success: false, message: 'Harap masuk terlebih dahulu.' };
     }
 
     const activeLimit = currentUser.value!.jumlah_transaksi_selesai > 0 ? 10 : 3;
     if (myActiveListingsCount.value >= activeLimit) {
       const message = `Batas listing aktif akun Anda adalah ${activeLimit}. Selesaikan transaksi terkonfirmasi untuk meningkatkan batas.`;
       showToast(message, 'error');
-      return { success: false, message };
+      // =========================================================================
+  // PERMINTAAN BELI 2-ARAH (PURCHASE_REQUESTS - BLUEPRINT v2.3)
+  // =========================================================================
+  async function loadPurchaseRequests(statusFilter: PurchaseRequestStatus | 'all' = 'open'): Promise<PurchaseRequest[]> {
+    if (!isSupabaseConfigured || !supabase) return purchaseRequests.value;
+    try {
+      let query = supabase
+        .from('purchase_requests')
+        .select('*, buyer:public_profiles!purchase_requests_buyer_id_fkey(nama_tampilan, nama_toko_profesi)')
+        .order('created_at', { ascending: false });
+      if (statusFilter !== 'all') {
+        query = query.eq('status', statusFilter);
+      }
+      const { data, error } = await query;
+      if (error) throw error;
+      purchaseRequests.value = (data || []).map((row: any) => ({
+        ...row,
+        qty: Number(row.qty) || 0,
+        budget_min: row.budget_min !== null && row.budget_min !== undefined ? Number(row.budget_min) : null,
+        budget_max: row.budget_max !== null && row.budget_max !== undefined ? Number(row.budget_max) : null,
+        buyer_nama: row.buyer?.nama_tampilan || 'Pembeli UMKM',
+        buyer_toko: row.buyer?.nama_toko_profesi || ''
+      })) as PurchaseRequest[];
+      return purchaseRequests.value;
+    } catch (err: unknown) {
+      showToast(mapSafeErrorMessage(err, 'Daftar permintaan beli belum dapat dimuat.'), 'error');
+      return purchaseRequests.value;
+    }
+  }
+
+  async function createPurchaseRequest(payload: {
+    title: string;
+    category: UnifiedCatalogCategory;
+    qty: number;
+    unit: string;
+    area: string;
+    budget_min?: number | null;
+    budget_max?: number | null;
+    deadline?: string | null;
+    notes?: string;
+  }): Promise<{ success: boolean; message: string; request?: PurchaseRequest }> {
+    if (!currentUser.value) {
+      return { success: false, message: 'Harap masuk terlebih dahulu untuk membuat permintaan beli.' };
+    }
+    const qty = Number(payload.qty);
+    if (!payload.title.trim() || !payload.area.trim() || !Number.isFinite(qty) || qty <= 0) {
+      return { success: false, message: 'Judul, area, dan jumlah permintaan harus diisi dengan benar.' };
+    }
+    if (!isSupabaseConfigured || !supabase) {
+      return { success: false, message: 'Layanan permintaan beli belum tersedia.' };
+    }
+    try {
+      const { data, error } = await supabase
+        .from('purchase_requests')
+        .insert({
+          buyer_id: currentUser.value.id,
+          title: payload.title.trim(),
+          category: payload.category,
+          qty,
+          unit: payload.unit.trim() || 'kg',
+          area: payload.area.trim(),
+          budget_min: payload.budget_min ?? null,
+          budget_max: payload.budget_max ?? null,
+          deadline: payload.deadline || null,
+          notes: payload.notes?.trim() || '',
+          status: 'open'
+        })
+        .select('*')
+        .single();
+      if (error) throw error;
+      const created: PurchaseRequest = {
+        ...(data as PurchaseRequest),
+        qty: Number(data.qty) || qty,
+        buyer_nama: currentUser.value.nama_tampilan,
+        buyer_toko: currentUser.value.nama_toko_profesi || ''
+      };
+      purchaseRequests.value.unshift(created);
+      return { success: true, message: 'Permintaan beli berhasil dipublikasikan.', request: created };
+    } catch (err: unknown) {
+      const msg = mapSafeErrorMessage(err, 'Permintaan beli belum dapat disimpan.');
+      showToast(msg, 'error');
+      return { success: false, message: msg };
+    }
+  }
+
+  async function updatePurchaseRequestStatus(requestId: string, status: PurchaseRequestStatus): Promise<boolean> {
+    if (!currentUser.value || !isSupabaseConfigured || !supabase) return false;
+    try {
+      const { error } = await supabase
+        .from('purchase_requests')
+        .update({ status, updated_at: new Date().toISOString() })
+        .eq('id', requestId)
+        .eq('buyer_id', currentUser.value.id);
+      if (error) throw error;
+      const target = purchaseRequests.value.find((item) => item.id === requestId);
+      if (target) target.status = status;
+      return true;
+    } catch (err: unknown) {
+      showToast(mapSafeErrorMessage(err, 'Status permintaan beli belum dapat diperbarui.'), 'error');
+      return false;
+    }
+  }
+
+  return { success: false, message };
     }
 
     const cat = categories.value.find((c) => c.id === data.category_id);
     if (!cat || !cat.boleh_diposting) {
       showToast('Kategori barang ini dilarang diposting di platform TemuUsaha.');
-      return { success: false, message: 'Kategori terlarang.' };
+      // =========================================================================
+  // PERMINTAAN BELI 2-ARAH (PURCHASE_REQUESTS - BLUEPRINT v2.3)
+  // =========================================================================
+  async function loadPurchaseRequests(statusFilter: PurchaseRequestStatus | 'all' = 'open'): Promise<PurchaseRequest[]> {
+    if (!isSupabaseConfigured || !supabase) return purchaseRequests.value;
+    try {
+      let query = supabase
+        .from('purchase_requests')
+        .select('*, buyer:public_profiles!purchase_requests_buyer_id_fkey(nama_tampilan, nama_toko_profesi)')
+        .order('created_at', { ascending: false });
+      if (statusFilter !== 'all') {
+        query = query.eq('status', statusFilter);
+      }
+      const { data, error } = await query;
+      if (error) throw error;
+      purchaseRequests.value = (data || []).map((row: any) => ({
+        ...row,
+        qty: Number(row.qty) || 0,
+        budget_min: row.budget_min !== null && row.budget_min !== undefined ? Number(row.budget_min) : null,
+        budget_max: row.budget_max !== null && row.budget_max !== undefined ? Number(row.budget_max) : null,
+        buyer_nama: row.buyer?.nama_tampilan || 'Pembeli UMKM',
+        buyer_toko: row.buyer?.nama_toko_profesi || ''
+      })) as PurchaseRequest[];
+      return purchaseRequests.value;
+    } catch (err: unknown) {
+      showToast(mapSafeErrorMessage(err, 'Daftar permintaan beli belum dapat dimuat.'), 'error');
+      return purchaseRequests.value;
+    }
+  }
+
+  async function createPurchaseRequest(payload: {
+    title: string;
+    category: UnifiedCatalogCategory;
+    qty: number;
+    unit: string;
+    area: string;
+    budget_min?: number | null;
+    budget_max?: number | null;
+    deadline?: string | null;
+    notes?: string;
+  }): Promise<{ success: boolean; message: string; request?: PurchaseRequest }> {
+    if (!currentUser.value) {
+      return { success: false, message: 'Harap masuk terlebih dahulu untuk membuat permintaan beli.' };
+    }
+    const qty = Number(payload.qty);
+    if (!payload.title.trim() || !payload.area.trim() || !Number.isFinite(qty) || qty <= 0) {
+      return { success: false, message: 'Judul, area, dan jumlah permintaan harus diisi dengan benar.' };
+    }
+    if (!isSupabaseConfigured || !supabase) {
+      return { success: false, message: 'Layanan permintaan beli belum tersedia.' };
+    }
+    try {
+      const { data, error } = await supabase
+        .from('purchase_requests')
+        .insert({
+          buyer_id: currentUser.value.id,
+          title: payload.title.trim(),
+          category: payload.category,
+          qty,
+          unit: payload.unit.trim() || 'kg',
+          area: payload.area.trim(),
+          budget_min: payload.budget_min ?? null,
+          budget_max: payload.budget_max ?? null,
+          deadline: payload.deadline || null,
+          notes: payload.notes?.trim() || '',
+          status: 'open'
+        })
+        .select('*')
+        .single();
+      if (error) throw error;
+      const created: PurchaseRequest = {
+        ...(data as PurchaseRequest),
+        qty: Number(data.qty) || qty,
+        buyer_nama: currentUser.value.nama_tampilan,
+        buyer_toko: currentUser.value.nama_toko_profesi || ''
+      };
+      purchaseRequests.value.unshift(created);
+      return { success: true, message: 'Permintaan beli berhasil dipublikasikan.', request: created };
+    } catch (err: unknown) {
+      const msg = mapSafeErrorMessage(err, 'Permintaan beli belum dapat disimpan.');
+      showToast(msg, 'error');
+      return { success: false, message: msg };
+    }
+  }
+
+  async function updatePurchaseRequestStatus(requestId: string, status: PurchaseRequestStatus): Promise<boolean> {
+    if (!currentUser.value || !isSupabaseConfigured || !supabase) return false;
+    try {
+      const { error } = await supabase
+        .from('purchase_requests')
+        .update({ status, updated_at: new Date().toISOString() })
+        .eq('id', requestId)
+        .eq('buyer_id', currentUser.value.id);
+      if (error) throw error;
+      const target = purchaseRequests.value.find((item) => item.id === requestId);
+      if (target) target.status = status;
+      return true;
+    } catch (err: unknown) {
+      showToast(mapSafeErrorMessage(err, 'Status permintaan beli belum dapat diperbarui.'), 'error');
+      return false;
+    }
+  }
+
+  return { success: false, message: 'Kategori terlarang.' };
     }
 
     if (!data.foto_urls || data.foto_urls.length < 1 || data.foto_urls.length > 3) {
       showToast('Wajib melampirkan minimal 1 dan maksimal 3 foto barang.');
-      return { success: false, message: 'Foto harus 1-3.' };
+      // =========================================================================
+  // PERMINTAAN BELI 2-ARAH (PURCHASE_REQUESTS - BLUEPRINT v2.3)
+  // =========================================================================
+  async function loadPurchaseRequests(statusFilter: PurchaseRequestStatus | 'all' = 'open'): Promise<PurchaseRequest[]> {
+    if (!isSupabaseConfigured || !supabase) return purchaseRequests.value;
+    try {
+      let query = supabase
+        .from('purchase_requests')
+        .select('*, buyer:public_profiles!purchase_requests_buyer_id_fkey(nama_tampilan, nama_toko_profesi)')
+        .order('created_at', { ascending: false });
+      if (statusFilter !== 'all') {
+        query = query.eq('status', statusFilter);
+      }
+      const { data, error } = await query;
+      if (error) throw error;
+      purchaseRequests.value = (data || []).map((row: any) => ({
+        ...row,
+        qty: Number(row.qty) || 0,
+        budget_min: row.budget_min !== null && row.budget_min !== undefined ? Number(row.budget_min) : null,
+        budget_max: row.budget_max !== null && row.budget_max !== undefined ? Number(row.budget_max) : null,
+        buyer_nama: row.buyer?.nama_tampilan || 'Pembeli UMKM',
+        buyer_toko: row.buyer?.nama_toko_profesi || ''
+      })) as PurchaseRequest[];
+      return purchaseRequests.value;
+    } catch (err: unknown) {
+      showToast(mapSafeErrorMessage(err, 'Daftar permintaan beli belum dapat dimuat.'), 'error');
+      return purchaseRequests.value;
+    }
+  }
+
+  async function createPurchaseRequest(payload: {
+    title: string;
+    category: UnifiedCatalogCategory;
+    qty: number;
+    unit: string;
+    area: string;
+    budget_min?: number | null;
+    budget_max?: number | null;
+    deadline?: string | null;
+    notes?: string;
+  }): Promise<{ success: boolean; message: string; request?: PurchaseRequest }> {
+    if (!currentUser.value) {
+      return { success: false, message: 'Harap masuk terlebih dahulu untuk membuat permintaan beli.' };
+    }
+    const qty = Number(payload.qty);
+    if (!payload.title.trim() || !payload.area.trim() || !Number.isFinite(qty) || qty <= 0) {
+      return { success: false, message: 'Judul, area, dan jumlah permintaan harus diisi dengan benar.' };
+    }
+    if (!isSupabaseConfigured || !supabase) {
+      return { success: false, message: 'Layanan permintaan beli belum tersedia.' };
+    }
+    try {
+      const { data, error } = await supabase
+        .from('purchase_requests')
+        .insert({
+          buyer_id: currentUser.value.id,
+          title: payload.title.trim(),
+          category: payload.category,
+          qty,
+          unit: payload.unit.trim() || 'kg',
+          area: payload.area.trim(),
+          budget_min: payload.budget_min ?? null,
+          budget_max: payload.budget_max ?? null,
+          deadline: payload.deadline || null,
+          notes: payload.notes?.trim() || '',
+          status: 'open'
+        })
+        .select('*')
+        .single();
+      if (error) throw error;
+      const created: PurchaseRequest = {
+        ...(data as PurchaseRequest),
+        qty: Number(data.qty) || qty,
+        buyer_nama: currentUser.value.nama_tampilan,
+        buyer_toko: currentUser.value.nama_toko_profesi || ''
+      };
+      purchaseRequests.value.unshift(created);
+      return { success: true, message: 'Permintaan beli berhasil dipublikasikan.', request: created };
+    } catch (err: unknown) {
+      const msg = mapSafeErrorMessage(err, 'Permintaan beli belum dapat disimpan.');
+      showToast(msg, 'error');
+      return { success: false, message: msg };
+    }
+  }
+
+  async function updatePurchaseRequestStatus(requestId: string, status: PurchaseRequestStatus): Promise<boolean> {
+    if (!currentUser.value || !isSupabaseConfigured || !supabase) return false;
+    try {
+      const { error } = await supabase
+        .from('purchase_requests')
+        .update({ status, updated_at: new Date().toISOString() })
+        .eq('id', requestId)
+        .eq('buyer_id', currentUser.value.id);
+      if (error) throw error;
+      const target = purchaseRequests.value.find((item) => item.id === requestId);
+      if (target) target.status = status;
+      return true;
+    } catch (err: unknown) {
+      showToast(mapSafeErrorMessage(err, 'Status permintaan beli belum dapat diperbarui.'), 'error');
+      return false;
+    }
+  }
+
+  return { success: false, message: 'Foto harus 1-3.' };
     }
 
     if (isSupabaseConfigured && supabase) {
@@ -1049,7 +1889,110 @@ export function useWasteApp() {
         if ((activeCount || 0) >= activeLimit) {
           const message = `Batas listing aktif akun Anda adalah ${activeLimit}. Selesaikan transaksi terkonfirmasi untuk meningkatkan batas.`;
           showToast(message, 'error');
-          return { success: false, message };
+          // =========================================================================
+  // PERMINTAAN BELI 2-ARAH (PURCHASE_REQUESTS - BLUEPRINT v2.3)
+  // =========================================================================
+  async function loadPurchaseRequests(statusFilter: PurchaseRequestStatus | 'all' = 'open'): Promise<PurchaseRequest[]> {
+    if (!isSupabaseConfigured || !supabase) return purchaseRequests.value;
+    try {
+      let query = supabase
+        .from('purchase_requests')
+        .select('*, buyer:public_profiles!purchase_requests_buyer_id_fkey(nama_tampilan, nama_toko_profesi)')
+        .order('created_at', { ascending: false });
+      if (statusFilter !== 'all') {
+        query = query.eq('status', statusFilter);
+      }
+      const { data, error } = await query;
+      if (error) throw error;
+      purchaseRequests.value = (data || []).map((row: any) => ({
+        ...row,
+        qty: Number(row.qty) || 0,
+        budget_min: row.budget_min !== null && row.budget_min !== undefined ? Number(row.budget_min) : null,
+        budget_max: row.budget_max !== null && row.budget_max !== undefined ? Number(row.budget_max) : null,
+        buyer_nama: row.buyer?.nama_tampilan || 'Pembeli UMKM',
+        buyer_toko: row.buyer?.nama_toko_profesi || ''
+      })) as PurchaseRequest[];
+      return purchaseRequests.value;
+    } catch (err: unknown) {
+      showToast(mapSafeErrorMessage(err, 'Daftar permintaan beli belum dapat dimuat.'), 'error');
+      return purchaseRequests.value;
+    }
+  }
+
+  async function createPurchaseRequest(payload: {
+    title: string;
+    category: UnifiedCatalogCategory;
+    qty: number;
+    unit: string;
+    area: string;
+    budget_min?: number | null;
+    budget_max?: number | null;
+    deadline?: string | null;
+    notes?: string;
+  }): Promise<{ success: boolean; message: string; request?: PurchaseRequest }> {
+    if (!currentUser.value) {
+      return { success: false, message: 'Harap masuk terlebih dahulu untuk membuat permintaan beli.' };
+    }
+    const qty = Number(payload.qty);
+    if (!payload.title.trim() || !payload.area.trim() || !Number.isFinite(qty) || qty <= 0) {
+      return { success: false, message: 'Judul, area, dan jumlah permintaan harus diisi dengan benar.' };
+    }
+    if (!isSupabaseConfigured || !supabase) {
+      return { success: false, message: 'Layanan permintaan beli belum tersedia.' };
+    }
+    try {
+      const { data, error } = await supabase
+        .from('purchase_requests')
+        .insert({
+          buyer_id: currentUser.value.id,
+          title: payload.title.trim(),
+          category: payload.category,
+          qty,
+          unit: payload.unit.trim() || 'kg',
+          area: payload.area.trim(),
+          budget_min: payload.budget_min ?? null,
+          budget_max: payload.budget_max ?? null,
+          deadline: payload.deadline || null,
+          notes: payload.notes?.trim() || '',
+          status: 'open'
+        })
+        .select('*')
+        .single();
+      if (error) throw error;
+      const created: PurchaseRequest = {
+        ...(data as PurchaseRequest),
+        qty: Number(data.qty) || qty,
+        buyer_nama: currentUser.value.nama_tampilan,
+        buyer_toko: currentUser.value.nama_toko_profesi || ''
+      };
+      purchaseRequests.value.unshift(created);
+      return { success: true, message: 'Permintaan beli berhasil dipublikasikan.', request: created };
+    } catch (err: unknown) {
+      const msg = mapSafeErrorMessage(err, 'Permintaan beli belum dapat disimpan.');
+      showToast(msg, 'error');
+      return { success: false, message: msg };
+    }
+  }
+
+  async function updatePurchaseRequestStatus(requestId: string, status: PurchaseRequestStatus): Promise<boolean> {
+    if (!currentUser.value || !isSupabaseConfigured || !supabase) return false;
+    try {
+      const { error } = await supabase
+        .from('purchase_requests')
+        .update({ status, updated_at: new Date().toISOString() })
+        .eq('id', requestId)
+        .eq('buyer_id', currentUser.value.id);
+      if (error) throw error;
+      const target = purchaseRequests.value.find((item) => item.id === requestId);
+      if (target) target.status = status;
+      return true;
+    } catch (err: unknown) {
+      showToast(mapSafeErrorMessage(err, 'Status permintaan beli belum dapat diperbarui.'), 'error');
+      return false;
+    }
+  }
+
+  return { success: false, message };
         }
 
         // 2. Unggah foto ke bucket katalog publik.
@@ -1087,22 +2030,434 @@ export function useWasteApp() {
         if (insertErr) {
           const safeMsg = mapSafeErrorMessage(insertErr, 'Postingan belum dapat diunggah.');
           showToast(safeMsg, 'error');
-          return { success: false, message: safeMsg };
+          // =========================================================================
+  // PERMINTAAN BELI 2-ARAH (PURCHASE_REQUESTS - BLUEPRINT v2.3)
+  // =========================================================================
+  async function loadPurchaseRequests(statusFilter: PurchaseRequestStatus | 'all' = 'open'): Promise<PurchaseRequest[]> {
+    if (!isSupabaseConfigured || !supabase) return purchaseRequests.value;
+    try {
+      let query = supabase
+        .from('purchase_requests')
+        .select('*, buyer:public_profiles!purchase_requests_buyer_id_fkey(nama_tampilan, nama_toko_profesi)')
+        .order('created_at', { ascending: false });
+      if (statusFilter !== 'all') {
+        query = query.eq('status', statusFilter);
+      }
+      const { data, error } = await query;
+      if (error) throw error;
+      purchaseRequests.value = (data || []).map((row: any) => ({
+        ...row,
+        qty: Number(row.qty) || 0,
+        budget_min: row.budget_min !== null && row.budget_min !== undefined ? Number(row.budget_min) : null,
+        budget_max: row.budget_max !== null && row.budget_max !== undefined ? Number(row.budget_max) : null,
+        buyer_nama: row.buyer?.nama_tampilan || 'Pembeli UMKM',
+        buyer_toko: row.buyer?.nama_toko_profesi || ''
+      })) as PurchaseRequest[];
+      return purchaseRequests.value;
+    } catch (err: unknown) {
+      showToast(mapSafeErrorMessage(err, 'Daftar permintaan beli belum dapat dimuat.'), 'error');
+      return purchaseRequests.value;
+    }
+  }
+
+  async function createPurchaseRequest(payload: {
+    title: string;
+    category: UnifiedCatalogCategory;
+    qty: number;
+    unit: string;
+    area: string;
+    budget_min?: number | null;
+    budget_max?: number | null;
+    deadline?: string | null;
+    notes?: string;
+  }): Promise<{ success: boolean; message: string; request?: PurchaseRequest }> {
+    if (!currentUser.value) {
+      return { success: false, message: 'Harap masuk terlebih dahulu untuk membuat permintaan beli.' };
+    }
+    const qty = Number(payload.qty);
+    if (!payload.title.trim() || !payload.area.trim() || !Number.isFinite(qty) || qty <= 0) {
+      return { success: false, message: 'Judul, area, dan jumlah permintaan harus diisi dengan benar.' };
+    }
+    if (!isSupabaseConfigured || !supabase) {
+      return { success: false, message: 'Layanan permintaan beli belum tersedia.' };
+    }
+    try {
+      const { data, error } = await supabase
+        .from('purchase_requests')
+        .insert({
+          buyer_id: currentUser.value.id,
+          title: payload.title.trim(),
+          category: payload.category,
+          qty,
+          unit: payload.unit.trim() || 'kg',
+          area: payload.area.trim(),
+          budget_min: payload.budget_min ?? null,
+          budget_max: payload.budget_max ?? null,
+          deadline: payload.deadline || null,
+          notes: payload.notes?.trim() || '',
+          status: 'open'
+        })
+        .select('*')
+        .single();
+      if (error) throw error;
+      const created: PurchaseRequest = {
+        ...(data as PurchaseRequest),
+        qty: Number(data.qty) || qty,
+        buyer_nama: currentUser.value.nama_tampilan,
+        buyer_toko: currentUser.value.nama_toko_profesi || ''
+      };
+      purchaseRequests.value.unshift(created);
+      return { success: true, message: 'Permintaan beli berhasil dipublikasikan.', request: created };
+    } catch (err: unknown) {
+      const msg = mapSafeErrorMessage(err, 'Permintaan beli belum dapat disimpan.');
+      showToast(msg, 'error');
+      return { success: false, message: msg };
+    }
+  }
+
+  async function updatePurchaseRequestStatus(requestId: string, status: PurchaseRequestStatus): Promise<boolean> {
+    if (!currentUser.value || !isSupabaseConfigured || !supabase) return false;
+    try {
+      const { error } = await supabase
+        .from('purchase_requests')
+        .update({ status, updated_at: new Date().toISOString() })
+        .eq('id', requestId)
+        .eq('buyer_id', currentUser.value.id);
+      if (error) throw error;
+      const target = purchaseRequests.value.find((item) => item.id === requestId);
+      if (target) target.status = status;
+      return true;
+    } catch (err: unknown) {
+      showToast(mapSafeErrorMessage(err, 'Status permintaan beli belum dapat diperbarui.'), 'error');
+      return false;
+    }
+  }
+
+  return { success: false, message: safeMsg };
         }
 
         await fetchPublicListings();
         await fetchImpactMetrics();
         await fetchUserData(currentUser.value!.id);
-        return { success: true };
+        // =========================================================================
+  // PERMINTAAN BELI 2-ARAH (PURCHASE_REQUESTS - BLUEPRINT v2.3)
+  // =========================================================================
+  async function loadPurchaseRequests(statusFilter: PurchaseRequestStatus | 'all' = 'open'): Promise<PurchaseRequest[]> {
+    if (!isSupabaseConfigured || !supabase) return purchaseRequests.value;
+    try {
+      let query = supabase
+        .from('purchase_requests')
+        .select('*, buyer:public_profiles!purchase_requests_buyer_id_fkey(nama_tampilan, nama_toko_profesi)')
+        .order('created_at', { ascending: false });
+      if (statusFilter !== 'all') {
+        query = query.eq('status', statusFilter);
+      }
+      const { data, error } = await query;
+      if (error) throw error;
+      purchaseRequests.value = (data || []).map((row: any) => ({
+        ...row,
+        qty: Number(row.qty) || 0,
+        budget_min: row.budget_min !== null && row.budget_min !== undefined ? Number(row.budget_min) : null,
+        budget_max: row.budget_max !== null && row.budget_max !== undefined ? Number(row.budget_max) : null,
+        buyer_nama: row.buyer?.nama_tampilan || 'Pembeli UMKM',
+        buyer_toko: row.buyer?.nama_toko_profesi || ''
+      })) as PurchaseRequest[];
+      return purchaseRequests.value;
+    } catch (err: unknown) {
+      showToast(mapSafeErrorMessage(err, 'Daftar permintaan beli belum dapat dimuat.'), 'error');
+      return purchaseRequests.value;
+    }
+  }
+
+  async function createPurchaseRequest(payload: {
+    title: string;
+    category: UnifiedCatalogCategory;
+    qty: number;
+    unit: string;
+    area: string;
+    budget_min?: number | null;
+    budget_max?: number | null;
+    deadline?: string | null;
+    notes?: string;
+  }): Promise<{ success: boolean; message: string; request?: PurchaseRequest }> {
+    if (!currentUser.value) {
+      return { success: false, message: 'Harap masuk terlebih dahulu untuk membuat permintaan beli.' };
+    }
+    const qty = Number(payload.qty);
+    if (!payload.title.trim() || !payload.area.trim() || !Number.isFinite(qty) || qty <= 0) {
+      return { success: false, message: 'Judul, area, dan jumlah permintaan harus diisi dengan benar.' };
+    }
+    if (!isSupabaseConfigured || !supabase) {
+      return { success: false, message: 'Layanan permintaan beli belum tersedia.' };
+    }
+    try {
+      const { data, error } = await supabase
+        .from('purchase_requests')
+        .insert({
+          buyer_id: currentUser.value.id,
+          title: payload.title.trim(),
+          category: payload.category,
+          qty,
+          unit: payload.unit.trim() || 'kg',
+          area: payload.area.trim(),
+          budget_min: payload.budget_min ?? null,
+          budget_max: payload.budget_max ?? null,
+          deadline: payload.deadline || null,
+          notes: payload.notes?.trim() || '',
+          status: 'open'
+        })
+        .select('*')
+        .single();
+      if (error) throw error;
+      const created: PurchaseRequest = {
+        ...(data as PurchaseRequest),
+        qty: Number(data.qty) || qty,
+        buyer_nama: currentUser.value.nama_tampilan,
+        buyer_toko: currentUser.value.nama_toko_profesi || ''
+      };
+      purchaseRequests.value.unshift(created);
+      return { success: true, message: 'Permintaan beli berhasil dipublikasikan.', request: created };
+    } catch (err: unknown) {
+      const msg = mapSafeErrorMessage(err, 'Permintaan beli belum dapat disimpan.');
+      showToast(msg, 'error');
+      return { success: false, message: msg };
+    }
+  }
+
+  async function updatePurchaseRequestStatus(requestId: string, status: PurchaseRequestStatus): Promise<boolean> {
+    if (!currentUser.value || !isSupabaseConfigured || !supabase) return false;
+    try {
+      const { error } = await supabase
+        .from('purchase_requests')
+        .update({ status, updated_at: new Date().toISOString() })
+        .eq('id', requestId)
+        .eq('buyer_id', currentUser.value.id);
+      if (error) throw error;
+      const target = purchaseRequests.value.find((item) => item.id === requestId);
+      if (target) target.status = status;
+      return true;
+    } catch (err: unknown) {
+      showToast(mapSafeErrorMessage(err, 'Status permintaan beli belum dapat diperbarui.'), 'error');
+      return false;
+    }
+  }
+
+  return { success: true };
       } catch (err: any) {
         const safeMsg = mapSafeErrorMessage(err, 'Postingan belum dapat diunggah.');
         showToast(safeMsg, 'error');
-        return { success: false, message: safeMsg };
+        // =========================================================================
+  // PERMINTAAN BELI 2-ARAH (PURCHASE_REQUESTS - BLUEPRINT v2.3)
+  // =========================================================================
+  async function loadPurchaseRequests(statusFilter: PurchaseRequestStatus | 'all' = 'open'): Promise<PurchaseRequest[]> {
+    if (!isSupabaseConfigured || !supabase) return purchaseRequests.value;
+    try {
+      let query = supabase
+        .from('purchase_requests')
+        .select('*, buyer:public_profiles!purchase_requests_buyer_id_fkey(nama_tampilan, nama_toko_profesi)')
+        .order('created_at', { ascending: false });
+      if (statusFilter !== 'all') {
+        query = query.eq('status', statusFilter);
+      }
+      const { data, error } = await query;
+      if (error) throw error;
+      purchaseRequests.value = (data || []).map((row: any) => ({
+        ...row,
+        qty: Number(row.qty) || 0,
+        budget_min: row.budget_min !== null && row.budget_min !== undefined ? Number(row.budget_min) : null,
+        budget_max: row.budget_max !== null && row.budget_max !== undefined ? Number(row.budget_max) : null,
+        buyer_nama: row.buyer?.nama_tampilan || 'Pembeli UMKM',
+        buyer_toko: row.buyer?.nama_toko_profesi || ''
+      })) as PurchaseRequest[];
+      return purchaseRequests.value;
+    } catch (err: unknown) {
+      showToast(mapSafeErrorMessage(err, 'Daftar permintaan beli belum dapat dimuat.'), 'error');
+      return purchaseRequests.value;
+    }
+  }
+
+  async function createPurchaseRequest(payload: {
+    title: string;
+    category: UnifiedCatalogCategory;
+    qty: number;
+    unit: string;
+    area: string;
+    budget_min?: number | null;
+    budget_max?: number | null;
+    deadline?: string | null;
+    notes?: string;
+  }): Promise<{ success: boolean; message: string; request?: PurchaseRequest }> {
+    if (!currentUser.value) {
+      return { success: false, message: 'Harap masuk terlebih dahulu untuk membuat permintaan beli.' };
+    }
+    const qty = Number(payload.qty);
+    if (!payload.title.trim() || !payload.area.trim() || !Number.isFinite(qty) || qty <= 0) {
+      return { success: false, message: 'Judul, area, dan jumlah permintaan harus diisi dengan benar.' };
+    }
+    if (!isSupabaseConfigured || !supabase) {
+      return { success: false, message: 'Layanan permintaan beli belum tersedia.' };
+    }
+    try {
+      const { data, error } = await supabase
+        .from('purchase_requests')
+        .insert({
+          buyer_id: currentUser.value.id,
+          title: payload.title.trim(),
+          category: payload.category,
+          qty,
+          unit: payload.unit.trim() || 'kg',
+          area: payload.area.trim(),
+          budget_min: payload.budget_min ?? null,
+          budget_max: payload.budget_max ?? null,
+          deadline: payload.deadline || null,
+          notes: payload.notes?.trim() || '',
+          status: 'open'
+        })
+        .select('*')
+        .single();
+      if (error) throw error;
+      const created: PurchaseRequest = {
+        ...(data as PurchaseRequest),
+        qty: Number(data.qty) || qty,
+        buyer_nama: currentUser.value.nama_tampilan,
+        buyer_toko: currentUser.value.nama_toko_profesi || ''
+      };
+      purchaseRequests.value.unshift(created);
+      return { success: true, message: 'Permintaan beli berhasil dipublikasikan.', request: created };
+    } catch (err: unknown) {
+      const msg = mapSafeErrorMessage(err, 'Permintaan beli belum dapat disimpan.');
+      showToast(msg, 'error');
+      return { success: false, message: msg };
+    }
+  }
+
+  async function updatePurchaseRequestStatus(requestId: string, status: PurchaseRequestStatus): Promise<boolean> {
+    if (!currentUser.value || !isSupabaseConfigured || !supabase) return false;
+    try {
+      const { error } = await supabase
+        .from('purchase_requests')
+        .update({ status, updated_at: new Date().toISOString() })
+        .eq('id', requestId)
+        .eq('buyer_id', currentUser.value.id);
+      if (error) throw error;
+      const target = purchaseRequests.value.find((item) => item.id === requestId);
+      if (target) target.status = status;
+      return true;
+    } catch (err: unknown) {
+      showToast(mapSafeErrorMessage(err, 'Status permintaan beli belum dapat diperbarui.'), 'error');
+      return false;
+    }
+  }
+
+  return { success: false, message: safeMsg };
       }
     }
 
     // Konfigurasi Supabase wajib tersedia untuk menyimpan postingan.
-    return { success: false, message: 'Layanan katalog belum tersedia. Silakan coba lagi nanti.' };
+    // =========================================================================
+  // PERMINTAAN BELI 2-ARAH (PURCHASE_REQUESTS - BLUEPRINT v2.3)
+  // =========================================================================
+  async function loadPurchaseRequests(statusFilter: PurchaseRequestStatus | 'all' = 'open'): Promise<PurchaseRequest[]> {
+    if (!isSupabaseConfigured || !supabase) return purchaseRequests.value;
+    try {
+      let query = supabase
+        .from('purchase_requests')
+        .select('*, buyer:public_profiles!purchase_requests_buyer_id_fkey(nama_tampilan, nama_toko_profesi)')
+        .order('created_at', { ascending: false });
+      if (statusFilter !== 'all') {
+        query = query.eq('status', statusFilter);
+      }
+      const { data, error } = await query;
+      if (error) throw error;
+      purchaseRequests.value = (data || []).map((row: any) => ({
+        ...row,
+        qty: Number(row.qty) || 0,
+        budget_min: row.budget_min !== null && row.budget_min !== undefined ? Number(row.budget_min) : null,
+        budget_max: row.budget_max !== null && row.budget_max !== undefined ? Number(row.budget_max) : null,
+        buyer_nama: row.buyer?.nama_tampilan || 'Pembeli UMKM',
+        buyer_toko: row.buyer?.nama_toko_profesi || ''
+      })) as PurchaseRequest[];
+      return purchaseRequests.value;
+    } catch (err: unknown) {
+      showToast(mapSafeErrorMessage(err, 'Daftar permintaan beli belum dapat dimuat.'), 'error');
+      return purchaseRequests.value;
+    }
+  }
+
+  async function createPurchaseRequest(payload: {
+    title: string;
+    category: UnifiedCatalogCategory;
+    qty: number;
+    unit: string;
+    area: string;
+    budget_min?: number | null;
+    budget_max?: number | null;
+    deadline?: string | null;
+    notes?: string;
+  }): Promise<{ success: boolean; message: string; request?: PurchaseRequest }> {
+    if (!currentUser.value) {
+      return { success: false, message: 'Harap masuk terlebih dahulu untuk membuat permintaan beli.' };
+    }
+    const qty = Number(payload.qty);
+    if (!payload.title.trim() || !payload.area.trim() || !Number.isFinite(qty) || qty <= 0) {
+      return { success: false, message: 'Judul, area, dan jumlah permintaan harus diisi dengan benar.' };
+    }
+    if (!isSupabaseConfigured || !supabase) {
+      return { success: false, message: 'Layanan permintaan beli belum tersedia.' };
+    }
+    try {
+      const { data, error } = await supabase
+        .from('purchase_requests')
+        .insert({
+          buyer_id: currentUser.value.id,
+          title: payload.title.trim(),
+          category: payload.category,
+          qty,
+          unit: payload.unit.trim() || 'kg',
+          area: payload.area.trim(),
+          budget_min: payload.budget_min ?? null,
+          budget_max: payload.budget_max ?? null,
+          deadline: payload.deadline || null,
+          notes: payload.notes?.trim() || '',
+          status: 'open'
+        })
+        .select('*')
+        .single();
+      if (error) throw error;
+      const created: PurchaseRequest = {
+        ...(data as PurchaseRequest),
+        qty: Number(data.qty) || qty,
+        buyer_nama: currentUser.value.nama_tampilan,
+        buyer_toko: currentUser.value.nama_toko_profesi || ''
+      };
+      purchaseRequests.value.unshift(created);
+      return { success: true, message: 'Permintaan beli berhasil dipublikasikan.', request: created };
+    } catch (err: unknown) {
+      const msg = mapSafeErrorMessage(err, 'Permintaan beli belum dapat disimpan.');
+      showToast(msg, 'error');
+      return { success: false, message: msg };
+    }
+  }
+
+  async function updatePurchaseRequestStatus(requestId: string, status: PurchaseRequestStatus): Promise<boolean> {
+    if (!currentUser.value || !isSupabaseConfigured || !supabase) return false;
+    try {
+      const { error } = await supabase
+        .from('purchase_requests')
+        .update({ status, updated_at: new Date().toISOString() })
+        .eq('id', requestId)
+        .eq('buyer_id', currentUser.value.id);
+      if (error) throw error;
+      const target = purchaseRequests.value.find((item) => item.id === requestId);
+      if (target) target.status = status;
+      return true;
+    } catch (err: unknown) {
+      showToast(mapSafeErrorMessage(err, 'Status permintaan beli belum dapat diperbarui.'), 'error');
+      return false;
+    }
+  }
+
+  return { success: false, message: 'Layanan katalog belum tersedia. Silakan coba lagi nanti.' };
   }
 
   async function updateListing(
@@ -1145,22 +2500,434 @@ export function useWasteApp() {
         payload: { listing, jumlah: requestedQty }
       })
     ) {
-      return { success: false };
+      // =========================================================================
+  // PERMINTAAN BELI 2-ARAH (PURCHASE_REQUESTS - BLUEPRINT v2.3)
+  // =========================================================================
+  async function loadPurchaseRequests(statusFilter: PurchaseRequestStatus | 'all' = 'open'): Promise<PurchaseRequest[]> {
+    if (!isSupabaseConfigured || !supabase) return purchaseRequests.value;
+    try {
+      let query = supabase
+        .from('purchase_requests')
+        .select('*, buyer:public_profiles!purchase_requests_buyer_id_fkey(nama_tampilan, nama_toko_profesi)')
+        .order('created_at', { ascending: false });
+      if (statusFilter !== 'all') {
+        query = query.eq('status', statusFilter);
+      }
+      const { data, error } = await query;
+      if (error) throw error;
+      purchaseRequests.value = (data || []).map((row: any) => ({
+        ...row,
+        qty: Number(row.qty) || 0,
+        budget_min: row.budget_min !== null && row.budget_min !== undefined ? Number(row.budget_min) : null,
+        budget_max: row.budget_max !== null && row.budget_max !== undefined ? Number(row.budget_max) : null,
+        buyer_nama: row.buyer?.nama_tampilan || 'Pembeli UMKM',
+        buyer_toko: row.buyer?.nama_toko_profesi || ''
+      })) as PurchaseRequest[];
+      return purchaseRequests.value;
+    } catch (err: unknown) {
+      showToast(mapSafeErrorMessage(err, 'Daftar permintaan beli belum dapat dimuat.'), 'error');
+      return purchaseRequests.value;
+    }
+  }
+
+  async function createPurchaseRequest(payload: {
+    title: string;
+    category: UnifiedCatalogCategory;
+    qty: number;
+    unit: string;
+    area: string;
+    budget_min?: number | null;
+    budget_max?: number | null;
+    deadline?: string | null;
+    notes?: string;
+  }): Promise<{ success: boolean; message: string; request?: PurchaseRequest }> {
+    if (!currentUser.value) {
+      return { success: false, message: 'Harap masuk terlebih dahulu untuk membuat permintaan beli.' };
+    }
+    const qty = Number(payload.qty);
+    if (!payload.title.trim() || !payload.area.trim() || !Number.isFinite(qty) || qty <= 0) {
+      return { success: false, message: 'Judul, area, dan jumlah permintaan harus diisi dengan benar.' };
+    }
+    if (!isSupabaseConfigured || !supabase) {
+      return { success: false, message: 'Layanan permintaan beli belum tersedia.' };
+    }
+    try {
+      const { data, error } = await supabase
+        .from('purchase_requests')
+        .insert({
+          buyer_id: currentUser.value.id,
+          title: payload.title.trim(),
+          category: payload.category,
+          qty,
+          unit: payload.unit.trim() || 'kg',
+          area: payload.area.trim(),
+          budget_min: payload.budget_min ?? null,
+          budget_max: payload.budget_max ?? null,
+          deadline: payload.deadline || null,
+          notes: payload.notes?.trim() || '',
+          status: 'open'
+        })
+        .select('*')
+        .single();
+      if (error) throw error;
+      const created: PurchaseRequest = {
+        ...(data as PurchaseRequest),
+        qty: Number(data.qty) || qty,
+        buyer_nama: currentUser.value.nama_tampilan,
+        buyer_toko: currentUser.value.nama_toko_profesi || ''
+      };
+      purchaseRequests.value.unshift(created);
+      return { success: true, message: 'Permintaan beli berhasil dipublikasikan.', request: created };
+    } catch (err: unknown) {
+      const msg = mapSafeErrorMessage(err, 'Permintaan beli belum dapat disimpan.');
+      showToast(msg, 'error');
+      return { success: false, message: msg };
+    }
+  }
+
+  async function updatePurchaseRequestStatus(requestId: string, status: PurchaseRequestStatus): Promise<boolean> {
+    if (!currentUser.value || !isSupabaseConfigured || !supabase) return false;
+    try {
+      const { error } = await supabase
+        .from('purchase_requests')
+        .update({ status, updated_at: new Date().toISOString() })
+        .eq('id', requestId)
+        .eq('buyer_id', currentUser.value.id);
+      if (error) throw error;
+      const target = purchaseRequests.value.find((item) => item.id === requestId);
+      if (target) target.status = status;
+      return true;
+    } catch (err: unknown) {
+      showToast(mapSafeErrorMessage(err, 'Status permintaan beli belum dapat diperbarui.'), 'error');
+      return false;
+    }
+  }
+
+  return { success: false };
     }
 
     if (currentUser.value?.id === listing.user_id) {
       showToast('Ini adalah postingan Anda sendiri.');
-      return { success: false };
+      // =========================================================================
+  // PERMINTAAN BELI 2-ARAH (PURCHASE_REQUESTS - BLUEPRINT v2.3)
+  // =========================================================================
+  async function loadPurchaseRequests(statusFilter: PurchaseRequestStatus | 'all' = 'open'): Promise<PurchaseRequest[]> {
+    if (!isSupabaseConfigured || !supabase) return purchaseRequests.value;
+    try {
+      let query = supabase
+        .from('purchase_requests')
+        .select('*, buyer:public_profiles!purchase_requests_buyer_id_fkey(nama_tampilan, nama_toko_profesi)')
+        .order('created_at', { ascending: false });
+      if (statusFilter !== 'all') {
+        query = query.eq('status', statusFilter);
+      }
+      const { data, error } = await query;
+      if (error) throw error;
+      purchaseRequests.value = (data || []).map((row: any) => ({
+        ...row,
+        qty: Number(row.qty) || 0,
+        budget_min: row.budget_min !== null && row.budget_min !== undefined ? Number(row.budget_min) : null,
+        budget_max: row.budget_max !== null && row.budget_max !== undefined ? Number(row.budget_max) : null,
+        buyer_nama: row.buyer?.nama_tampilan || 'Pembeli UMKM',
+        buyer_toko: row.buyer?.nama_toko_profesi || ''
+      })) as PurchaseRequest[];
+      return purchaseRequests.value;
+    } catch (err: unknown) {
+      showToast(mapSafeErrorMessage(err, 'Daftar permintaan beli belum dapat dimuat.'), 'error');
+      return purchaseRequests.value;
+    }
+  }
+
+  async function createPurchaseRequest(payload: {
+    title: string;
+    category: UnifiedCatalogCategory;
+    qty: number;
+    unit: string;
+    area: string;
+    budget_min?: number | null;
+    budget_max?: number | null;
+    deadline?: string | null;
+    notes?: string;
+  }): Promise<{ success: boolean; message: string; request?: PurchaseRequest }> {
+    if (!currentUser.value) {
+      return { success: false, message: 'Harap masuk terlebih dahulu untuk membuat permintaan beli.' };
+    }
+    const qty = Number(payload.qty);
+    if (!payload.title.trim() || !payload.area.trim() || !Number.isFinite(qty) || qty <= 0) {
+      return { success: false, message: 'Judul, area, dan jumlah permintaan harus diisi dengan benar.' };
+    }
+    if (!isSupabaseConfigured || !supabase) {
+      return { success: false, message: 'Layanan permintaan beli belum tersedia.' };
+    }
+    try {
+      const { data, error } = await supabase
+        .from('purchase_requests')
+        .insert({
+          buyer_id: currentUser.value.id,
+          title: payload.title.trim(),
+          category: payload.category,
+          qty,
+          unit: payload.unit.trim() || 'kg',
+          area: payload.area.trim(),
+          budget_min: payload.budget_min ?? null,
+          budget_max: payload.budget_max ?? null,
+          deadline: payload.deadline || null,
+          notes: payload.notes?.trim() || '',
+          status: 'open'
+        })
+        .select('*')
+        .single();
+      if (error) throw error;
+      const created: PurchaseRequest = {
+        ...(data as PurchaseRequest),
+        qty: Number(data.qty) || qty,
+        buyer_nama: currentUser.value.nama_tampilan,
+        buyer_toko: currentUser.value.nama_toko_profesi || ''
+      };
+      purchaseRequests.value.unshift(created);
+      return { success: true, message: 'Permintaan beli berhasil dipublikasikan.', request: created };
+    } catch (err: unknown) {
+      const msg = mapSafeErrorMessage(err, 'Permintaan beli belum dapat disimpan.');
+      showToast(msg, 'error');
+      return { success: false, message: msg };
+    }
+  }
+
+  async function updatePurchaseRequestStatus(requestId: string, status: PurchaseRequestStatus): Promise<boolean> {
+    if (!currentUser.value || !isSupabaseConfigured || !supabase) return false;
+    try {
+      const { error } = await supabase
+        .from('purchase_requests')
+        .update({ status, updated_at: new Date().toISOString() })
+        .eq('id', requestId)
+        .eq('buyer_id', currentUser.value.id);
+      if (error) throw error;
+      const target = purchaseRequests.value.find((item) => item.id === requestId);
+      if (target) target.status = status;
+      return true;
+    } catch (err: unknown) {
+      showToast(mapSafeErrorMessage(err, 'Status permintaan beli belum dapat diperbarui.'), 'error');
+      return false;
+    }
+  }
+
+  return { success: false };
     }
     if (!Number.isFinite(requestedQty) || requestedQty <= 0 || requestedQty > listing.stok) {
       showToast(`Jumlah harus lebih dari 0 dan tidak melebihi stok ${listing.stok} ${listing.satuan}.`, 'error');
-      return { success: false };
+      // =========================================================================
+  // PERMINTAAN BELI 2-ARAH (PURCHASE_REQUESTS - BLUEPRINT v2.3)
+  // =========================================================================
+  async function loadPurchaseRequests(statusFilter: PurchaseRequestStatus | 'all' = 'open'): Promise<PurchaseRequest[]> {
+    if (!isSupabaseConfigured || !supabase) return purchaseRequests.value;
+    try {
+      let query = supabase
+        .from('purchase_requests')
+        .select('*, buyer:public_profiles!purchase_requests_buyer_id_fkey(nama_tampilan, nama_toko_profesi)')
+        .order('created_at', { ascending: false });
+      if (statusFilter !== 'all') {
+        query = query.eq('status', statusFilter);
+      }
+      const { data, error } = await query;
+      if (error) throw error;
+      purchaseRequests.value = (data || []).map((row: any) => ({
+        ...row,
+        qty: Number(row.qty) || 0,
+        budget_min: row.budget_min !== null && row.budget_min !== undefined ? Number(row.budget_min) : null,
+        budget_max: row.budget_max !== null && row.budget_max !== undefined ? Number(row.budget_max) : null,
+        buyer_nama: row.buyer?.nama_tampilan || 'Pembeli UMKM',
+        buyer_toko: row.buyer?.nama_toko_profesi || ''
+      })) as PurchaseRequest[];
+      return purchaseRequests.value;
+    } catch (err: unknown) {
+      showToast(mapSafeErrorMessage(err, 'Daftar permintaan beli belum dapat dimuat.'), 'error');
+      return purchaseRequests.value;
+    }
+  }
+
+  async function createPurchaseRequest(payload: {
+    title: string;
+    category: UnifiedCatalogCategory;
+    qty: number;
+    unit: string;
+    area: string;
+    budget_min?: number | null;
+    budget_max?: number | null;
+    deadline?: string | null;
+    notes?: string;
+  }): Promise<{ success: boolean; message: string; request?: PurchaseRequest }> {
+    if (!currentUser.value) {
+      return { success: false, message: 'Harap masuk terlebih dahulu untuk membuat permintaan beli.' };
+    }
+    const qty = Number(payload.qty);
+    if (!payload.title.trim() || !payload.area.trim() || !Number.isFinite(qty) || qty <= 0) {
+      return { success: false, message: 'Judul, area, dan jumlah permintaan harus diisi dengan benar.' };
+    }
+    if (!isSupabaseConfigured || !supabase) {
+      return { success: false, message: 'Layanan permintaan beli belum tersedia.' };
+    }
+    try {
+      const { data, error } = await supabase
+        .from('purchase_requests')
+        .insert({
+          buyer_id: currentUser.value.id,
+          title: payload.title.trim(),
+          category: payload.category,
+          qty,
+          unit: payload.unit.trim() || 'kg',
+          area: payload.area.trim(),
+          budget_min: payload.budget_min ?? null,
+          budget_max: payload.budget_max ?? null,
+          deadline: payload.deadline || null,
+          notes: payload.notes?.trim() || '',
+          status: 'open'
+        })
+        .select('*')
+        .single();
+      if (error) throw error;
+      const created: PurchaseRequest = {
+        ...(data as PurchaseRequest),
+        qty: Number(data.qty) || qty,
+        buyer_nama: currentUser.value.nama_tampilan,
+        buyer_toko: currentUser.value.nama_toko_profesi || ''
+      };
+      purchaseRequests.value.unshift(created);
+      return { success: true, message: 'Permintaan beli berhasil dipublikasikan.', request: created };
+    } catch (err: unknown) {
+      const msg = mapSafeErrorMessage(err, 'Permintaan beli belum dapat disimpan.');
+      showToast(msg, 'error');
+      return { success: false, message: msg };
+    }
+  }
+
+  async function updatePurchaseRequestStatus(requestId: string, status: PurchaseRequestStatus): Promise<boolean> {
+    if (!currentUser.value || !isSupabaseConfigured || !supabase) return false;
+    try {
+      const { error } = await supabase
+        .from('purchase_requests')
+        .update({ status, updated_at: new Date().toISOString() })
+        .eq('id', requestId)
+        .eq('buyer_id', currentUser.value.id);
+      if (error) throw error;
+      const target = purchaseRequests.value.find((item) => item.id === requestId);
+      if (target) target.status = status;
+      return true;
+    } catch (err: unknown) {
+      showToast(mapSafeErrorMessage(err, 'Status permintaan beli belum dapat diperbarui.'), 'error');
+      return false;
+    }
+  }
+
+  return { success: false };
     }
 
     const waWindow = window.open('about:blank', '_blank');
     if (!waWindow) {
       showToast('Izinkan pop-up untuk membuka WhatsApp dan mencatat kontak.', 'error');
-      return { success: false };
+      // =========================================================================
+  // PERMINTAAN BELI 2-ARAH (PURCHASE_REQUESTS - BLUEPRINT v2.3)
+  // =========================================================================
+  async function loadPurchaseRequests(statusFilter: PurchaseRequestStatus | 'all' = 'open'): Promise<PurchaseRequest[]> {
+    if (!isSupabaseConfigured || !supabase) return purchaseRequests.value;
+    try {
+      let query = supabase
+        .from('purchase_requests')
+        .select('*, buyer:public_profiles!purchase_requests_buyer_id_fkey(nama_tampilan, nama_toko_profesi)')
+        .order('created_at', { ascending: false });
+      if (statusFilter !== 'all') {
+        query = query.eq('status', statusFilter);
+      }
+      const { data, error } = await query;
+      if (error) throw error;
+      purchaseRequests.value = (data || []).map((row: any) => ({
+        ...row,
+        qty: Number(row.qty) || 0,
+        budget_min: row.budget_min !== null && row.budget_min !== undefined ? Number(row.budget_min) : null,
+        budget_max: row.budget_max !== null && row.budget_max !== undefined ? Number(row.budget_max) : null,
+        buyer_nama: row.buyer?.nama_tampilan || 'Pembeli UMKM',
+        buyer_toko: row.buyer?.nama_toko_profesi || ''
+      })) as PurchaseRequest[];
+      return purchaseRequests.value;
+    } catch (err: unknown) {
+      showToast(mapSafeErrorMessage(err, 'Daftar permintaan beli belum dapat dimuat.'), 'error');
+      return purchaseRequests.value;
+    }
+  }
+
+  async function createPurchaseRequest(payload: {
+    title: string;
+    category: UnifiedCatalogCategory;
+    qty: number;
+    unit: string;
+    area: string;
+    budget_min?: number | null;
+    budget_max?: number | null;
+    deadline?: string | null;
+    notes?: string;
+  }): Promise<{ success: boolean; message: string; request?: PurchaseRequest }> {
+    if (!currentUser.value) {
+      return { success: false, message: 'Harap masuk terlebih dahulu untuk membuat permintaan beli.' };
+    }
+    const qty = Number(payload.qty);
+    if (!payload.title.trim() || !payload.area.trim() || !Number.isFinite(qty) || qty <= 0) {
+      return { success: false, message: 'Judul, area, dan jumlah permintaan harus diisi dengan benar.' };
+    }
+    if (!isSupabaseConfigured || !supabase) {
+      return { success: false, message: 'Layanan permintaan beli belum tersedia.' };
+    }
+    try {
+      const { data, error } = await supabase
+        .from('purchase_requests')
+        .insert({
+          buyer_id: currentUser.value.id,
+          title: payload.title.trim(),
+          category: payload.category,
+          qty,
+          unit: payload.unit.trim() || 'kg',
+          area: payload.area.trim(),
+          budget_min: payload.budget_min ?? null,
+          budget_max: payload.budget_max ?? null,
+          deadline: payload.deadline || null,
+          notes: payload.notes?.trim() || '',
+          status: 'open'
+        })
+        .select('*')
+        .single();
+      if (error) throw error;
+      const created: PurchaseRequest = {
+        ...(data as PurchaseRequest),
+        qty: Number(data.qty) || qty,
+        buyer_nama: currentUser.value.nama_tampilan,
+        buyer_toko: currentUser.value.nama_toko_profesi || ''
+      };
+      purchaseRequests.value.unshift(created);
+      return { success: true, message: 'Permintaan beli berhasil dipublikasikan.', request: created };
+    } catch (err: unknown) {
+      const msg = mapSafeErrorMessage(err, 'Permintaan beli belum dapat disimpan.');
+      showToast(msg, 'error');
+      return { success: false, message: msg };
+    }
+  }
+
+  async function updatePurchaseRequestStatus(requestId: string, status: PurchaseRequestStatus): Promise<boolean> {
+    if (!currentUser.value || !isSupabaseConfigured || !supabase) return false;
+    try {
+      const { error } = await supabase
+        .from('purchase_requests')
+        .update({ status, updated_at: new Date().toISOString() })
+        .eq('id', requestId)
+        .eq('buyer_id', currentUser.value.id);
+      if (error) throw error;
+      const target = purchaseRequests.value.find((item) => item.id === requestId);
+      if (target) target.status = status;
+      return true;
+    } catch (err: unknown) {
+      showToast(mapSafeErrorMessage(err, 'Status permintaan beli belum dapat diperbarui.'), 'error');
+      return false;
+    }
+  }
+
+  return { success: false };
     }
 
     let alamatPresisi: string | undefined;
@@ -1178,7 +2945,110 @@ export function useWasteApp() {
       if ((seekerActiveDeals || 0) >= 5) {
         waWindow.close();
         showToast('Batas Transaksi Berjalan: Anda telah memiliki 5 transaksi aktif yang belum diselesaikan.');
-        return { success: false };
+        // =========================================================================
+  // PERMINTAAN BELI 2-ARAH (PURCHASE_REQUESTS - BLUEPRINT v2.3)
+  // =========================================================================
+  async function loadPurchaseRequests(statusFilter: PurchaseRequestStatus | 'all' = 'open'): Promise<PurchaseRequest[]> {
+    if (!isSupabaseConfigured || !supabase) return purchaseRequests.value;
+    try {
+      let query = supabase
+        .from('purchase_requests')
+        .select('*, buyer:public_profiles!purchase_requests_buyer_id_fkey(nama_tampilan, nama_toko_profesi)')
+        .order('created_at', { ascending: false });
+      if (statusFilter !== 'all') {
+        query = query.eq('status', statusFilter);
+      }
+      const { data, error } = await query;
+      if (error) throw error;
+      purchaseRequests.value = (data || []).map((row: any) => ({
+        ...row,
+        qty: Number(row.qty) || 0,
+        budget_min: row.budget_min !== null && row.budget_min !== undefined ? Number(row.budget_min) : null,
+        budget_max: row.budget_max !== null && row.budget_max !== undefined ? Number(row.budget_max) : null,
+        buyer_nama: row.buyer?.nama_tampilan || 'Pembeli UMKM',
+        buyer_toko: row.buyer?.nama_toko_profesi || ''
+      })) as PurchaseRequest[];
+      return purchaseRequests.value;
+    } catch (err: unknown) {
+      showToast(mapSafeErrorMessage(err, 'Daftar permintaan beli belum dapat dimuat.'), 'error');
+      return purchaseRequests.value;
+    }
+  }
+
+  async function createPurchaseRequest(payload: {
+    title: string;
+    category: UnifiedCatalogCategory;
+    qty: number;
+    unit: string;
+    area: string;
+    budget_min?: number | null;
+    budget_max?: number | null;
+    deadline?: string | null;
+    notes?: string;
+  }): Promise<{ success: boolean; message: string; request?: PurchaseRequest }> {
+    if (!currentUser.value) {
+      return { success: false, message: 'Harap masuk terlebih dahulu untuk membuat permintaan beli.' };
+    }
+    const qty = Number(payload.qty);
+    if (!payload.title.trim() || !payload.area.trim() || !Number.isFinite(qty) || qty <= 0) {
+      return { success: false, message: 'Judul, area, dan jumlah permintaan harus diisi dengan benar.' };
+    }
+    if (!isSupabaseConfigured || !supabase) {
+      return { success: false, message: 'Layanan permintaan beli belum tersedia.' };
+    }
+    try {
+      const { data, error } = await supabase
+        .from('purchase_requests')
+        .insert({
+          buyer_id: currentUser.value.id,
+          title: payload.title.trim(),
+          category: payload.category,
+          qty,
+          unit: payload.unit.trim() || 'kg',
+          area: payload.area.trim(),
+          budget_min: payload.budget_min ?? null,
+          budget_max: payload.budget_max ?? null,
+          deadline: payload.deadline || null,
+          notes: payload.notes?.trim() || '',
+          status: 'open'
+        })
+        .select('*')
+        .single();
+      if (error) throw error;
+      const created: PurchaseRequest = {
+        ...(data as PurchaseRequest),
+        qty: Number(data.qty) || qty,
+        buyer_nama: currentUser.value.nama_tampilan,
+        buyer_toko: currentUser.value.nama_toko_profesi || ''
+      };
+      purchaseRequests.value.unshift(created);
+      return { success: true, message: 'Permintaan beli berhasil dipublikasikan.', request: created };
+    } catch (err: unknown) {
+      const msg = mapSafeErrorMessage(err, 'Permintaan beli belum dapat disimpan.');
+      showToast(msg, 'error');
+      return { success: false, message: msg };
+    }
+  }
+
+  async function updatePurchaseRequestStatus(requestId: string, status: PurchaseRequestStatus): Promise<boolean> {
+    if (!currentUser.value || !isSupabaseConfigured || !supabase) return false;
+    try {
+      const { error } = await supabase
+        .from('purchase_requests')
+        .update({ status, updated_at: new Date().toISOString() })
+        .eq('id', requestId)
+        .eq('buyer_id', currentUser.value.id);
+      if (error) throw error;
+      const target = purchaseRequests.value.find((item) => item.id === requestId);
+      if (target) target.status = status;
+      return true;
+    } catch (err: unknown) {
+      showToast(mapSafeErrorMessage(err, 'Status permintaan beli belum dapat diperbarui.'), 'error');
+      return false;
+    }
+  }
+
+  return { success: false };
       }
 
       // 2. Buat deal jika belum ada
@@ -1201,7 +3071,110 @@ export function useWasteApp() {
         if (dealErr) {
           waWindow.close();
           showToast(mapSafeErrorMessage(dealErr, 'Transaksi belum dapat dimulai.'), 'error');
-          return { success: false };
+          // =========================================================================
+  // PERMINTAAN BELI 2-ARAH (PURCHASE_REQUESTS - BLUEPRINT v2.3)
+  // =========================================================================
+  async function loadPurchaseRequests(statusFilter: PurchaseRequestStatus | 'all' = 'open'): Promise<PurchaseRequest[]> {
+    if (!isSupabaseConfigured || !supabase) return purchaseRequests.value;
+    try {
+      let query = supabase
+        .from('purchase_requests')
+        .select('*, buyer:public_profiles!purchase_requests_buyer_id_fkey(nama_tampilan, nama_toko_profesi)')
+        .order('created_at', { ascending: false });
+      if (statusFilter !== 'all') {
+        query = query.eq('status', statusFilter);
+      }
+      const { data, error } = await query;
+      if (error) throw error;
+      purchaseRequests.value = (data || []).map((row: any) => ({
+        ...row,
+        qty: Number(row.qty) || 0,
+        budget_min: row.budget_min !== null && row.budget_min !== undefined ? Number(row.budget_min) : null,
+        budget_max: row.budget_max !== null && row.budget_max !== undefined ? Number(row.budget_max) : null,
+        buyer_nama: row.buyer?.nama_tampilan || 'Pembeli UMKM',
+        buyer_toko: row.buyer?.nama_toko_profesi || ''
+      })) as PurchaseRequest[];
+      return purchaseRequests.value;
+    } catch (err: unknown) {
+      showToast(mapSafeErrorMessage(err, 'Daftar permintaan beli belum dapat dimuat.'), 'error');
+      return purchaseRequests.value;
+    }
+  }
+
+  async function createPurchaseRequest(payload: {
+    title: string;
+    category: UnifiedCatalogCategory;
+    qty: number;
+    unit: string;
+    area: string;
+    budget_min?: number | null;
+    budget_max?: number | null;
+    deadline?: string | null;
+    notes?: string;
+  }): Promise<{ success: boolean; message: string; request?: PurchaseRequest }> {
+    if (!currentUser.value) {
+      return { success: false, message: 'Harap masuk terlebih dahulu untuk membuat permintaan beli.' };
+    }
+    const qty = Number(payload.qty);
+    if (!payload.title.trim() || !payload.area.trim() || !Number.isFinite(qty) || qty <= 0) {
+      return { success: false, message: 'Judul, area, dan jumlah permintaan harus diisi dengan benar.' };
+    }
+    if (!isSupabaseConfigured || !supabase) {
+      return { success: false, message: 'Layanan permintaan beli belum tersedia.' };
+    }
+    try {
+      const { data, error } = await supabase
+        .from('purchase_requests')
+        .insert({
+          buyer_id: currentUser.value.id,
+          title: payload.title.trim(),
+          category: payload.category,
+          qty,
+          unit: payload.unit.trim() || 'kg',
+          area: payload.area.trim(),
+          budget_min: payload.budget_min ?? null,
+          budget_max: payload.budget_max ?? null,
+          deadline: payload.deadline || null,
+          notes: payload.notes?.trim() || '',
+          status: 'open'
+        })
+        .select('*')
+        .single();
+      if (error) throw error;
+      const created: PurchaseRequest = {
+        ...(data as PurchaseRequest),
+        qty: Number(data.qty) || qty,
+        buyer_nama: currentUser.value.nama_tampilan,
+        buyer_toko: currentUser.value.nama_toko_profesi || ''
+      };
+      purchaseRequests.value.unshift(created);
+      return { success: true, message: 'Permintaan beli berhasil dipublikasikan.', request: created };
+    } catch (err: unknown) {
+      const msg = mapSafeErrorMessage(err, 'Permintaan beli belum dapat disimpan.');
+      showToast(msg, 'error');
+      return { success: false, message: msg };
+    }
+  }
+
+  async function updatePurchaseRequestStatus(requestId: string, status: PurchaseRequestStatus): Promise<boolean> {
+    if (!currentUser.value || !isSupabaseConfigured || !supabase) return false;
+    try {
+      const { error } = await supabase
+        .from('purchase_requests')
+        .update({ status, updated_at: new Date().toISOString() })
+        .eq('id', requestId)
+        .eq('buyer_id', currentUser.value.id);
+      if (error) throw error;
+      const target = purchaseRequests.value.find((item) => item.id === requestId);
+      if (target) target.status = status;
+      return true;
+    } catch (err: unknown) {
+      showToast(mapSafeErrorMessage(err, 'Status permintaan beli belum dapat diperbarui.'), 'error');
+      return false;
+    }
+  }
+
+  return { success: false };
         }
         await fetchUserData(currentUser.value!.id);
       }
@@ -1210,7 +3183,110 @@ export function useWasteApp() {
       if (contactError) {
         waWindow.close();
         showToast(mapSafeErrorMessage(contactError, 'Detail kontak pemasok belum dapat dimuat.'), 'error');
-        return { success: false };
+        // =========================================================================
+  // PERMINTAAN BELI 2-ARAH (PURCHASE_REQUESTS - BLUEPRINT v2.3)
+  // =========================================================================
+  async function loadPurchaseRequests(statusFilter: PurchaseRequestStatus | 'all' = 'open'): Promise<PurchaseRequest[]> {
+    if (!isSupabaseConfigured || !supabase) return purchaseRequests.value;
+    try {
+      let query = supabase
+        .from('purchase_requests')
+        .select('*, buyer:public_profiles!purchase_requests_buyer_id_fkey(nama_tampilan, nama_toko_profesi)')
+        .order('created_at', { ascending: false });
+      if (statusFilter !== 'all') {
+        query = query.eq('status', statusFilter);
+      }
+      const { data, error } = await query;
+      if (error) throw error;
+      purchaseRequests.value = (data || []).map((row: any) => ({
+        ...row,
+        qty: Number(row.qty) || 0,
+        budget_min: row.budget_min !== null && row.budget_min !== undefined ? Number(row.budget_min) : null,
+        budget_max: row.budget_max !== null && row.budget_max !== undefined ? Number(row.budget_max) : null,
+        buyer_nama: row.buyer?.nama_tampilan || 'Pembeli UMKM',
+        buyer_toko: row.buyer?.nama_toko_profesi || ''
+      })) as PurchaseRequest[];
+      return purchaseRequests.value;
+    } catch (err: unknown) {
+      showToast(mapSafeErrorMessage(err, 'Daftar permintaan beli belum dapat dimuat.'), 'error');
+      return purchaseRequests.value;
+    }
+  }
+
+  async function createPurchaseRequest(payload: {
+    title: string;
+    category: UnifiedCatalogCategory;
+    qty: number;
+    unit: string;
+    area: string;
+    budget_min?: number | null;
+    budget_max?: number | null;
+    deadline?: string | null;
+    notes?: string;
+  }): Promise<{ success: boolean; message: string; request?: PurchaseRequest }> {
+    if (!currentUser.value) {
+      return { success: false, message: 'Harap masuk terlebih dahulu untuk membuat permintaan beli.' };
+    }
+    const qty = Number(payload.qty);
+    if (!payload.title.trim() || !payload.area.trim() || !Number.isFinite(qty) || qty <= 0) {
+      return { success: false, message: 'Judul, area, dan jumlah permintaan harus diisi dengan benar.' };
+    }
+    if (!isSupabaseConfigured || !supabase) {
+      return { success: false, message: 'Layanan permintaan beli belum tersedia.' };
+    }
+    try {
+      const { data, error } = await supabase
+        .from('purchase_requests')
+        .insert({
+          buyer_id: currentUser.value.id,
+          title: payload.title.trim(),
+          category: payload.category,
+          qty,
+          unit: payload.unit.trim() || 'kg',
+          area: payload.area.trim(),
+          budget_min: payload.budget_min ?? null,
+          budget_max: payload.budget_max ?? null,
+          deadline: payload.deadline || null,
+          notes: payload.notes?.trim() || '',
+          status: 'open'
+        })
+        .select('*')
+        .single();
+      if (error) throw error;
+      const created: PurchaseRequest = {
+        ...(data as PurchaseRequest),
+        qty: Number(data.qty) || qty,
+        buyer_nama: currentUser.value.nama_tampilan,
+        buyer_toko: currentUser.value.nama_toko_profesi || ''
+      };
+      purchaseRequests.value.unshift(created);
+      return { success: true, message: 'Permintaan beli berhasil dipublikasikan.', request: created };
+    } catch (err: unknown) {
+      const msg = mapSafeErrorMessage(err, 'Permintaan beli belum dapat disimpan.');
+      showToast(msg, 'error');
+      return { success: false, message: msg };
+    }
+  }
+
+  async function updatePurchaseRequestStatus(requestId: string, status: PurchaseRequestStatus): Promise<boolean> {
+    if (!currentUser.value || !isSupabaseConfigured || !supabase) return false;
+    try {
+      const { error } = await supabase
+        .from('purchase_requests')
+        .update({ status, updated_at: new Date().toISOString() })
+        .eq('id', requestId)
+        .eq('buyer_id', currentUser.value.id);
+      if (error) throw error;
+      const target = purchaseRequests.value.find((item) => item.id === requestId);
+      if (target) target.status = status;
+      return true;
+    } catch (err: unknown) {
+      showToast(mapSafeErrorMessage(err, 'Status permintaan beli belum dapat diperbarui.'), 'error');
+      return false;
+    }
+  }
+
+  return { success: false };
       }
       const details = contactDetails?.[0];
       waNumber = normalizeWhatsAppNumber(details?.no_wa);
@@ -1220,7 +3296,110 @@ export function useWasteApp() {
     } else {
       showToast('Layanan transaksi belum tersedia. Silakan coba lagi nanti.', 'error');
       waWindow!.close();
-      return { success: false };
+      // =========================================================================
+  // PERMINTAAN BELI 2-ARAH (PURCHASE_REQUESTS - BLUEPRINT v2.3)
+  // =========================================================================
+  async function loadPurchaseRequests(statusFilter: PurchaseRequestStatus | 'all' = 'open'): Promise<PurchaseRequest[]> {
+    if (!isSupabaseConfigured || !supabase) return purchaseRequests.value;
+    try {
+      let query = supabase
+        .from('purchase_requests')
+        .select('*, buyer:public_profiles!purchase_requests_buyer_id_fkey(nama_tampilan, nama_toko_profesi)')
+        .order('created_at', { ascending: false });
+      if (statusFilter !== 'all') {
+        query = query.eq('status', statusFilter);
+      }
+      const { data, error } = await query;
+      if (error) throw error;
+      purchaseRequests.value = (data || []).map((row: any) => ({
+        ...row,
+        qty: Number(row.qty) || 0,
+        budget_min: row.budget_min !== null && row.budget_min !== undefined ? Number(row.budget_min) : null,
+        budget_max: row.budget_max !== null && row.budget_max !== undefined ? Number(row.budget_max) : null,
+        buyer_nama: row.buyer?.nama_tampilan || 'Pembeli UMKM',
+        buyer_toko: row.buyer?.nama_toko_profesi || ''
+      })) as PurchaseRequest[];
+      return purchaseRequests.value;
+    } catch (err: unknown) {
+      showToast(mapSafeErrorMessage(err, 'Daftar permintaan beli belum dapat dimuat.'), 'error');
+      return purchaseRequests.value;
+    }
+  }
+
+  async function createPurchaseRequest(payload: {
+    title: string;
+    category: UnifiedCatalogCategory;
+    qty: number;
+    unit: string;
+    area: string;
+    budget_min?: number | null;
+    budget_max?: number | null;
+    deadline?: string | null;
+    notes?: string;
+  }): Promise<{ success: boolean; message: string; request?: PurchaseRequest }> {
+    if (!currentUser.value) {
+      return { success: false, message: 'Harap masuk terlebih dahulu untuk membuat permintaan beli.' };
+    }
+    const qty = Number(payload.qty);
+    if (!payload.title.trim() || !payload.area.trim() || !Number.isFinite(qty) || qty <= 0) {
+      return { success: false, message: 'Judul, area, dan jumlah permintaan harus diisi dengan benar.' };
+    }
+    if (!isSupabaseConfigured || !supabase) {
+      return { success: false, message: 'Layanan permintaan beli belum tersedia.' };
+    }
+    try {
+      const { data, error } = await supabase
+        .from('purchase_requests')
+        .insert({
+          buyer_id: currentUser.value.id,
+          title: payload.title.trim(),
+          category: payload.category,
+          qty,
+          unit: payload.unit.trim() || 'kg',
+          area: payload.area.trim(),
+          budget_min: payload.budget_min ?? null,
+          budget_max: payload.budget_max ?? null,
+          deadline: payload.deadline || null,
+          notes: payload.notes?.trim() || '',
+          status: 'open'
+        })
+        .select('*')
+        .single();
+      if (error) throw error;
+      const created: PurchaseRequest = {
+        ...(data as PurchaseRequest),
+        qty: Number(data.qty) || qty,
+        buyer_nama: currentUser.value.nama_tampilan,
+        buyer_toko: currentUser.value.nama_toko_profesi || ''
+      };
+      purchaseRequests.value.unshift(created);
+      return { success: true, message: 'Permintaan beli berhasil dipublikasikan.', request: created };
+    } catch (err: unknown) {
+      const msg = mapSafeErrorMessage(err, 'Permintaan beli belum dapat disimpan.');
+      showToast(msg, 'error');
+      return { success: false, message: msg };
+    }
+  }
+
+  async function updatePurchaseRequestStatus(requestId: string, status: PurchaseRequestStatus): Promise<boolean> {
+    if (!currentUser.value || !isSupabaseConfigured || !supabase) return false;
+    try {
+      const { error } = await supabase
+        .from('purchase_requests')
+        .update({ status, updated_at: new Date().toISOString() })
+        .eq('id', requestId)
+        .eq('buyer_id', currentUser.value.id);
+      if (error) throw error;
+      const target = purchaseRequests.value.find((item) => item.id === requestId);
+      if (target) target.status = status;
+      return true;
+    } catch (err: unknown) {
+      showToast(mapSafeErrorMessage(err, 'Status permintaan beli belum dapat diperbarui.'), 'error');
+      return false;
+    }
+  }
+
+  return { success: false };
     }
 
     if (waNumber.startsWith('0')) waNumber = `62${waNumber.slice(1)}`;
@@ -1228,7 +3407,110 @@ export function useWasteApp() {
     if (!waNumber) {
       waWindow.close();
       showToast('Nomor WhatsApp pemasok belum tersedia.', 'error');
-      return { success: false };
+      // =========================================================================
+  // PERMINTAAN BELI 2-ARAH (PURCHASE_REQUESTS - BLUEPRINT v2.3)
+  // =========================================================================
+  async function loadPurchaseRequests(statusFilter: PurchaseRequestStatus | 'all' = 'open'): Promise<PurchaseRequest[]> {
+    if (!isSupabaseConfigured || !supabase) return purchaseRequests.value;
+    try {
+      let query = supabase
+        .from('purchase_requests')
+        .select('*, buyer:public_profiles!purchase_requests_buyer_id_fkey(nama_tampilan, nama_toko_profesi)')
+        .order('created_at', { ascending: false });
+      if (statusFilter !== 'all') {
+        query = query.eq('status', statusFilter);
+      }
+      const { data, error } = await query;
+      if (error) throw error;
+      purchaseRequests.value = (data || []).map((row: any) => ({
+        ...row,
+        qty: Number(row.qty) || 0,
+        budget_min: row.budget_min !== null && row.budget_min !== undefined ? Number(row.budget_min) : null,
+        budget_max: row.budget_max !== null && row.budget_max !== undefined ? Number(row.budget_max) : null,
+        buyer_nama: row.buyer?.nama_tampilan || 'Pembeli UMKM',
+        buyer_toko: row.buyer?.nama_toko_profesi || ''
+      })) as PurchaseRequest[];
+      return purchaseRequests.value;
+    } catch (err: unknown) {
+      showToast(mapSafeErrorMessage(err, 'Daftar permintaan beli belum dapat dimuat.'), 'error');
+      return purchaseRequests.value;
+    }
+  }
+
+  async function createPurchaseRequest(payload: {
+    title: string;
+    category: UnifiedCatalogCategory;
+    qty: number;
+    unit: string;
+    area: string;
+    budget_min?: number | null;
+    budget_max?: number | null;
+    deadline?: string | null;
+    notes?: string;
+  }): Promise<{ success: boolean; message: string; request?: PurchaseRequest }> {
+    if (!currentUser.value) {
+      return { success: false, message: 'Harap masuk terlebih dahulu untuk membuat permintaan beli.' };
+    }
+    const qty = Number(payload.qty);
+    if (!payload.title.trim() || !payload.area.trim() || !Number.isFinite(qty) || qty <= 0) {
+      return { success: false, message: 'Judul, area, dan jumlah permintaan harus diisi dengan benar.' };
+    }
+    if (!isSupabaseConfigured || !supabase) {
+      return { success: false, message: 'Layanan permintaan beli belum tersedia.' };
+    }
+    try {
+      const { data, error } = await supabase
+        .from('purchase_requests')
+        .insert({
+          buyer_id: currentUser.value.id,
+          title: payload.title.trim(),
+          category: payload.category,
+          qty,
+          unit: payload.unit.trim() || 'kg',
+          area: payload.area.trim(),
+          budget_min: payload.budget_min ?? null,
+          budget_max: payload.budget_max ?? null,
+          deadline: payload.deadline || null,
+          notes: payload.notes?.trim() || '',
+          status: 'open'
+        })
+        .select('*')
+        .single();
+      if (error) throw error;
+      const created: PurchaseRequest = {
+        ...(data as PurchaseRequest),
+        qty: Number(data.qty) || qty,
+        buyer_nama: currentUser.value.nama_tampilan,
+        buyer_toko: currentUser.value.nama_toko_profesi || ''
+      };
+      purchaseRequests.value.unshift(created);
+      return { success: true, message: 'Permintaan beli berhasil dipublikasikan.', request: created };
+    } catch (err: unknown) {
+      const msg = mapSafeErrorMessage(err, 'Permintaan beli belum dapat disimpan.');
+      showToast(msg, 'error');
+      return { success: false, message: msg };
+    }
+  }
+
+  async function updatePurchaseRequestStatus(requestId: string, status: PurchaseRequestStatus): Promise<boolean> {
+    if (!currentUser.value || !isSupabaseConfigured || !supabase) return false;
+    try {
+      const { error } = await supabase
+        .from('purchase_requests')
+        .update({ status, updated_at: new Date().toISOString() })
+        .eq('id', requestId)
+        .eq('buyer_id', currentUser.value.id);
+      if (error) throw error;
+      const target = purchaseRequests.value.find((item) => item.id === requestId);
+      if (target) target.status = status;
+      return true;
+    } catch (err: unknown) {
+      showToast(mapSafeErrorMessage(err, 'Status permintaan beli belum dapat diperbarui.'), 'error');
+      return false;
+    }
+  }
+
+  return { success: false };
     }
     const priceText =
       listing.jenis_harga === 'gratis'
@@ -1253,7 +3535,110 @@ Apakah masih tersedia untuk saya ambil? Terima kasih.`;
 
     const url = `https://wa.me/${waNumber}?text=${encodeURIComponent(text)}`;
     waWindow.location.href = url;
-    return { success: true, waUrl: url, alamatPresisi, latitude, longitude };
+    // =========================================================================
+  // PERMINTAAN BELI 2-ARAH (PURCHASE_REQUESTS - BLUEPRINT v2.3)
+  // =========================================================================
+  async function loadPurchaseRequests(statusFilter: PurchaseRequestStatus | 'all' = 'open'): Promise<PurchaseRequest[]> {
+    if (!isSupabaseConfigured || !supabase) return purchaseRequests.value;
+    try {
+      let query = supabase
+        .from('purchase_requests')
+        .select('*, buyer:public_profiles!purchase_requests_buyer_id_fkey(nama_tampilan, nama_toko_profesi)')
+        .order('created_at', { ascending: false });
+      if (statusFilter !== 'all') {
+        query = query.eq('status', statusFilter);
+      }
+      const { data, error } = await query;
+      if (error) throw error;
+      purchaseRequests.value = (data || []).map((row: any) => ({
+        ...row,
+        qty: Number(row.qty) || 0,
+        budget_min: row.budget_min !== null && row.budget_min !== undefined ? Number(row.budget_min) : null,
+        budget_max: row.budget_max !== null && row.budget_max !== undefined ? Number(row.budget_max) : null,
+        buyer_nama: row.buyer?.nama_tampilan || 'Pembeli UMKM',
+        buyer_toko: row.buyer?.nama_toko_profesi || ''
+      })) as PurchaseRequest[];
+      return purchaseRequests.value;
+    } catch (err: unknown) {
+      showToast(mapSafeErrorMessage(err, 'Daftar permintaan beli belum dapat dimuat.'), 'error');
+      return purchaseRequests.value;
+    }
+  }
+
+  async function createPurchaseRequest(payload: {
+    title: string;
+    category: UnifiedCatalogCategory;
+    qty: number;
+    unit: string;
+    area: string;
+    budget_min?: number | null;
+    budget_max?: number | null;
+    deadline?: string | null;
+    notes?: string;
+  }): Promise<{ success: boolean; message: string; request?: PurchaseRequest }> {
+    if (!currentUser.value) {
+      return { success: false, message: 'Harap masuk terlebih dahulu untuk membuat permintaan beli.' };
+    }
+    const qty = Number(payload.qty);
+    if (!payload.title.trim() || !payload.area.trim() || !Number.isFinite(qty) || qty <= 0) {
+      return { success: false, message: 'Judul, area, dan jumlah permintaan harus diisi dengan benar.' };
+    }
+    if (!isSupabaseConfigured || !supabase) {
+      return { success: false, message: 'Layanan permintaan beli belum tersedia.' };
+    }
+    try {
+      const { data, error } = await supabase
+        .from('purchase_requests')
+        .insert({
+          buyer_id: currentUser.value.id,
+          title: payload.title.trim(),
+          category: payload.category,
+          qty,
+          unit: payload.unit.trim() || 'kg',
+          area: payload.area.trim(),
+          budget_min: payload.budget_min ?? null,
+          budget_max: payload.budget_max ?? null,
+          deadline: payload.deadline || null,
+          notes: payload.notes?.trim() || '',
+          status: 'open'
+        })
+        .select('*')
+        .single();
+      if (error) throw error;
+      const created: PurchaseRequest = {
+        ...(data as PurchaseRequest),
+        qty: Number(data.qty) || qty,
+        buyer_nama: currentUser.value.nama_tampilan,
+        buyer_toko: currentUser.value.nama_toko_profesi || ''
+      };
+      purchaseRequests.value.unshift(created);
+      return { success: true, message: 'Permintaan beli berhasil dipublikasikan.', request: created };
+    } catch (err: unknown) {
+      const msg = mapSafeErrorMessage(err, 'Permintaan beli belum dapat disimpan.');
+      showToast(msg, 'error');
+      return { success: false, message: msg };
+    }
+  }
+
+  async function updatePurchaseRequestStatus(requestId: string, status: PurchaseRequestStatus): Promise<boolean> {
+    if (!currentUser.value || !isSupabaseConfigured || !supabase) return false;
+    try {
+      const { error } = await supabase
+        .from('purchase_requests')
+        .update({ status, updated_at: new Date().toISOString() })
+        .eq('id', requestId)
+        .eq('buyer_id', currentUser.value.id);
+      if (error) throw error;
+      const target = purchaseRequests.value.find((item) => item.id === requestId);
+      if (target) target.status = status;
+      return true;
+    } catch (err: unknown) {
+      showToast(mapSafeErrorMessage(err, 'Status permintaan beli belum dapat diperbarui.'), 'error');
+      return false;
+    }
+  }
+
+  return { success: true, waUrl: url, alamatPresisi, latitude, longitude };
   }
 
   // Konfirmasi penyelesaian transaksi
@@ -1504,12 +3889,218 @@ Apakah masih tersedia untuk saya ambil? Terima kasih.`;
     foto_bukti: string; // Wajib foto bukti!
   }): Promise<{ success: boolean; message?: string }> {
     if (!requireAuth('mengirimkan laporan pengaduan', { type: 'submit_report', payload: data })) {
-      return { success: false, message: 'Harap masuk terlebih dahulu.' };
+      // =========================================================================
+  // PERMINTAAN BELI 2-ARAH (PURCHASE_REQUESTS - BLUEPRINT v2.3)
+  // =========================================================================
+  async function loadPurchaseRequests(statusFilter: PurchaseRequestStatus | 'all' = 'open'): Promise<PurchaseRequest[]> {
+    if (!isSupabaseConfigured || !supabase) return purchaseRequests.value;
+    try {
+      let query = supabase
+        .from('purchase_requests')
+        .select('*, buyer:public_profiles!purchase_requests_buyer_id_fkey(nama_tampilan, nama_toko_profesi)')
+        .order('created_at', { ascending: false });
+      if (statusFilter !== 'all') {
+        query = query.eq('status', statusFilter);
+      }
+      const { data, error } = await query;
+      if (error) throw error;
+      purchaseRequests.value = (data || []).map((row: any) => ({
+        ...row,
+        qty: Number(row.qty) || 0,
+        budget_min: row.budget_min !== null && row.budget_min !== undefined ? Number(row.budget_min) : null,
+        budget_max: row.budget_max !== null && row.budget_max !== undefined ? Number(row.budget_max) : null,
+        buyer_nama: row.buyer?.nama_tampilan || 'Pembeli UMKM',
+        buyer_toko: row.buyer?.nama_toko_profesi || ''
+      })) as PurchaseRequest[];
+      return purchaseRequests.value;
+    } catch (err: unknown) {
+      showToast(mapSafeErrorMessage(err, 'Daftar permintaan beli belum dapat dimuat.'), 'error');
+      return purchaseRequests.value;
+    }
+  }
+
+  async function createPurchaseRequest(payload: {
+    title: string;
+    category: UnifiedCatalogCategory;
+    qty: number;
+    unit: string;
+    area: string;
+    budget_min?: number | null;
+    budget_max?: number | null;
+    deadline?: string | null;
+    notes?: string;
+  }): Promise<{ success: boolean; message: string; request?: PurchaseRequest }> {
+    if (!currentUser.value) {
+      return { success: false, message: 'Harap masuk terlebih dahulu untuk membuat permintaan beli.' };
+    }
+    const qty = Number(payload.qty);
+    if (!payload.title.trim() || !payload.area.trim() || !Number.isFinite(qty) || qty <= 0) {
+      return { success: false, message: 'Judul, area, dan jumlah permintaan harus diisi dengan benar.' };
+    }
+    if (!isSupabaseConfigured || !supabase) {
+      return { success: false, message: 'Layanan permintaan beli belum tersedia.' };
+    }
+    try {
+      const { data, error } = await supabase
+        .from('purchase_requests')
+        .insert({
+          buyer_id: currentUser.value.id,
+          title: payload.title.trim(),
+          category: payload.category,
+          qty,
+          unit: payload.unit.trim() || 'kg',
+          area: payload.area.trim(),
+          budget_min: payload.budget_min ?? null,
+          budget_max: payload.budget_max ?? null,
+          deadline: payload.deadline || null,
+          notes: payload.notes?.trim() || '',
+          status: 'open'
+        })
+        .select('*')
+        .single();
+      if (error) throw error;
+      const created: PurchaseRequest = {
+        ...(data as PurchaseRequest),
+        qty: Number(data.qty) || qty,
+        buyer_nama: currentUser.value.nama_tampilan,
+        buyer_toko: currentUser.value.nama_toko_profesi || ''
+      };
+      purchaseRequests.value.unshift(created);
+      return { success: true, message: 'Permintaan beli berhasil dipublikasikan.', request: created };
+    } catch (err: unknown) {
+      const msg = mapSafeErrorMessage(err, 'Permintaan beli belum dapat disimpan.');
+      showToast(msg, 'error');
+      return { success: false, message: msg };
+    }
+  }
+
+  async function updatePurchaseRequestStatus(requestId: string, status: PurchaseRequestStatus): Promise<boolean> {
+    if (!currentUser.value || !isSupabaseConfigured || !supabase) return false;
+    try {
+      const { error } = await supabase
+        .from('purchase_requests')
+        .update({ status, updated_at: new Date().toISOString() })
+        .eq('id', requestId)
+        .eq('buyer_id', currentUser.value.id);
+      if (error) throw error;
+      const target = purchaseRequests.value.find((item) => item.id === requestId);
+      if (target) target.status = status;
+      return true;
+    } catch (err: unknown) {
+      showToast(mapSafeErrorMessage(err, 'Status permintaan beli belum dapat diperbarui.'), 'error');
+      return false;
+    }
+  }
+
+  return { success: false, message: 'Harap masuk terlebih dahulu.' };
     }
 
     if (!data.foto_bukti || data.foto_bukti.trim() === '') {
       showToast('Laporan Wajib Foto: Anda wajib melampirkan foto bukti barang / tempat untuk diverifikasi admin.');
-      return { success: false, message: 'Foto bukti wajib dilampirkan.' };
+      // =========================================================================
+  // PERMINTAAN BELI 2-ARAH (PURCHASE_REQUESTS - BLUEPRINT v2.3)
+  // =========================================================================
+  async function loadPurchaseRequests(statusFilter: PurchaseRequestStatus | 'all' = 'open'): Promise<PurchaseRequest[]> {
+    if (!isSupabaseConfigured || !supabase) return purchaseRequests.value;
+    try {
+      let query = supabase
+        .from('purchase_requests')
+        .select('*, buyer:public_profiles!purchase_requests_buyer_id_fkey(nama_tampilan, nama_toko_profesi)')
+        .order('created_at', { ascending: false });
+      if (statusFilter !== 'all') {
+        query = query.eq('status', statusFilter);
+      }
+      const { data, error } = await query;
+      if (error) throw error;
+      purchaseRequests.value = (data || []).map((row: any) => ({
+        ...row,
+        qty: Number(row.qty) || 0,
+        budget_min: row.budget_min !== null && row.budget_min !== undefined ? Number(row.budget_min) : null,
+        budget_max: row.budget_max !== null && row.budget_max !== undefined ? Number(row.budget_max) : null,
+        buyer_nama: row.buyer?.nama_tampilan || 'Pembeli UMKM',
+        buyer_toko: row.buyer?.nama_toko_profesi || ''
+      })) as PurchaseRequest[];
+      return purchaseRequests.value;
+    } catch (err: unknown) {
+      showToast(mapSafeErrorMessage(err, 'Daftar permintaan beli belum dapat dimuat.'), 'error');
+      return purchaseRequests.value;
+    }
+  }
+
+  async function createPurchaseRequest(payload: {
+    title: string;
+    category: UnifiedCatalogCategory;
+    qty: number;
+    unit: string;
+    area: string;
+    budget_min?: number | null;
+    budget_max?: number | null;
+    deadline?: string | null;
+    notes?: string;
+  }): Promise<{ success: boolean; message: string; request?: PurchaseRequest }> {
+    if (!currentUser.value) {
+      return { success: false, message: 'Harap masuk terlebih dahulu untuk membuat permintaan beli.' };
+    }
+    const qty = Number(payload.qty);
+    if (!payload.title.trim() || !payload.area.trim() || !Number.isFinite(qty) || qty <= 0) {
+      return { success: false, message: 'Judul, area, dan jumlah permintaan harus diisi dengan benar.' };
+    }
+    if (!isSupabaseConfigured || !supabase) {
+      return { success: false, message: 'Layanan permintaan beli belum tersedia.' };
+    }
+    try {
+      const { data, error } = await supabase
+        .from('purchase_requests')
+        .insert({
+          buyer_id: currentUser.value.id,
+          title: payload.title.trim(),
+          category: payload.category,
+          qty,
+          unit: payload.unit.trim() || 'kg',
+          area: payload.area.trim(),
+          budget_min: payload.budget_min ?? null,
+          budget_max: payload.budget_max ?? null,
+          deadline: payload.deadline || null,
+          notes: payload.notes?.trim() || '',
+          status: 'open'
+        })
+        .select('*')
+        .single();
+      if (error) throw error;
+      const created: PurchaseRequest = {
+        ...(data as PurchaseRequest),
+        qty: Number(data.qty) || qty,
+        buyer_nama: currentUser.value.nama_tampilan,
+        buyer_toko: currentUser.value.nama_toko_profesi || ''
+      };
+      purchaseRequests.value.unshift(created);
+      return { success: true, message: 'Permintaan beli berhasil dipublikasikan.', request: created };
+    } catch (err: unknown) {
+      const msg = mapSafeErrorMessage(err, 'Permintaan beli belum dapat disimpan.');
+      showToast(msg, 'error');
+      return { success: false, message: msg };
+    }
+  }
+
+  async function updatePurchaseRequestStatus(requestId: string, status: PurchaseRequestStatus): Promise<boolean> {
+    if (!currentUser.value || !isSupabaseConfigured || !supabase) return false;
+    try {
+      const { error } = await supabase
+        .from('purchase_requests')
+        .update({ status, updated_at: new Date().toISOString() })
+        .eq('id', requestId)
+        .eq('buyer_id', currentUser.value.id);
+      if (error) throw error;
+      const target = purchaseRequests.value.find((item) => item.id === requestId);
+      if (target) target.status = status;
+      return true;
+    } catch (err: unknown) {
+      showToast(mapSafeErrorMessage(err, 'Status permintaan beli belum dapat diperbarui.'), 'error');
+      return false;
+    }
+  }
+
+  return { success: false, message: 'Foto bukti wajib dilampirkan.' };
     }
 
     if (isSupabaseConfigured && supabase) {
@@ -1525,7 +4116,110 @@ Apakah masih tersedia untuk saya ambil? Terima kasih.`;
 
         if (existing) {
           showToast('Anda sudah pernah mengirimkan laporan untuk target ini. Tim pengawas sedang meninjaunya.');
-          return { success: false, message: 'Sudah pernah dilaporkan.' };
+          // =========================================================================
+  // PERMINTAAN BELI 2-ARAH (PURCHASE_REQUESTS - BLUEPRINT v2.3)
+  // =========================================================================
+  async function loadPurchaseRequests(statusFilter: PurchaseRequestStatus | 'all' = 'open'): Promise<PurchaseRequest[]> {
+    if (!isSupabaseConfigured || !supabase) return purchaseRequests.value;
+    try {
+      let query = supabase
+        .from('purchase_requests')
+        .select('*, buyer:public_profiles!purchase_requests_buyer_id_fkey(nama_tampilan, nama_toko_profesi)')
+        .order('created_at', { ascending: false });
+      if (statusFilter !== 'all') {
+        query = query.eq('status', statusFilter);
+      }
+      const { data, error } = await query;
+      if (error) throw error;
+      purchaseRequests.value = (data || []).map((row: any) => ({
+        ...row,
+        qty: Number(row.qty) || 0,
+        budget_min: row.budget_min !== null && row.budget_min !== undefined ? Number(row.budget_min) : null,
+        budget_max: row.budget_max !== null && row.budget_max !== undefined ? Number(row.budget_max) : null,
+        buyer_nama: row.buyer?.nama_tampilan || 'Pembeli UMKM',
+        buyer_toko: row.buyer?.nama_toko_profesi || ''
+      })) as PurchaseRequest[];
+      return purchaseRequests.value;
+    } catch (err: unknown) {
+      showToast(mapSafeErrorMessage(err, 'Daftar permintaan beli belum dapat dimuat.'), 'error');
+      return purchaseRequests.value;
+    }
+  }
+
+  async function createPurchaseRequest(payload: {
+    title: string;
+    category: UnifiedCatalogCategory;
+    qty: number;
+    unit: string;
+    area: string;
+    budget_min?: number | null;
+    budget_max?: number | null;
+    deadline?: string | null;
+    notes?: string;
+  }): Promise<{ success: boolean; message: string; request?: PurchaseRequest }> {
+    if (!currentUser.value) {
+      return { success: false, message: 'Harap masuk terlebih dahulu untuk membuat permintaan beli.' };
+    }
+    const qty = Number(payload.qty);
+    if (!payload.title.trim() || !payload.area.trim() || !Number.isFinite(qty) || qty <= 0) {
+      return { success: false, message: 'Judul, area, dan jumlah permintaan harus diisi dengan benar.' };
+    }
+    if (!isSupabaseConfigured || !supabase) {
+      return { success: false, message: 'Layanan permintaan beli belum tersedia.' };
+    }
+    try {
+      const { data, error } = await supabase
+        .from('purchase_requests')
+        .insert({
+          buyer_id: currentUser.value.id,
+          title: payload.title.trim(),
+          category: payload.category,
+          qty,
+          unit: payload.unit.trim() || 'kg',
+          area: payload.area.trim(),
+          budget_min: payload.budget_min ?? null,
+          budget_max: payload.budget_max ?? null,
+          deadline: payload.deadline || null,
+          notes: payload.notes?.trim() || '',
+          status: 'open'
+        })
+        .select('*')
+        .single();
+      if (error) throw error;
+      const created: PurchaseRequest = {
+        ...(data as PurchaseRequest),
+        qty: Number(data.qty) || qty,
+        buyer_nama: currentUser.value.nama_tampilan,
+        buyer_toko: currentUser.value.nama_toko_profesi || ''
+      };
+      purchaseRequests.value.unshift(created);
+      return { success: true, message: 'Permintaan beli berhasil dipublikasikan.', request: created };
+    } catch (err: unknown) {
+      const msg = mapSafeErrorMessage(err, 'Permintaan beli belum dapat disimpan.');
+      showToast(msg, 'error');
+      return { success: false, message: msg };
+    }
+  }
+
+  async function updatePurchaseRequestStatus(requestId: string, status: PurchaseRequestStatus): Promise<boolean> {
+    if (!currentUser.value || !isSupabaseConfigured || !supabase) return false;
+    try {
+      const { error } = await supabase
+        .from('purchase_requests')
+        .update({ status, updated_at: new Date().toISOString() })
+        .eq('id', requestId)
+        .eq('buyer_id', currentUser.value.id);
+      if (error) throw error;
+      const target = purchaseRequests.value.find((item) => item.id === requestId);
+      if (target) target.status = status;
+      return true;
+    } catch (err: unknown) {
+      showToast(mapSafeErrorMessage(err, 'Status permintaan beli belum dapat diperbarui.'), 'error');
+      return false;
+    }
+  }
+
+  return { success: false, message: 'Sudah pernah dilaporkan.' };
         }
 
         // 2. Unggah bukti ke bucket privat agar tidak dapat diakses publik.
@@ -1554,20 +4248,432 @@ Apakah masih tersedia untuk saya ambil? Terima kasih.`;
         if (repErr) {
           const safeMsg = mapSafeErrorMessage(repErr, 'Laporan belum dapat dikirim.');
           showToast(safeMsg, 'error');
-          return { success: false, message: safeMsg };
+          // =========================================================================
+  // PERMINTAAN BELI 2-ARAH (PURCHASE_REQUESTS - BLUEPRINT v2.3)
+  // =========================================================================
+  async function loadPurchaseRequests(statusFilter: PurchaseRequestStatus | 'all' = 'open'): Promise<PurchaseRequest[]> {
+    if (!isSupabaseConfigured || !supabase) return purchaseRequests.value;
+    try {
+      let query = supabase
+        .from('purchase_requests')
+        .select('*, buyer:public_profiles!purchase_requests_buyer_id_fkey(nama_tampilan, nama_toko_profesi)')
+        .order('created_at', { ascending: false });
+      if (statusFilter !== 'all') {
+        query = query.eq('status', statusFilter);
+      }
+      const { data, error } = await query;
+      if (error) throw error;
+      purchaseRequests.value = (data || []).map((row: any) => ({
+        ...row,
+        qty: Number(row.qty) || 0,
+        budget_min: row.budget_min !== null && row.budget_min !== undefined ? Number(row.budget_min) : null,
+        budget_max: row.budget_max !== null && row.budget_max !== undefined ? Number(row.budget_max) : null,
+        buyer_nama: row.buyer?.nama_tampilan || 'Pembeli UMKM',
+        buyer_toko: row.buyer?.nama_toko_profesi || ''
+      })) as PurchaseRequest[];
+      return purchaseRequests.value;
+    } catch (err: unknown) {
+      showToast(mapSafeErrorMessage(err, 'Daftar permintaan beli belum dapat dimuat.'), 'error');
+      return purchaseRequests.value;
+    }
+  }
+
+  async function createPurchaseRequest(payload: {
+    title: string;
+    category: UnifiedCatalogCategory;
+    qty: number;
+    unit: string;
+    area: string;
+    budget_min?: number | null;
+    budget_max?: number | null;
+    deadline?: string | null;
+    notes?: string;
+  }): Promise<{ success: boolean; message: string; request?: PurchaseRequest }> {
+    if (!currentUser.value) {
+      return { success: false, message: 'Harap masuk terlebih dahulu untuk membuat permintaan beli.' };
+    }
+    const qty = Number(payload.qty);
+    if (!payload.title.trim() || !payload.area.trim() || !Number.isFinite(qty) || qty <= 0) {
+      return { success: false, message: 'Judul, area, dan jumlah permintaan harus diisi dengan benar.' };
+    }
+    if (!isSupabaseConfigured || !supabase) {
+      return { success: false, message: 'Layanan permintaan beli belum tersedia.' };
+    }
+    try {
+      const { data, error } = await supabase
+        .from('purchase_requests')
+        .insert({
+          buyer_id: currentUser.value.id,
+          title: payload.title.trim(),
+          category: payload.category,
+          qty,
+          unit: payload.unit.trim() || 'kg',
+          area: payload.area.trim(),
+          budget_min: payload.budget_min ?? null,
+          budget_max: payload.budget_max ?? null,
+          deadline: payload.deadline || null,
+          notes: payload.notes?.trim() || '',
+          status: 'open'
+        })
+        .select('*')
+        .single();
+      if (error) throw error;
+      const created: PurchaseRequest = {
+        ...(data as PurchaseRequest),
+        qty: Number(data.qty) || qty,
+        buyer_nama: currentUser.value.nama_tampilan,
+        buyer_toko: currentUser.value.nama_toko_profesi || ''
+      };
+      purchaseRequests.value.unshift(created);
+      return { success: true, message: 'Permintaan beli berhasil dipublikasikan.', request: created };
+    } catch (err: unknown) {
+      const msg = mapSafeErrorMessage(err, 'Permintaan beli belum dapat disimpan.');
+      showToast(msg, 'error');
+      return { success: false, message: msg };
+    }
+  }
+
+  async function updatePurchaseRequestStatus(requestId: string, status: PurchaseRequestStatus): Promise<boolean> {
+    if (!currentUser.value || !isSupabaseConfigured || !supabase) return false;
+    try {
+      const { error } = await supabase
+        .from('purchase_requests')
+        .update({ status, updated_at: new Date().toISOString() })
+        .eq('id', requestId)
+        .eq('buyer_id', currentUser.value.id);
+      if (error) throw error;
+      const target = purchaseRequests.value.find((item) => item.id === requestId);
+      if (target) target.status = status;
+      return true;
+    } catch (err: unknown) {
+      showToast(mapSafeErrorMessage(err, 'Status permintaan beli belum dapat diperbarui.'), 'error');
+      return false;
+    }
+  }
+
+  return { success: false, message: safeMsg };
         }
 
         await fetchUserData(currentUser.value!.id);
         showToast('Laporan berhasil dikirim beserta foto bukti. Tim admin akan menindaklanjuti.');
-        return { success: true };
+        // =========================================================================
+  // PERMINTAAN BELI 2-ARAH (PURCHASE_REQUESTS - BLUEPRINT v2.3)
+  // =========================================================================
+  async function loadPurchaseRequests(statusFilter: PurchaseRequestStatus | 'all' = 'open'): Promise<PurchaseRequest[]> {
+    if (!isSupabaseConfigured || !supabase) return purchaseRequests.value;
+    try {
+      let query = supabase
+        .from('purchase_requests')
+        .select('*, buyer:public_profiles!purchase_requests_buyer_id_fkey(nama_tampilan, nama_toko_profesi)')
+        .order('created_at', { ascending: false });
+      if (statusFilter !== 'all') {
+        query = query.eq('status', statusFilter);
+      }
+      const { data, error } = await query;
+      if (error) throw error;
+      purchaseRequests.value = (data || []).map((row: any) => ({
+        ...row,
+        qty: Number(row.qty) || 0,
+        budget_min: row.budget_min !== null && row.budget_min !== undefined ? Number(row.budget_min) : null,
+        budget_max: row.budget_max !== null && row.budget_max !== undefined ? Number(row.budget_max) : null,
+        buyer_nama: row.buyer?.nama_tampilan || 'Pembeli UMKM',
+        buyer_toko: row.buyer?.nama_toko_profesi || ''
+      })) as PurchaseRequest[];
+      return purchaseRequests.value;
+    } catch (err: unknown) {
+      showToast(mapSafeErrorMessage(err, 'Daftar permintaan beli belum dapat dimuat.'), 'error');
+      return purchaseRequests.value;
+    }
+  }
+
+  async function createPurchaseRequest(payload: {
+    title: string;
+    category: UnifiedCatalogCategory;
+    qty: number;
+    unit: string;
+    area: string;
+    budget_min?: number | null;
+    budget_max?: number | null;
+    deadline?: string | null;
+    notes?: string;
+  }): Promise<{ success: boolean; message: string; request?: PurchaseRequest }> {
+    if (!currentUser.value) {
+      return { success: false, message: 'Harap masuk terlebih dahulu untuk membuat permintaan beli.' };
+    }
+    const qty = Number(payload.qty);
+    if (!payload.title.trim() || !payload.area.trim() || !Number.isFinite(qty) || qty <= 0) {
+      return { success: false, message: 'Judul, area, dan jumlah permintaan harus diisi dengan benar.' };
+    }
+    if (!isSupabaseConfigured || !supabase) {
+      return { success: false, message: 'Layanan permintaan beli belum tersedia.' };
+    }
+    try {
+      const { data, error } = await supabase
+        .from('purchase_requests')
+        .insert({
+          buyer_id: currentUser.value.id,
+          title: payload.title.trim(),
+          category: payload.category,
+          qty,
+          unit: payload.unit.trim() || 'kg',
+          area: payload.area.trim(),
+          budget_min: payload.budget_min ?? null,
+          budget_max: payload.budget_max ?? null,
+          deadline: payload.deadline || null,
+          notes: payload.notes?.trim() || '',
+          status: 'open'
+        })
+        .select('*')
+        .single();
+      if (error) throw error;
+      const created: PurchaseRequest = {
+        ...(data as PurchaseRequest),
+        qty: Number(data.qty) || qty,
+        buyer_nama: currentUser.value.nama_tampilan,
+        buyer_toko: currentUser.value.nama_toko_profesi || ''
+      };
+      purchaseRequests.value.unshift(created);
+      return { success: true, message: 'Permintaan beli berhasil dipublikasikan.', request: created };
+    } catch (err: unknown) {
+      const msg = mapSafeErrorMessage(err, 'Permintaan beli belum dapat disimpan.');
+      showToast(msg, 'error');
+      return { success: false, message: msg };
+    }
+  }
+
+  async function updatePurchaseRequestStatus(requestId: string, status: PurchaseRequestStatus): Promise<boolean> {
+    if (!currentUser.value || !isSupabaseConfigured || !supabase) return false;
+    try {
+      const { error } = await supabase
+        .from('purchase_requests')
+        .update({ status, updated_at: new Date().toISOString() })
+        .eq('id', requestId)
+        .eq('buyer_id', currentUser.value.id);
+      if (error) throw error;
+      const target = purchaseRequests.value.find((item) => item.id === requestId);
+      if (target) target.status = status;
+      return true;
+    } catch (err: unknown) {
+      showToast(mapSafeErrorMessage(err, 'Status permintaan beli belum dapat diperbarui.'), 'error');
+      return false;
+    }
+  }
+
+  return { success: true };
       } catch (err: any) {
         const safeMsg = mapSafeErrorMessage(err, 'Laporan belum dapat diproses.');
         showToast(safeMsg, 'error');
-        return { success: false, message: safeMsg };
+        // =========================================================================
+  // PERMINTAAN BELI 2-ARAH (PURCHASE_REQUESTS - BLUEPRINT v2.3)
+  // =========================================================================
+  async function loadPurchaseRequests(statusFilter: PurchaseRequestStatus | 'all' = 'open'): Promise<PurchaseRequest[]> {
+    if (!isSupabaseConfigured || !supabase) return purchaseRequests.value;
+    try {
+      let query = supabase
+        .from('purchase_requests')
+        .select('*, buyer:public_profiles!purchase_requests_buyer_id_fkey(nama_tampilan, nama_toko_profesi)')
+        .order('created_at', { ascending: false });
+      if (statusFilter !== 'all') {
+        query = query.eq('status', statusFilter);
+      }
+      const { data, error } = await query;
+      if (error) throw error;
+      purchaseRequests.value = (data || []).map((row: any) => ({
+        ...row,
+        qty: Number(row.qty) || 0,
+        budget_min: row.budget_min !== null && row.budget_min !== undefined ? Number(row.budget_min) : null,
+        budget_max: row.budget_max !== null && row.budget_max !== undefined ? Number(row.budget_max) : null,
+        buyer_nama: row.buyer?.nama_tampilan || 'Pembeli UMKM',
+        buyer_toko: row.buyer?.nama_toko_profesi || ''
+      })) as PurchaseRequest[];
+      return purchaseRequests.value;
+    } catch (err: unknown) {
+      showToast(mapSafeErrorMessage(err, 'Daftar permintaan beli belum dapat dimuat.'), 'error');
+      return purchaseRequests.value;
+    }
+  }
+
+  async function createPurchaseRequest(payload: {
+    title: string;
+    category: UnifiedCatalogCategory;
+    qty: number;
+    unit: string;
+    area: string;
+    budget_min?: number | null;
+    budget_max?: number | null;
+    deadline?: string | null;
+    notes?: string;
+  }): Promise<{ success: boolean; message: string; request?: PurchaseRequest }> {
+    if (!currentUser.value) {
+      return { success: false, message: 'Harap masuk terlebih dahulu untuk membuat permintaan beli.' };
+    }
+    const qty = Number(payload.qty);
+    if (!payload.title.trim() || !payload.area.trim() || !Number.isFinite(qty) || qty <= 0) {
+      return { success: false, message: 'Judul, area, dan jumlah permintaan harus diisi dengan benar.' };
+    }
+    if (!isSupabaseConfigured || !supabase) {
+      return { success: false, message: 'Layanan permintaan beli belum tersedia.' };
+    }
+    try {
+      const { data, error } = await supabase
+        .from('purchase_requests')
+        .insert({
+          buyer_id: currentUser.value.id,
+          title: payload.title.trim(),
+          category: payload.category,
+          qty,
+          unit: payload.unit.trim() || 'kg',
+          area: payload.area.trim(),
+          budget_min: payload.budget_min ?? null,
+          budget_max: payload.budget_max ?? null,
+          deadline: payload.deadline || null,
+          notes: payload.notes?.trim() || '',
+          status: 'open'
+        })
+        .select('*')
+        .single();
+      if (error) throw error;
+      const created: PurchaseRequest = {
+        ...(data as PurchaseRequest),
+        qty: Number(data.qty) || qty,
+        buyer_nama: currentUser.value.nama_tampilan,
+        buyer_toko: currentUser.value.nama_toko_profesi || ''
+      };
+      purchaseRequests.value.unshift(created);
+      return { success: true, message: 'Permintaan beli berhasil dipublikasikan.', request: created };
+    } catch (err: unknown) {
+      const msg = mapSafeErrorMessage(err, 'Permintaan beli belum dapat disimpan.');
+      showToast(msg, 'error');
+      return { success: false, message: msg };
+    }
+  }
+
+  async function updatePurchaseRequestStatus(requestId: string, status: PurchaseRequestStatus): Promise<boolean> {
+    if (!currentUser.value || !isSupabaseConfigured || !supabase) return false;
+    try {
+      const { error } = await supabase
+        .from('purchase_requests')
+        .update({ status, updated_at: new Date().toISOString() })
+        .eq('id', requestId)
+        .eq('buyer_id', currentUser.value.id);
+      if (error) throw error;
+      const target = purchaseRequests.value.find((item) => item.id === requestId);
+      if (target) target.status = status;
+      return true;
+    } catch (err: unknown) {
+      showToast(mapSafeErrorMessage(err, 'Status permintaan beli belum dapat diperbarui.'), 'error');
+      return false;
+    }
+  }
+
+  return { success: false, message: safeMsg };
       }
     }
 
-    return { success: false, message: 'Layanan laporan belum tersedia. Silakan coba lagi nanti.' };
+    // =========================================================================
+  // PERMINTAAN BELI 2-ARAH (PURCHASE_REQUESTS - BLUEPRINT v2.3)
+  // =========================================================================
+  async function loadPurchaseRequests(statusFilter: PurchaseRequestStatus | 'all' = 'open'): Promise<PurchaseRequest[]> {
+    if (!isSupabaseConfigured || !supabase) return purchaseRequests.value;
+    try {
+      let query = supabase
+        .from('purchase_requests')
+        .select('*, buyer:public_profiles!purchase_requests_buyer_id_fkey(nama_tampilan, nama_toko_profesi)')
+        .order('created_at', { ascending: false });
+      if (statusFilter !== 'all') {
+        query = query.eq('status', statusFilter);
+      }
+      const { data, error } = await query;
+      if (error) throw error;
+      purchaseRequests.value = (data || []).map((row: any) => ({
+        ...row,
+        qty: Number(row.qty) || 0,
+        budget_min: row.budget_min !== null && row.budget_min !== undefined ? Number(row.budget_min) : null,
+        budget_max: row.budget_max !== null && row.budget_max !== undefined ? Number(row.budget_max) : null,
+        buyer_nama: row.buyer?.nama_tampilan || 'Pembeli UMKM',
+        buyer_toko: row.buyer?.nama_toko_profesi || ''
+      })) as PurchaseRequest[];
+      return purchaseRequests.value;
+    } catch (err: unknown) {
+      showToast(mapSafeErrorMessage(err, 'Daftar permintaan beli belum dapat dimuat.'), 'error');
+      return purchaseRequests.value;
+    }
+  }
+
+  async function createPurchaseRequest(payload: {
+    title: string;
+    category: UnifiedCatalogCategory;
+    qty: number;
+    unit: string;
+    area: string;
+    budget_min?: number | null;
+    budget_max?: number | null;
+    deadline?: string | null;
+    notes?: string;
+  }): Promise<{ success: boolean; message: string; request?: PurchaseRequest }> {
+    if (!currentUser.value) {
+      return { success: false, message: 'Harap masuk terlebih dahulu untuk membuat permintaan beli.' };
+    }
+    const qty = Number(payload.qty);
+    if (!payload.title.trim() || !payload.area.trim() || !Number.isFinite(qty) || qty <= 0) {
+      return { success: false, message: 'Judul, area, dan jumlah permintaan harus diisi dengan benar.' };
+    }
+    if (!isSupabaseConfigured || !supabase) {
+      return { success: false, message: 'Layanan permintaan beli belum tersedia.' };
+    }
+    try {
+      const { data, error } = await supabase
+        .from('purchase_requests')
+        .insert({
+          buyer_id: currentUser.value.id,
+          title: payload.title.trim(),
+          category: payload.category,
+          qty,
+          unit: payload.unit.trim() || 'kg',
+          area: payload.area.trim(),
+          budget_min: payload.budget_min ?? null,
+          budget_max: payload.budget_max ?? null,
+          deadline: payload.deadline || null,
+          notes: payload.notes?.trim() || '',
+          status: 'open'
+        })
+        .select('*')
+        .single();
+      if (error) throw error;
+      const created: PurchaseRequest = {
+        ...(data as PurchaseRequest),
+        qty: Number(data.qty) || qty,
+        buyer_nama: currentUser.value.nama_tampilan,
+        buyer_toko: currentUser.value.nama_toko_profesi || ''
+      };
+      purchaseRequests.value.unshift(created);
+      return { success: true, message: 'Permintaan beli berhasil dipublikasikan.', request: created };
+    } catch (err: unknown) {
+      const msg = mapSafeErrorMessage(err, 'Permintaan beli belum dapat disimpan.');
+      showToast(msg, 'error');
+      return { success: false, message: msg };
+    }
+  }
+
+  async function updatePurchaseRequestStatus(requestId: string, status: PurchaseRequestStatus): Promise<boolean> {
+    if (!currentUser.value || !isSupabaseConfigured || !supabase) return false;
+    try {
+      const { error } = await supabase
+        .from('purchase_requests')
+        .update({ status, updated_at: new Date().toISOString() })
+        .eq('id', requestId)
+        .eq('buyer_id', currentUser.value.id);
+      if (error) throw error;
+      const target = purchaseRequests.value.find((item) => item.id === requestId);
+      if (target) target.status = status;
+      return true;
+    } catch (err: unknown) {
+      showToast(mapSafeErrorMessage(err, 'Status permintaan beli belum dapat diperbarui.'), 'error');
+      return false;
+    }
+  }
+
+  return { success: false, message: 'Layanan laporan belum tersedia. Silakan coba lagi nanti.' };
   }
 
   async function markNotificationRead(id: string) {
@@ -1663,7 +4769,110 @@ Apakah masih tersedia untuk saya ambil? Terima kasih.`;
   async function adminDeleteListing(listingId: string, reason: string): Promise<{ success: boolean; message?: string }> {
     if (!isAdmin.value) return { success: false, message: 'Akses admin diperlukan.' };
     if (deals.value.some((deal) => deal.listing_id === listingId)) {
-      return { success: false, message: 'Listing memiliki riwayat transaksi dan tidak dapat dihapus.' };
+      // =========================================================================
+  // PERMINTAAN BELI 2-ARAH (PURCHASE_REQUESTS - BLUEPRINT v2.3)
+  // =========================================================================
+  async function loadPurchaseRequests(statusFilter: PurchaseRequestStatus | 'all' = 'open'): Promise<PurchaseRequest[]> {
+    if (!isSupabaseConfigured || !supabase) return purchaseRequests.value;
+    try {
+      let query = supabase
+        .from('purchase_requests')
+        .select('*, buyer:public_profiles!purchase_requests_buyer_id_fkey(nama_tampilan, nama_toko_profesi)')
+        .order('created_at', { ascending: false });
+      if (statusFilter !== 'all') {
+        query = query.eq('status', statusFilter);
+      }
+      const { data, error } = await query;
+      if (error) throw error;
+      purchaseRequests.value = (data || []).map((row: any) => ({
+        ...row,
+        qty: Number(row.qty) || 0,
+        budget_min: row.budget_min !== null && row.budget_min !== undefined ? Number(row.budget_min) : null,
+        budget_max: row.budget_max !== null && row.budget_max !== undefined ? Number(row.budget_max) : null,
+        buyer_nama: row.buyer?.nama_tampilan || 'Pembeli UMKM',
+        buyer_toko: row.buyer?.nama_toko_profesi || ''
+      })) as PurchaseRequest[];
+      return purchaseRequests.value;
+    } catch (err: unknown) {
+      showToast(mapSafeErrorMessage(err, 'Daftar permintaan beli belum dapat dimuat.'), 'error');
+      return purchaseRequests.value;
+    }
+  }
+
+  async function createPurchaseRequest(payload: {
+    title: string;
+    category: UnifiedCatalogCategory;
+    qty: number;
+    unit: string;
+    area: string;
+    budget_min?: number | null;
+    budget_max?: number | null;
+    deadline?: string | null;
+    notes?: string;
+  }): Promise<{ success: boolean; message: string; request?: PurchaseRequest }> {
+    if (!currentUser.value) {
+      return { success: false, message: 'Harap masuk terlebih dahulu untuk membuat permintaan beli.' };
+    }
+    const qty = Number(payload.qty);
+    if (!payload.title.trim() || !payload.area.trim() || !Number.isFinite(qty) || qty <= 0) {
+      return { success: false, message: 'Judul, area, dan jumlah permintaan harus diisi dengan benar.' };
+    }
+    if (!isSupabaseConfigured || !supabase) {
+      return { success: false, message: 'Layanan permintaan beli belum tersedia.' };
+    }
+    try {
+      const { data, error } = await supabase
+        .from('purchase_requests')
+        .insert({
+          buyer_id: currentUser.value.id,
+          title: payload.title.trim(),
+          category: payload.category,
+          qty,
+          unit: payload.unit.trim() || 'kg',
+          area: payload.area.trim(),
+          budget_min: payload.budget_min ?? null,
+          budget_max: payload.budget_max ?? null,
+          deadline: payload.deadline || null,
+          notes: payload.notes?.trim() || '',
+          status: 'open'
+        })
+        .select('*')
+        .single();
+      if (error) throw error;
+      const created: PurchaseRequest = {
+        ...(data as PurchaseRequest),
+        qty: Number(data.qty) || qty,
+        buyer_nama: currentUser.value.nama_tampilan,
+        buyer_toko: currentUser.value.nama_toko_profesi || ''
+      };
+      purchaseRequests.value.unshift(created);
+      return { success: true, message: 'Permintaan beli berhasil dipublikasikan.', request: created };
+    } catch (err: unknown) {
+      const msg = mapSafeErrorMessage(err, 'Permintaan beli belum dapat disimpan.');
+      showToast(msg, 'error');
+      return { success: false, message: msg };
+    }
+  }
+
+  async function updatePurchaseRequestStatus(requestId: string, status: PurchaseRequestStatus): Promise<boolean> {
+    if (!currentUser.value || !isSupabaseConfigured || !supabase) return false;
+    try {
+      const { error } = await supabase
+        .from('purchase_requests')
+        .update({ status, updated_at: new Date().toISOString() })
+        .eq('id', requestId)
+        .eq('buyer_id', currentUser.value.id);
+      if (error) throw error;
+      const target = purchaseRequests.value.find((item) => item.id === requestId);
+      if (target) target.status = status;
+      return true;
+    } catch (err: unknown) {
+      showToast(mapSafeErrorMessage(err, 'Status permintaan beli belum dapat diperbarui.'), 'error');
+      return false;
+    }
+  }
+
+  return { success: false, message: 'Listing memiliki riwayat transaksi dan tidak dapat dihapus.' };
     }
 
     if (isSupabaseConfigured && supabase) {
@@ -1689,7 +4898,110 @@ Apakah masih tersedia untuk saya ambil? Terima kasih.`;
       listings.value = listings.value.filter((listing) => listing.id !== listingId);
       recordAdminAction('hapus_listing', 'listing', listingId, reason);
     }
-    return { success: true };
+    // =========================================================================
+  // PERMINTAAN BELI 2-ARAH (PURCHASE_REQUESTS - BLUEPRINT v2.3)
+  // =========================================================================
+  async function loadPurchaseRequests(statusFilter: PurchaseRequestStatus | 'all' = 'open'): Promise<PurchaseRequest[]> {
+    if (!isSupabaseConfigured || !supabase) return purchaseRequests.value;
+    try {
+      let query = supabase
+        .from('purchase_requests')
+        .select('*, buyer:public_profiles!purchase_requests_buyer_id_fkey(nama_tampilan, nama_toko_profesi)')
+        .order('created_at', { ascending: false });
+      if (statusFilter !== 'all') {
+        query = query.eq('status', statusFilter);
+      }
+      const { data, error } = await query;
+      if (error) throw error;
+      purchaseRequests.value = (data || []).map((row: any) => ({
+        ...row,
+        qty: Number(row.qty) || 0,
+        budget_min: row.budget_min !== null && row.budget_min !== undefined ? Number(row.budget_min) : null,
+        budget_max: row.budget_max !== null && row.budget_max !== undefined ? Number(row.budget_max) : null,
+        buyer_nama: row.buyer?.nama_tampilan || 'Pembeli UMKM',
+        buyer_toko: row.buyer?.nama_toko_profesi || ''
+      })) as PurchaseRequest[];
+      return purchaseRequests.value;
+    } catch (err: unknown) {
+      showToast(mapSafeErrorMessage(err, 'Daftar permintaan beli belum dapat dimuat.'), 'error');
+      return purchaseRequests.value;
+    }
+  }
+
+  async function createPurchaseRequest(payload: {
+    title: string;
+    category: UnifiedCatalogCategory;
+    qty: number;
+    unit: string;
+    area: string;
+    budget_min?: number | null;
+    budget_max?: number | null;
+    deadline?: string | null;
+    notes?: string;
+  }): Promise<{ success: boolean; message: string; request?: PurchaseRequest }> {
+    if (!currentUser.value) {
+      return { success: false, message: 'Harap masuk terlebih dahulu untuk membuat permintaan beli.' };
+    }
+    const qty = Number(payload.qty);
+    if (!payload.title.trim() || !payload.area.trim() || !Number.isFinite(qty) || qty <= 0) {
+      return { success: false, message: 'Judul, area, dan jumlah permintaan harus diisi dengan benar.' };
+    }
+    if (!isSupabaseConfigured || !supabase) {
+      return { success: false, message: 'Layanan permintaan beli belum tersedia.' };
+    }
+    try {
+      const { data, error } = await supabase
+        .from('purchase_requests')
+        .insert({
+          buyer_id: currentUser.value.id,
+          title: payload.title.trim(),
+          category: payload.category,
+          qty,
+          unit: payload.unit.trim() || 'kg',
+          area: payload.area.trim(),
+          budget_min: payload.budget_min ?? null,
+          budget_max: payload.budget_max ?? null,
+          deadline: payload.deadline || null,
+          notes: payload.notes?.trim() || '',
+          status: 'open'
+        })
+        .select('*')
+        .single();
+      if (error) throw error;
+      const created: PurchaseRequest = {
+        ...(data as PurchaseRequest),
+        qty: Number(data.qty) || qty,
+        buyer_nama: currentUser.value.nama_tampilan,
+        buyer_toko: currentUser.value.nama_toko_profesi || ''
+      };
+      purchaseRequests.value.unshift(created);
+      return { success: true, message: 'Permintaan beli berhasil dipublikasikan.', request: created };
+    } catch (err: unknown) {
+      const msg = mapSafeErrorMessage(err, 'Permintaan beli belum dapat disimpan.');
+      showToast(msg, 'error');
+      return { success: false, message: msg };
+    }
+  }
+
+  async function updatePurchaseRequestStatus(requestId: string, status: PurchaseRequestStatus): Promise<boolean> {
+    if (!currentUser.value || !isSupabaseConfigured || !supabase) return false;
+    try {
+      const { error } = await supabase
+        .from('purchase_requests')
+        .update({ status, updated_at: new Date().toISOString() })
+        .eq('id', requestId)
+        .eq('buyer_id', currentUser.value.id);
+      if (error) throw error;
+      const target = purchaseRequests.value.find((item) => item.id === requestId);
+      if (target) target.status = status;
+      return true;
+    } catch (err: unknown) {
+      showToast(mapSafeErrorMessage(err, 'Status permintaan beli belum dapat diperbarui.'), 'error');
+      return false;
+    }
+  }
+
+  return { success: true };
   }
 
   async function adminDeleteShowcaseProduct(productId: string, reason: string): Promise<boolean> {
@@ -1941,11 +5253,217 @@ Apakah masih tersedia untuk saya ambil? Terima kasih.`;
         type: 'open_post',
         payload: { mode: 'etalase' }
       });
-      return { success: false, message: 'Harus login terlebih dahulu.' };
+      // =========================================================================
+  // PERMINTAAN BELI 2-ARAH (PURCHASE_REQUESTS - BLUEPRINT v2.3)
+  // =========================================================================
+  async function loadPurchaseRequests(statusFilter: PurchaseRequestStatus | 'all' = 'open'): Promise<PurchaseRequest[]> {
+    if (!isSupabaseConfigured || !supabase) return purchaseRequests.value;
+    try {
+      let query = supabase
+        .from('purchase_requests')
+        .select('*, buyer:public_profiles!purchase_requests_buyer_id_fkey(nama_tampilan, nama_toko_profesi)')
+        .order('created_at', { ascending: false });
+      if (statusFilter !== 'all') {
+        query = query.eq('status', statusFilter);
+      }
+      const { data, error } = await query;
+      if (error) throw error;
+      purchaseRequests.value = (data || []).map((row: any) => ({
+        ...row,
+        qty: Number(row.qty) || 0,
+        budget_min: row.budget_min !== null && row.budget_min !== undefined ? Number(row.budget_min) : null,
+        budget_max: row.budget_max !== null && row.budget_max !== undefined ? Number(row.budget_max) : null,
+        buyer_nama: row.buyer?.nama_tampilan || 'Pembeli UMKM',
+        buyer_toko: row.buyer?.nama_toko_profesi || ''
+      })) as PurchaseRequest[];
+      return purchaseRequests.value;
+    } catch (err: unknown) {
+      showToast(mapSafeErrorMessage(err, 'Daftar permintaan beli belum dapat dimuat.'), 'error');
+      return purchaseRequests.value;
+    }
+  }
+
+  async function createPurchaseRequest(payload: {
+    title: string;
+    category: UnifiedCatalogCategory;
+    qty: number;
+    unit: string;
+    area: string;
+    budget_min?: number | null;
+    budget_max?: number | null;
+    deadline?: string | null;
+    notes?: string;
+  }): Promise<{ success: boolean; message: string; request?: PurchaseRequest }> {
+    if (!currentUser.value) {
+      return { success: false, message: 'Harap masuk terlebih dahulu untuk membuat permintaan beli.' };
+    }
+    const qty = Number(payload.qty);
+    if (!payload.title.trim() || !payload.area.trim() || !Number.isFinite(qty) || qty <= 0) {
+      return { success: false, message: 'Judul, area, dan jumlah permintaan harus diisi dengan benar.' };
+    }
+    if (!isSupabaseConfigured || !supabase) {
+      return { success: false, message: 'Layanan permintaan beli belum tersedia.' };
+    }
+    try {
+      const { data, error } = await supabase
+        .from('purchase_requests')
+        .insert({
+          buyer_id: currentUser.value.id,
+          title: payload.title.trim(),
+          category: payload.category,
+          qty,
+          unit: payload.unit.trim() || 'kg',
+          area: payload.area.trim(),
+          budget_min: payload.budget_min ?? null,
+          budget_max: payload.budget_max ?? null,
+          deadline: payload.deadline || null,
+          notes: payload.notes?.trim() || '',
+          status: 'open'
+        })
+        .select('*')
+        .single();
+      if (error) throw error;
+      const created: PurchaseRequest = {
+        ...(data as PurchaseRequest),
+        qty: Number(data.qty) || qty,
+        buyer_nama: currentUser.value.nama_tampilan,
+        buyer_toko: currentUser.value.nama_toko_profesi || ''
+      };
+      purchaseRequests.value.unshift(created);
+      return { success: true, message: 'Permintaan beli berhasil dipublikasikan.', request: created };
+    } catch (err: unknown) {
+      const msg = mapSafeErrorMessage(err, 'Permintaan beli belum dapat disimpan.');
+      showToast(msg, 'error');
+      return { success: false, message: msg };
+    }
+  }
+
+  async function updatePurchaseRequestStatus(requestId: string, status: PurchaseRequestStatus): Promise<boolean> {
+    if (!currentUser.value || !isSupabaseConfigured || !supabase) return false;
+    try {
+      const { error } = await supabase
+        .from('purchase_requests')
+        .update({ status, updated_at: new Date().toISOString() })
+        .eq('id', requestId)
+        .eq('buyer_id', currentUser.value.id);
+      if (error) throw error;
+      const target = purchaseRequests.value.find((item) => item.id === requestId);
+      if (target) target.status = status;
+      return true;
+    } catch (err: unknown) {
+      showToast(mapSafeErrorMessage(err, 'Status permintaan beli belum dapat diperbarui.'), 'error');
+      return false;
+    }
+  }
+
+  return { success: false, message: 'Harus login terlebih dahulu.' };
     }
 
     if (isAccountSanctioned.value) {
-      return { success: false, message: 'Akun Anda sedang dalam masa sanksi.' };
+      // =========================================================================
+  // PERMINTAAN BELI 2-ARAH (PURCHASE_REQUESTS - BLUEPRINT v2.3)
+  // =========================================================================
+  async function loadPurchaseRequests(statusFilter: PurchaseRequestStatus | 'all' = 'open'): Promise<PurchaseRequest[]> {
+    if (!isSupabaseConfigured || !supabase) return purchaseRequests.value;
+    try {
+      let query = supabase
+        .from('purchase_requests')
+        .select('*, buyer:public_profiles!purchase_requests_buyer_id_fkey(nama_tampilan, nama_toko_profesi)')
+        .order('created_at', { ascending: false });
+      if (statusFilter !== 'all') {
+        query = query.eq('status', statusFilter);
+      }
+      const { data, error } = await query;
+      if (error) throw error;
+      purchaseRequests.value = (data || []).map((row: any) => ({
+        ...row,
+        qty: Number(row.qty) || 0,
+        budget_min: row.budget_min !== null && row.budget_min !== undefined ? Number(row.budget_min) : null,
+        budget_max: row.budget_max !== null && row.budget_max !== undefined ? Number(row.budget_max) : null,
+        buyer_nama: row.buyer?.nama_tampilan || 'Pembeli UMKM',
+        buyer_toko: row.buyer?.nama_toko_profesi || ''
+      })) as PurchaseRequest[];
+      return purchaseRequests.value;
+    } catch (err: unknown) {
+      showToast(mapSafeErrorMessage(err, 'Daftar permintaan beli belum dapat dimuat.'), 'error');
+      return purchaseRequests.value;
+    }
+  }
+
+  async function createPurchaseRequest(payload: {
+    title: string;
+    category: UnifiedCatalogCategory;
+    qty: number;
+    unit: string;
+    area: string;
+    budget_min?: number | null;
+    budget_max?: number | null;
+    deadline?: string | null;
+    notes?: string;
+  }): Promise<{ success: boolean; message: string; request?: PurchaseRequest }> {
+    if (!currentUser.value) {
+      return { success: false, message: 'Harap masuk terlebih dahulu untuk membuat permintaan beli.' };
+    }
+    const qty = Number(payload.qty);
+    if (!payload.title.trim() || !payload.area.trim() || !Number.isFinite(qty) || qty <= 0) {
+      return { success: false, message: 'Judul, area, dan jumlah permintaan harus diisi dengan benar.' };
+    }
+    if (!isSupabaseConfigured || !supabase) {
+      return { success: false, message: 'Layanan permintaan beli belum tersedia.' };
+    }
+    try {
+      const { data, error } = await supabase
+        .from('purchase_requests')
+        .insert({
+          buyer_id: currentUser.value.id,
+          title: payload.title.trim(),
+          category: payload.category,
+          qty,
+          unit: payload.unit.trim() || 'kg',
+          area: payload.area.trim(),
+          budget_min: payload.budget_min ?? null,
+          budget_max: payload.budget_max ?? null,
+          deadline: payload.deadline || null,
+          notes: payload.notes?.trim() || '',
+          status: 'open'
+        })
+        .select('*')
+        .single();
+      if (error) throw error;
+      const created: PurchaseRequest = {
+        ...(data as PurchaseRequest),
+        qty: Number(data.qty) || qty,
+        buyer_nama: currentUser.value.nama_tampilan,
+        buyer_toko: currentUser.value.nama_toko_profesi || ''
+      };
+      purchaseRequests.value.unshift(created);
+      return { success: true, message: 'Permintaan beli berhasil dipublikasikan.', request: created };
+    } catch (err: unknown) {
+      const msg = mapSafeErrorMessage(err, 'Permintaan beli belum dapat disimpan.');
+      showToast(msg, 'error');
+      return { success: false, message: msg };
+    }
+  }
+
+  async function updatePurchaseRequestStatus(requestId: string, status: PurchaseRequestStatus): Promise<boolean> {
+    if (!currentUser.value || !isSupabaseConfigured || !supabase) return false;
+    try {
+      const { error } = await supabase
+        .from('purchase_requests')
+        .update({ status, updated_at: new Date().toISOString() })
+        .eq('id', requestId)
+        .eq('buyer_id', currentUser.value.id);
+      if (error) throw error;
+      const target = purchaseRequests.value.find((item) => item.id === requestId);
+      if (target) target.status = status;
+      return true;
+    } catch (err: unknown) {
+      showToast(mapSafeErrorMessage(err, 'Status permintaan beli belum dapat diperbarui.'), 'error');
+      return false;
+    }
+  }
+
+  return { success: false, message: 'Akun Anda sedang dalam masa sanksi.' };
     }
 
     const newId = 'p' + Date.now().toString(16).padStart(31, '0').slice(0, 31);
@@ -1955,7 +5473,110 @@ Apakah masih tersedia untuk saya ambil? Terima kasih.`;
     const availableStock = Number(payload.available_stock);
     const minOrder = Number(payload.min_order);
     if (!Number.isFinite(price) || price < 0 || !Number.isFinite(availableStock) || availableStock < 0 || !Number.isInteger(minOrder) || minOrder < 1) {
-      return { success: false, message: 'Harga, stok, atau jumlah minimum pemesanan tidak valid.' };
+      // =========================================================================
+  // PERMINTAAN BELI 2-ARAH (PURCHASE_REQUESTS - BLUEPRINT v2.3)
+  // =========================================================================
+  async function loadPurchaseRequests(statusFilter: PurchaseRequestStatus | 'all' = 'open'): Promise<PurchaseRequest[]> {
+    if (!isSupabaseConfigured || !supabase) return purchaseRequests.value;
+    try {
+      let query = supabase
+        .from('purchase_requests')
+        .select('*, buyer:public_profiles!purchase_requests_buyer_id_fkey(nama_tampilan, nama_toko_profesi)')
+        .order('created_at', { ascending: false });
+      if (statusFilter !== 'all') {
+        query = query.eq('status', statusFilter);
+      }
+      const { data, error } = await query;
+      if (error) throw error;
+      purchaseRequests.value = (data || []).map((row: any) => ({
+        ...row,
+        qty: Number(row.qty) || 0,
+        budget_min: row.budget_min !== null && row.budget_min !== undefined ? Number(row.budget_min) : null,
+        budget_max: row.budget_max !== null && row.budget_max !== undefined ? Number(row.budget_max) : null,
+        buyer_nama: row.buyer?.nama_tampilan || 'Pembeli UMKM',
+        buyer_toko: row.buyer?.nama_toko_profesi || ''
+      })) as PurchaseRequest[];
+      return purchaseRequests.value;
+    } catch (err: unknown) {
+      showToast(mapSafeErrorMessage(err, 'Daftar permintaan beli belum dapat dimuat.'), 'error');
+      return purchaseRequests.value;
+    }
+  }
+
+  async function createPurchaseRequest(payload: {
+    title: string;
+    category: UnifiedCatalogCategory;
+    qty: number;
+    unit: string;
+    area: string;
+    budget_min?: number | null;
+    budget_max?: number | null;
+    deadline?: string | null;
+    notes?: string;
+  }): Promise<{ success: boolean; message: string; request?: PurchaseRequest }> {
+    if (!currentUser.value) {
+      return { success: false, message: 'Harap masuk terlebih dahulu untuk membuat permintaan beli.' };
+    }
+    const qty = Number(payload.qty);
+    if (!payload.title.trim() || !payload.area.trim() || !Number.isFinite(qty) || qty <= 0) {
+      return { success: false, message: 'Judul, area, dan jumlah permintaan harus diisi dengan benar.' };
+    }
+    if (!isSupabaseConfigured || !supabase) {
+      return { success: false, message: 'Layanan permintaan beli belum tersedia.' };
+    }
+    try {
+      const { data, error } = await supabase
+        .from('purchase_requests')
+        .insert({
+          buyer_id: currentUser.value.id,
+          title: payload.title.trim(),
+          category: payload.category,
+          qty,
+          unit: payload.unit.trim() || 'kg',
+          area: payload.area.trim(),
+          budget_min: payload.budget_min ?? null,
+          budget_max: payload.budget_max ?? null,
+          deadline: payload.deadline || null,
+          notes: payload.notes?.trim() || '',
+          status: 'open'
+        })
+        .select('*')
+        .single();
+      if (error) throw error;
+      const created: PurchaseRequest = {
+        ...(data as PurchaseRequest),
+        qty: Number(data.qty) || qty,
+        buyer_nama: currentUser.value.nama_tampilan,
+        buyer_toko: currentUser.value.nama_toko_profesi || ''
+      };
+      purchaseRequests.value.unshift(created);
+      return { success: true, message: 'Permintaan beli berhasil dipublikasikan.', request: created };
+    } catch (err: unknown) {
+      const msg = mapSafeErrorMessage(err, 'Permintaan beli belum dapat disimpan.');
+      showToast(msg, 'error');
+      return { success: false, message: msg };
+    }
+  }
+
+  async function updatePurchaseRequestStatus(requestId: string, status: PurchaseRequestStatus): Promise<boolean> {
+    if (!currentUser.value || !isSupabaseConfigured || !supabase) return false;
+    try {
+      const { error } = await supabase
+        .from('purchase_requests')
+        .update({ status, updated_at: new Date().toISOString() })
+        .eq('id', requestId)
+        .eq('buyer_id', currentUser.value.id);
+      if (error) throw error;
+      const target = purchaseRequests.value.find((item) => item.id === requestId);
+      if (target) target.status = status;
+      return true;
+    } catch (err: unknown) {
+      showToast(mapSafeErrorMessage(err, 'Status permintaan beli belum dapat diperbarui.'), 'error');
+      return false;
+    }
+  }
+
+  return { success: false, message: 'Harga, stok, atau jumlah minimum pemesanan tidak valid.' };
     }
 
     const newProduct: ShowcaseProduct = {
@@ -2012,12 +5633,218 @@ Apakah masih tersedia untuk saya ambil? Terima kasih.`;
         if (data) newProduct.id = data.id;
       } catch (err: any) {
         console.warn('Gagal menyimpan showcase product ke Supabase:', err.message);
-        return { success: false, message: mapSafeErrorMessage(err, 'Produk katalog belum dapat disimpan.') };
+        // =========================================================================
+  // PERMINTAAN BELI 2-ARAH (PURCHASE_REQUESTS - BLUEPRINT v2.3)
+  // =========================================================================
+  async function loadPurchaseRequests(statusFilter: PurchaseRequestStatus | 'all' = 'open'): Promise<PurchaseRequest[]> {
+    if (!isSupabaseConfigured || !supabase) return purchaseRequests.value;
+    try {
+      let query = supabase
+        .from('purchase_requests')
+        .select('*, buyer:public_profiles!purchase_requests_buyer_id_fkey(nama_tampilan, nama_toko_profesi)')
+        .order('created_at', { ascending: false });
+      if (statusFilter !== 'all') {
+        query = query.eq('status', statusFilter);
+      }
+      const { data, error } = await query;
+      if (error) throw error;
+      purchaseRequests.value = (data || []).map((row: any) => ({
+        ...row,
+        qty: Number(row.qty) || 0,
+        budget_min: row.budget_min !== null && row.budget_min !== undefined ? Number(row.budget_min) : null,
+        budget_max: row.budget_max !== null && row.budget_max !== undefined ? Number(row.budget_max) : null,
+        buyer_nama: row.buyer?.nama_tampilan || 'Pembeli UMKM',
+        buyer_toko: row.buyer?.nama_toko_profesi || ''
+      })) as PurchaseRequest[];
+      return purchaseRequests.value;
+    } catch (err: unknown) {
+      showToast(mapSafeErrorMessage(err, 'Daftar permintaan beli belum dapat dimuat.'), 'error');
+      return purchaseRequests.value;
+    }
+  }
+
+  async function createPurchaseRequest(payload: {
+    title: string;
+    category: UnifiedCatalogCategory;
+    qty: number;
+    unit: string;
+    area: string;
+    budget_min?: number | null;
+    budget_max?: number | null;
+    deadline?: string | null;
+    notes?: string;
+  }): Promise<{ success: boolean; message: string; request?: PurchaseRequest }> {
+    if (!currentUser.value) {
+      return { success: false, message: 'Harap masuk terlebih dahulu untuk membuat permintaan beli.' };
+    }
+    const qty = Number(payload.qty);
+    if (!payload.title.trim() || !payload.area.trim() || !Number.isFinite(qty) || qty <= 0) {
+      return { success: false, message: 'Judul, area, dan jumlah permintaan harus diisi dengan benar.' };
+    }
+    if (!isSupabaseConfigured || !supabase) {
+      return { success: false, message: 'Layanan permintaan beli belum tersedia.' };
+    }
+    try {
+      const { data, error } = await supabase
+        .from('purchase_requests')
+        .insert({
+          buyer_id: currentUser.value.id,
+          title: payload.title.trim(),
+          category: payload.category,
+          qty,
+          unit: payload.unit.trim() || 'kg',
+          area: payload.area.trim(),
+          budget_min: payload.budget_min ?? null,
+          budget_max: payload.budget_max ?? null,
+          deadline: payload.deadline || null,
+          notes: payload.notes?.trim() || '',
+          status: 'open'
+        })
+        .select('*')
+        .single();
+      if (error) throw error;
+      const created: PurchaseRequest = {
+        ...(data as PurchaseRequest),
+        qty: Number(data.qty) || qty,
+        buyer_nama: currentUser.value.nama_tampilan,
+        buyer_toko: currentUser.value.nama_toko_profesi || ''
+      };
+      purchaseRequests.value.unshift(created);
+      return { success: true, message: 'Permintaan beli berhasil dipublikasikan.', request: created };
+    } catch (err: unknown) {
+      const msg = mapSafeErrorMessage(err, 'Permintaan beli belum dapat disimpan.');
+      showToast(msg, 'error');
+      return { success: false, message: msg };
+    }
+  }
+
+  async function updatePurchaseRequestStatus(requestId: string, status: PurchaseRequestStatus): Promise<boolean> {
+    if (!currentUser.value || !isSupabaseConfigured || !supabase) return false;
+    try {
+      const { error } = await supabase
+        .from('purchase_requests')
+        .update({ status, updated_at: new Date().toISOString() })
+        .eq('id', requestId)
+        .eq('buyer_id', currentUser.value.id);
+      if (error) throw error;
+      const target = purchaseRequests.value.find((item) => item.id === requestId);
+      if (target) target.status = status;
+      return true;
+    } catch (err: unknown) {
+      showToast(mapSafeErrorMessage(err, 'Status permintaan beli belum dapat diperbarui.'), 'error');
+      return false;
+    }
+  }
+
+  return { success: false, message: mapSafeErrorMessage(err, 'Produk katalog belum dapat disimpan.') };
       }
     }
 
     showcaseProducts.value.unshift(newProduct);
-    return { success: true, message: 'Produk berhasil ditambahkan.', product: newProduct };
+    // =========================================================================
+  // PERMINTAAN BELI 2-ARAH (PURCHASE_REQUESTS - BLUEPRINT v2.3)
+  // =========================================================================
+  async function loadPurchaseRequests(statusFilter: PurchaseRequestStatus | 'all' = 'open'): Promise<PurchaseRequest[]> {
+    if (!isSupabaseConfigured || !supabase) return purchaseRequests.value;
+    try {
+      let query = supabase
+        .from('purchase_requests')
+        .select('*, buyer:public_profiles!purchase_requests_buyer_id_fkey(nama_tampilan, nama_toko_profesi)')
+        .order('created_at', { ascending: false });
+      if (statusFilter !== 'all') {
+        query = query.eq('status', statusFilter);
+      }
+      const { data, error } = await query;
+      if (error) throw error;
+      purchaseRequests.value = (data || []).map((row: any) => ({
+        ...row,
+        qty: Number(row.qty) || 0,
+        budget_min: row.budget_min !== null && row.budget_min !== undefined ? Number(row.budget_min) : null,
+        budget_max: row.budget_max !== null && row.budget_max !== undefined ? Number(row.budget_max) : null,
+        buyer_nama: row.buyer?.nama_tampilan || 'Pembeli UMKM',
+        buyer_toko: row.buyer?.nama_toko_profesi || ''
+      })) as PurchaseRequest[];
+      return purchaseRequests.value;
+    } catch (err: unknown) {
+      showToast(mapSafeErrorMessage(err, 'Daftar permintaan beli belum dapat dimuat.'), 'error');
+      return purchaseRequests.value;
+    }
+  }
+
+  async function createPurchaseRequest(payload: {
+    title: string;
+    category: UnifiedCatalogCategory;
+    qty: number;
+    unit: string;
+    area: string;
+    budget_min?: number | null;
+    budget_max?: number | null;
+    deadline?: string | null;
+    notes?: string;
+  }): Promise<{ success: boolean; message: string; request?: PurchaseRequest }> {
+    if (!currentUser.value) {
+      return { success: false, message: 'Harap masuk terlebih dahulu untuk membuat permintaan beli.' };
+    }
+    const qty = Number(payload.qty);
+    if (!payload.title.trim() || !payload.area.trim() || !Number.isFinite(qty) || qty <= 0) {
+      return { success: false, message: 'Judul, area, dan jumlah permintaan harus diisi dengan benar.' };
+    }
+    if (!isSupabaseConfigured || !supabase) {
+      return { success: false, message: 'Layanan permintaan beli belum tersedia.' };
+    }
+    try {
+      const { data, error } = await supabase
+        .from('purchase_requests')
+        .insert({
+          buyer_id: currentUser.value.id,
+          title: payload.title.trim(),
+          category: payload.category,
+          qty,
+          unit: payload.unit.trim() || 'kg',
+          area: payload.area.trim(),
+          budget_min: payload.budget_min ?? null,
+          budget_max: payload.budget_max ?? null,
+          deadline: payload.deadline || null,
+          notes: payload.notes?.trim() || '',
+          status: 'open'
+        })
+        .select('*')
+        .single();
+      if (error) throw error;
+      const created: PurchaseRequest = {
+        ...(data as PurchaseRequest),
+        qty: Number(data.qty) || qty,
+        buyer_nama: currentUser.value.nama_tampilan,
+        buyer_toko: currentUser.value.nama_toko_profesi || ''
+      };
+      purchaseRequests.value.unshift(created);
+      return { success: true, message: 'Permintaan beli berhasil dipublikasikan.', request: created };
+    } catch (err: unknown) {
+      const msg = mapSafeErrorMessage(err, 'Permintaan beli belum dapat disimpan.');
+      showToast(msg, 'error');
+      return { success: false, message: msg };
+    }
+  }
+
+  async function updatePurchaseRequestStatus(requestId: string, status: PurchaseRequestStatus): Promise<boolean> {
+    if (!currentUser.value || !isSupabaseConfigured || !supabase) return false;
+    try {
+      const { error } = await supabase
+        .from('purchase_requests')
+        .update({ status, updated_at: new Date().toISOString() })
+        .eq('id', requestId)
+        .eq('buyer_id', currentUser.value.id);
+      if (error) throw error;
+      const target = purchaseRequests.value.find((item) => item.id === requestId);
+      if (target) target.status = status;
+      return true;
+    } catch (err: unknown) {
+      showToast(mapSafeErrorMessage(err, 'Status permintaan beli belum dapat diperbarui.'), 'error');
+      return false;
+    }
+  }
+
+  return { success: true, message: 'Produk berhasil ditambahkan.', product: newProduct };
   }
 
   async function updateShowcaseProduct(
@@ -2036,10 +5863,216 @@ Apakah masih tersedia untuk saya ambil? Terima kasih.`;
   ): Promise<{ success: boolean; message: string }> {
     const product = showcaseProducts.value.find((item) => item.id === productId);
     if (!currentUser.value || !product || product.owner_id !== currentUser.value.id) {
-      return { success: false, message: 'Produk tidak ditemukan atau bukan milik akun ini.' };
+      // =========================================================================
+  // PERMINTAAN BELI 2-ARAH (PURCHASE_REQUESTS - BLUEPRINT v2.3)
+  // =========================================================================
+  async function loadPurchaseRequests(statusFilter: PurchaseRequestStatus | 'all' = 'open'): Promise<PurchaseRequest[]> {
+    if (!isSupabaseConfigured || !supabase) return purchaseRequests.value;
+    try {
+      let query = supabase
+        .from('purchase_requests')
+        .select('*, buyer:public_profiles!purchase_requests_buyer_id_fkey(nama_tampilan, nama_toko_profesi)')
+        .order('created_at', { ascending: false });
+      if (statusFilter !== 'all') {
+        query = query.eq('status', statusFilter);
+      }
+      const { data, error } = await query;
+      if (error) throw error;
+      purchaseRequests.value = (data || []).map((row: any) => ({
+        ...row,
+        qty: Number(row.qty) || 0,
+        budget_min: row.budget_min !== null && row.budget_min !== undefined ? Number(row.budget_min) : null,
+        budget_max: row.budget_max !== null && row.budget_max !== undefined ? Number(row.budget_max) : null,
+        buyer_nama: row.buyer?.nama_tampilan || 'Pembeli UMKM',
+        buyer_toko: row.buyer?.nama_toko_profesi || ''
+      })) as PurchaseRequest[];
+      return purchaseRequests.value;
+    } catch (err: unknown) {
+      showToast(mapSafeErrorMessage(err, 'Daftar permintaan beli belum dapat dimuat.'), 'error');
+      return purchaseRequests.value;
+    }
+  }
+
+  async function createPurchaseRequest(payload: {
+    title: string;
+    category: UnifiedCatalogCategory;
+    qty: number;
+    unit: string;
+    area: string;
+    budget_min?: number | null;
+    budget_max?: number | null;
+    deadline?: string | null;
+    notes?: string;
+  }): Promise<{ success: boolean; message: string; request?: PurchaseRequest }> {
+    if (!currentUser.value) {
+      return { success: false, message: 'Harap masuk terlebih dahulu untuk membuat permintaan beli.' };
+    }
+    const qty = Number(payload.qty);
+    if (!payload.title.trim() || !payload.area.trim() || !Number.isFinite(qty) || qty <= 0) {
+      return { success: false, message: 'Judul, area, dan jumlah permintaan harus diisi dengan benar.' };
+    }
+    if (!isSupabaseConfigured || !supabase) {
+      return { success: false, message: 'Layanan permintaan beli belum tersedia.' };
+    }
+    try {
+      const { data, error } = await supabase
+        .from('purchase_requests')
+        .insert({
+          buyer_id: currentUser.value.id,
+          title: payload.title.trim(),
+          category: payload.category,
+          qty,
+          unit: payload.unit.trim() || 'kg',
+          area: payload.area.trim(),
+          budget_min: payload.budget_min ?? null,
+          budget_max: payload.budget_max ?? null,
+          deadline: payload.deadline || null,
+          notes: payload.notes?.trim() || '',
+          status: 'open'
+        })
+        .select('*')
+        .single();
+      if (error) throw error;
+      const created: PurchaseRequest = {
+        ...(data as PurchaseRequest),
+        qty: Number(data.qty) || qty,
+        buyer_nama: currentUser.value.nama_tampilan,
+        buyer_toko: currentUser.value.nama_toko_profesi || ''
+      };
+      purchaseRequests.value.unshift(created);
+      return { success: true, message: 'Permintaan beli berhasil dipublikasikan.', request: created };
+    } catch (err: unknown) {
+      const msg = mapSafeErrorMessage(err, 'Permintaan beli belum dapat disimpan.');
+      showToast(msg, 'error');
+      return { success: false, message: msg };
+    }
+  }
+
+  async function updatePurchaseRequestStatus(requestId: string, status: PurchaseRequestStatus): Promise<boolean> {
+    if (!currentUser.value || !isSupabaseConfigured || !supabase) return false;
+    try {
+      const { error } = await supabase
+        .from('purchase_requests')
+        .update({ status, updated_at: new Date().toISOString() })
+        .eq('id', requestId)
+        .eq('buyer_id', currentUser.value.id);
+      if (error) throw error;
+      const target = purchaseRequests.value.find((item) => item.id === requestId);
+      if (target) target.status = status;
+      return true;
+    } catch (err: unknown) {
+      showToast(mapSafeErrorMessage(err, 'Status permintaan beli belum dapat diperbarui.'), 'error');
+      return false;
+    }
+  }
+
+  return { success: false, message: 'Produk tidak ditemukan atau bukan milik akun ini.' };
     }
     if (isAccountSanctioned.value) {
-      return { success: false, message: 'Akun Anda sedang dalam masa sanksi.' };
+      // =========================================================================
+  // PERMINTAAN BELI 2-ARAH (PURCHASE_REQUESTS - BLUEPRINT v2.3)
+  // =========================================================================
+  async function loadPurchaseRequests(statusFilter: PurchaseRequestStatus | 'all' = 'open'): Promise<PurchaseRequest[]> {
+    if (!isSupabaseConfigured || !supabase) return purchaseRequests.value;
+    try {
+      let query = supabase
+        .from('purchase_requests')
+        .select('*, buyer:public_profiles!purchase_requests_buyer_id_fkey(nama_tampilan, nama_toko_profesi)')
+        .order('created_at', { ascending: false });
+      if (statusFilter !== 'all') {
+        query = query.eq('status', statusFilter);
+      }
+      const { data, error } = await query;
+      if (error) throw error;
+      purchaseRequests.value = (data || []).map((row: any) => ({
+        ...row,
+        qty: Number(row.qty) || 0,
+        budget_min: row.budget_min !== null && row.budget_min !== undefined ? Number(row.budget_min) : null,
+        budget_max: row.budget_max !== null && row.budget_max !== undefined ? Number(row.budget_max) : null,
+        buyer_nama: row.buyer?.nama_tampilan || 'Pembeli UMKM',
+        buyer_toko: row.buyer?.nama_toko_profesi || ''
+      })) as PurchaseRequest[];
+      return purchaseRequests.value;
+    } catch (err: unknown) {
+      showToast(mapSafeErrorMessage(err, 'Daftar permintaan beli belum dapat dimuat.'), 'error');
+      return purchaseRequests.value;
+    }
+  }
+
+  async function createPurchaseRequest(payload: {
+    title: string;
+    category: UnifiedCatalogCategory;
+    qty: number;
+    unit: string;
+    area: string;
+    budget_min?: number | null;
+    budget_max?: number | null;
+    deadline?: string | null;
+    notes?: string;
+  }): Promise<{ success: boolean; message: string; request?: PurchaseRequest }> {
+    if (!currentUser.value) {
+      return { success: false, message: 'Harap masuk terlebih dahulu untuk membuat permintaan beli.' };
+    }
+    const qty = Number(payload.qty);
+    if (!payload.title.trim() || !payload.area.trim() || !Number.isFinite(qty) || qty <= 0) {
+      return { success: false, message: 'Judul, area, dan jumlah permintaan harus diisi dengan benar.' };
+    }
+    if (!isSupabaseConfigured || !supabase) {
+      return { success: false, message: 'Layanan permintaan beli belum tersedia.' };
+    }
+    try {
+      const { data, error } = await supabase
+        .from('purchase_requests')
+        .insert({
+          buyer_id: currentUser.value.id,
+          title: payload.title.trim(),
+          category: payload.category,
+          qty,
+          unit: payload.unit.trim() || 'kg',
+          area: payload.area.trim(),
+          budget_min: payload.budget_min ?? null,
+          budget_max: payload.budget_max ?? null,
+          deadline: payload.deadline || null,
+          notes: payload.notes?.trim() || '',
+          status: 'open'
+        })
+        .select('*')
+        .single();
+      if (error) throw error;
+      const created: PurchaseRequest = {
+        ...(data as PurchaseRequest),
+        qty: Number(data.qty) || qty,
+        buyer_nama: currentUser.value.nama_tampilan,
+        buyer_toko: currentUser.value.nama_toko_profesi || ''
+      };
+      purchaseRequests.value.unshift(created);
+      return { success: true, message: 'Permintaan beli berhasil dipublikasikan.', request: created };
+    } catch (err: unknown) {
+      const msg = mapSafeErrorMessage(err, 'Permintaan beli belum dapat disimpan.');
+      showToast(msg, 'error');
+      return { success: false, message: msg };
+    }
+  }
+
+  async function updatePurchaseRequestStatus(requestId: string, status: PurchaseRequestStatus): Promise<boolean> {
+    if (!currentUser.value || !isSupabaseConfigured || !supabase) return false;
+    try {
+      const { error } = await supabase
+        .from('purchase_requests')
+        .update({ status, updated_at: new Date().toISOString() })
+        .eq('id', requestId)
+        .eq('buyer_id', currentUser.value.id);
+      if (error) throw error;
+      const target = purchaseRequests.value.find((item) => item.id === requestId);
+      if (target) target.status = status;
+      return true;
+    } catch (err: unknown) {
+      showToast(mapSafeErrorMessage(err, 'Status permintaan beli belum dapat diperbarui.'), 'error');
+      return false;
+    }
+  }
+
+  return { success: false, message: 'Akun Anda sedang dalam masa sanksi.' };
     }
 
     const price = Number(payload.harga);
@@ -2055,7 +6088,110 @@ Apakah masih tersedia untuk saya ambil? Terima kasih.`;
       !Number.isInteger(minOrder) ||
       minOrder < 1
     ) {
-      return { success: false, message: 'Periksa kembali nama, bahan, foto, harga, dan jumlah minimum.' };
+      // =========================================================================
+  // PERMINTAAN BELI 2-ARAH (PURCHASE_REQUESTS - BLUEPRINT v2.3)
+  // =========================================================================
+  async function loadPurchaseRequests(statusFilter: PurchaseRequestStatus | 'all' = 'open'): Promise<PurchaseRequest[]> {
+    if (!isSupabaseConfigured || !supabase) return purchaseRequests.value;
+    try {
+      let query = supabase
+        .from('purchase_requests')
+        .select('*, buyer:public_profiles!purchase_requests_buyer_id_fkey(nama_tampilan, nama_toko_profesi)')
+        .order('created_at', { ascending: false });
+      if (statusFilter !== 'all') {
+        query = query.eq('status', statusFilter);
+      }
+      const { data, error } = await query;
+      if (error) throw error;
+      purchaseRequests.value = (data || []).map((row: any) => ({
+        ...row,
+        qty: Number(row.qty) || 0,
+        budget_min: row.budget_min !== null && row.budget_min !== undefined ? Number(row.budget_min) : null,
+        budget_max: row.budget_max !== null && row.budget_max !== undefined ? Number(row.budget_max) : null,
+        buyer_nama: row.buyer?.nama_tampilan || 'Pembeli UMKM',
+        buyer_toko: row.buyer?.nama_toko_profesi || ''
+      })) as PurchaseRequest[];
+      return purchaseRequests.value;
+    } catch (err: unknown) {
+      showToast(mapSafeErrorMessage(err, 'Daftar permintaan beli belum dapat dimuat.'), 'error');
+      return purchaseRequests.value;
+    }
+  }
+
+  async function createPurchaseRequest(payload: {
+    title: string;
+    category: UnifiedCatalogCategory;
+    qty: number;
+    unit: string;
+    area: string;
+    budget_min?: number | null;
+    budget_max?: number | null;
+    deadline?: string | null;
+    notes?: string;
+  }): Promise<{ success: boolean; message: string; request?: PurchaseRequest }> {
+    if (!currentUser.value) {
+      return { success: false, message: 'Harap masuk terlebih dahulu untuk membuat permintaan beli.' };
+    }
+    const qty = Number(payload.qty);
+    if (!payload.title.trim() || !payload.area.trim() || !Number.isFinite(qty) || qty <= 0) {
+      return { success: false, message: 'Judul, area, dan jumlah permintaan harus diisi dengan benar.' };
+    }
+    if (!isSupabaseConfigured || !supabase) {
+      return { success: false, message: 'Layanan permintaan beli belum tersedia.' };
+    }
+    try {
+      const { data, error } = await supabase
+        .from('purchase_requests')
+        .insert({
+          buyer_id: currentUser.value.id,
+          title: payload.title.trim(),
+          category: payload.category,
+          qty,
+          unit: payload.unit.trim() || 'kg',
+          area: payload.area.trim(),
+          budget_min: payload.budget_min ?? null,
+          budget_max: payload.budget_max ?? null,
+          deadline: payload.deadline || null,
+          notes: payload.notes?.trim() || '',
+          status: 'open'
+        })
+        .select('*')
+        .single();
+      if (error) throw error;
+      const created: PurchaseRequest = {
+        ...(data as PurchaseRequest),
+        qty: Number(data.qty) || qty,
+        buyer_nama: currentUser.value.nama_tampilan,
+        buyer_toko: currentUser.value.nama_toko_profesi || ''
+      };
+      purchaseRequests.value.unshift(created);
+      return { success: true, message: 'Permintaan beli berhasil dipublikasikan.', request: created };
+    } catch (err: unknown) {
+      const msg = mapSafeErrorMessage(err, 'Permintaan beli belum dapat disimpan.');
+      showToast(msg, 'error');
+      return { success: false, message: msg };
+    }
+  }
+
+  async function updatePurchaseRequestStatus(requestId: string, status: PurchaseRequestStatus): Promise<boolean> {
+    if (!currentUser.value || !isSupabaseConfigured || !supabase) return false;
+    try {
+      const { error } = await supabase
+        .from('purchase_requests')
+        .update({ status, updated_at: new Date().toISOString() })
+        .eq('id', requestId)
+        .eq('buyer_id', currentUser.value.id);
+      if (error) throw error;
+      const target = purchaseRequests.value.find((item) => item.id === requestId);
+      if (target) target.status = status;
+      return true;
+    } catch (err: unknown) {
+      showToast(mapSafeErrorMessage(err, 'Status permintaan beli belum dapat diperbarui.'), 'error');
+      return false;
+    }
+  }
+
+  return { success: false, message: 'Periksa kembali nama, bahan, foto, harga, dan jumlah minimum.' };
     }
 
     let photoUrl = payload.foto_produk;
@@ -2091,7 +6227,110 @@ Apakah masih tersedia untuk saya ambil? Terima kasih.`;
         if (!data) throw new Error('Produk tidak ditemukan atau tidak dapat diperbarui.');
       } catch (err: any) {
         console.warn('Gagal memperbarui produk etalase:', err.message);
-        return { success: false, message: mapSafeErrorMessage(err, 'Perubahan produk belum dapat disimpan.') };
+        // =========================================================================
+  // PERMINTAAN BELI 2-ARAH (PURCHASE_REQUESTS - BLUEPRINT v2.3)
+  // =========================================================================
+  async function loadPurchaseRequests(statusFilter: PurchaseRequestStatus | 'all' = 'open'): Promise<PurchaseRequest[]> {
+    if (!isSupabaseConfigured || !supabase) return purchaseRequests.value;
+    try {
+      let query = supabase
+        .from('purchase_requests')
+        .select('*, buyer:public_profiles!purchase_requests_buyer_id_fkey(nama_tampilan, nama_toko_profesi)')
+        .order('created_at', { ascending: false });
+      if (statusFilter !== 'all') {
+        query = query.eq('status', statusFilter);
+      }
+      const { data, error } = await query;
+      if (error) throw error;
+      purchaseRequests.value = (data || []).map((row: any) => ({
+        ...row,
+        qty: Number(row.qty) || 0,
+        budget_min: row.budget_min !== null && row.budget_min !== undefined ? Number(row.budget_min) : null,
+        budget_max: row.budget_max !== null && row.budget_max !== undefined ? Number(row.budget_max) : null,
+        buyer_nama: row.buyer?.nama_tampilan || 'Pembeli UMKM',
+        buyer_toko: row.buyer?.nama_toko_profesi || ''
+      })) as PurchaseRequest[];
+      return purchaseRequests.value;
+    } catch (err: unknown) {
+      showToast(mapSafeErrorMessage(err, 'Daftar permintaan beli belum dapat dimuat.'), 'error');
+      return purchaseRequests.value;
+    }
+  }
+
+  async function createPurchaseRequest(payload: {
+    title: string;
+    category: UnifiedCatalogCategory;
+    qty: number;
+    unit: string;
+    area: string;
+    budget_min?: number | null;
+    budget_max?: number | null;
+    deadline?: string | null;
+    notes?: string;
+  }): Promise<{ success: boolean; message: string; request?: PurchaseRequest }> {
+    if (!currentUser.value) {
+      return { success: false, message: 'Harap masuk terlebih dahulu untuk membuat permintaan beli.' };
+    }
+    const qty = Number(payload.qty);
+    if (!payload.title.trim() || !payload.area.trim() || !Number.isFinite(qty) || qty <= 0) {
+      return { success: false, message: 'Judul, area, dan jumlah permintaan harus diisi dengan benar.' };
+    }
+    if (!isSupabaseConfigured || !supabase) {
+      return { success: false, message: 'Layanan permintaan beli belum tersedia.' };
+    }
+    try {
+      const { data, error } = await supabase
+        .from('purchase_requests')
+        .insert({
+          buyer_id: currentUser.value.id,
+          title: payload.title.trim(),
+          category: payload.category,
+          qty,
+          unit: payload.unit.trim() || 'kg',
+          area: payload.area.trim(),
+          budget_min: payload.budget_min ?? null,
+          budget_max: payload.budget_max ?? null,
+          deadline: payload.deadline || null,
+          notes: payload.notes?.trim() || '',
+          status: 'open'
+        })
+        .select('*')
+        .single();
+      if (error) throw error;
+      const created: PurchaseRequest = {
+        ...(data as PurchaseRequest),
+        qty: Number(data.qty) || qty,
+        buyer_nama: currentUser.value.nama_tampilan,
+        buyer_toko: currentUser.value.nama_toko_profesi || ''
+      };
+      purchaseRequests.value.unshift(created);
+      return { success: true, message: 'Permintaan beli berhasil dipublikasikan.', request: created };
+    } catch (err: unknown) {
+      const msg = mapSafeErrorMessage(err, 'Permintaan beli belum dapat disimpan.');
+      showToast(msg, 'error');
+      return { success: false, message: msg };
+    }
+  }
+
+  async function updatePurchaseRequestStatus(requestId: string, status: PurchaseRequestStatus): Promise<boolean> {
+    if (!currentUser.value || !isSupabaseConfigured || !supabase) return false;
+    try {
+      const { error } = await supabase
+        .from('purchase_requests')
+        .update({ status, updated_at: new Date().toISOString() })
+        .eq('id', requestId)
+        .eq('buyer_id', currentUser.value.id);
+      if (error) throw error;
+      const target = purchaseRequests.value.find((item) => item.id === requestId);
+      if (target) target.status = status;
+      return true;
+    } catch (err: unknown) {
+      showToast(mapSafeErrorMessage(err, 'Status permintaan beli belum dapat diperbarui.'), 'error');
+      return false;
+    }
+  }
+
+  return { success: false, message: mapSafeErrorMessage(err, 'Perubahan produk belum dapat disimpan.') };
       }
     }
 
@@ -2106,7 +6345,110 @@ Apakah masih tersedia untuk saya ambil? Terima kasih.`;
       foto_produk: photoUrl,
       deskripsi: payload.deskripsi?.trim() || ''
     });
-    return { success: true, message: 'Perubahan produk berhasil disimpan.' };
+    // =========================================================================
+  // PERMINTAAN BELI 2-ARAH (PURCHASE_REQUESTS - BLUEPRINT v2.3)
+  // =========================================================================
+  async function loadPurchaseRequests(statusFilter: PurchaseRequestStatus | 'all' = 'open'): Promise<PurchaseRequest[]> {
+    if (!isSupabaseConfigured || !supabase) return purchaseRequests.value;
+    try {
+      let query = supabase
+        .from('purchase_requests')
+        .select('*, buyer:public_profiles!purchase_requests_buyer_id_fkey(nama_tampilan, nama_toko_profesi)')
+        .order('created_at', { ascending: false });
+      if (statusFilter !== 'all') {
+        query = query.eq('status', statusFilter);
+      }
+      const { data, error } = await query;
+      if (error) throw error;
+      purchaseRequests.value = (data || []).map((row: any) => ({
+        ...row,
+        qty: Number(row.qty) || 0,
+        budget_min: row.budget_min !== null && row.budget_min !== undefined ? Number(row.budget_min) : null,
+        budget_max: row.budget_max !== null && row.budget_max !== undefined ? Number(row.budget_max) : null,
+        buyer_nama: row.buyer?.nama_tampilan || 'Pembeli UMKM',
+        buyer_toko: row.buyer?.nama_toko_profesi || ''
+      })) as PurchaseRequest[];
+      return purchaseRequests.value;
+    } catch (err: unknown) {
+      showToast(mapSafeErrorMessage(err, 'Daftar permintaan beli belum dapat dimuat.'), 'error');
+      return purchaseRequests.value;
+    }
+  }
+
+  async function createPurchaseRequest(payload: {
+    title: string;
+    category: UnifiedCatalogCategory;
+    qty: number;
+    unit: string;
+    area: string;
+    budget_min?: number | null;
+    budget_max?: number | null;
+    deadline?: string | null;
+    notes?: string;
+  }): Promise<{ success: boolean; message: string; request?: PurchaseRequest }> {
+    if (!currentUser.value) {
+      return { success: false, message: 'Harap masuk terlebih dahulu untuk membuat permintaan beli.' };
+    }
+    const qty = Number(payload.qty);
+    if (!payload.title.trim() || !payload.area.trim() || !Number.isFinite(qty) || qty <= 0) {
+      return { success: false, message: 'Judul, area, dan jumlah permintaan harus diisi dengan benar.' };
+    }
+    if (!isSupabaseConfigured || !supabase) {
+      return { success: false, message: 'Layanan permintaan beli belum tersedia.' };
+    }
+    try {
+      const { data, error } = await supabase
+        .from('purchase_requests')
+        .insert({
+          buyer_id: currentUser.value.id,
+          title: payload.title.trim(),
+          category: payload.category,
+          qty,
+          unit: payload.unit.trim() || 'kg',
+          area: payload.area.trim(),
+          budget_min: payload.budget_min ?? null,
+          budget_max: payload.budget_max ?? null,
+          deadline: payload.deadline || null,
+          notes: payload.notes?.trim() || '',
+          status: 'open'
+        })
+        .select('*')
+        .single();
+      if (error) throw error;
+      const created: PurchaseRequest = {
+        ...(data as PurchaseRequest),
+        qty: Number(data.qty) || qty,
+        buyer_nama: currentUser.value.nama_tampilan,
+        buyer_toko: currentUser.value.nama_toko_profesi || ''
+      };
+      purchaseRequests.value.unshift(created);
+      return { success: true, message: 'Permintaan beli berhasil dipublikasikan.', request: created };
+    } catch (err: unknown) {
+      const msg = mapSafeErrorMessage(err, 'Permintaan beli belum dapat disimpan.');
+      showToast(msg, 'error');
+      return { success: false, message: msg };
+    }
+  }
+
+  async function updatePurchaseRequestStatus(requestId: string, status: PurchaseRequestStatus): Promise<boolean> {
+    if (!currentUser.value || !isSupabaseConfigured || !supabase) return false;
+    try {
+      const { error } = await supabase
+        .from('purchase_requests')
+        .update({ status, updated_at: new Date().toISOString() })
+        .eq('id', requestId)
+        .eq('buyer_id', currentUser.value.id);
+      if (error) throw error;
+      const target = purchaseRequests.value.find((item) => item.id === requestId);
+      if (target) target.status = status;
+      return true;
+    } catch (err: unknown) {
+      showToast(mapSafeErrorMessage(err, 'Status permintaan beli belum dapat diperbarui.'), 'error');
+      return false;
+    }
+  }
+
+  return { success: true, message: 'Perubahan produk berhasil disimpan.' };
   }
 
   async function updateShowcaseProductStatus(productId: string, status: StatusShowcase) {
@@ -2240,7 +6582,110 @@ Apakah masih tersedia untuk saya ambil? Terima kasih.`;
             }));
             const volumeTerkumpul = members.reduce((sum, m) => sum + m.volume_diambil, 0);
 
-            return {
+            // =========================================================================
+  // PERMINTAAN BELI 2-ARAH (PURCHASE_REQUESTS - BLUEPRINT v2.3)
+  // =========================================================================
+  async function loadPurchaseRequests(statusFilter: PurchaseRequestStatus | 'all' = 'open'): Promise<PurchaseRequest[]> {
+    if (!isSupabaseConfigured || !supabase) return purchaseRequests.value;
+    try {
+      let query = supabase
+        .from('purchase_requests')
+        .select('*, buyer:public_profiles!purchase_requests_buyer_id_fkey(nama_tampilan, nama_toko_profesi)')
+        .order('created_at', { ascending: false });
+      if (statusFilter !== 'all') {
+        query = query.eq('status', statusFilter);
+      }
+      const { data, error } = await query;
+      if (error) throw error;
+      purchaseRequests.value = (data || []).map((row: any) => ({
+        ...row,
+        qty: Number(row.qty) || 0,
+        budget_min: row.budget_min !== null && row.budget_min !== undefined ? Number(row.budget_min) : null,
+        budget_max: row.budget_max !== null && row.budget_max !== undefined ? Number(row.budget_max) : null,
+        buyer_nama: row.buyer?.nama_tampilan || 'Pembeli UMKM',
+        buyer_toko: row.buyer?.nama_toko_profesi || ''
+      })) as PurchaseRequest[];
+      return purchaseRequests.value;
+    } catch (err: unknown) {
+      showToast(mapSafeErrorMessage(err, 'Daftar permintaan beli belum dapat dimuat.'), 'error');
+      return purchaseRequests.value;
+    }
+  }
+
+  async function createPurchaseRequest(payload: {
+    title: string;
+    category: UnifiedCatalogCategory;
+    qty: number;
+    unit: string;
+    area: string;
+    budget_min?: number | null;
+    budget_max?: number | null;
+    deadline?: string | null;
+    notes?: string;
+  }): Promise<{ success: boolean; message: string; request?: PurchaseRequest }> {
+    if (!currentUser.value) {
+      return { success: false, message: 'Harap masuk terlebih dahulu untuk membuat permintaan beli.' };
+    }
+    const qty = Number(payload.qty);
+    if (!payload.title.trim() || !payload.area.trim() || !Number.isFinite(qty) || qty <= 0) {
+      return { success: false, message: 'Judul, area, dan jumlah permintaan harus diisi dengan benar.' };
+    }
+    if (!isSupabaseConfigured || !supabase) {
+      return { success: false, message: 'Layanan permintaan beli belum tersedia.' };
+    }
+    try {
+      const { data, error } = await supabase
+        .from('purchase_requests')
+        .insert({
+          buyer_id: currentUser.value.id,
+          title: payload.title.trim(),
+          category: payload.category,
+          qty,
+          unit: payload.unit.trim() || 'kg',
+          area: payload.area.trim(),
+          budget_min: payload.budget_min ?? null,
+          budget_max: payload.budget_max ?? null,
+          deadline: payload.deadline || null,
+          notes: payload.notes?.trim() || '',
+          status: 'open'
+        })
+        .select('*')
+        .single();
+      if (error) throw error;
+      const created: PurchaseRequest = {
+        ...(data as PurchaseRequest),
+        qty: Number(data.qty) || qty,
+        buyer_nama: currentUser.value.nama_tampilan,
+        buyer_toko: currentUser.value.nama_toko_profesi || ''
+      };
+      purchaseRequests.value.unshift(created);
+      return { success: true, message: 'Permintaan beli berhasil dipublikasikan.', request: created };
+    } catch (err: unknown) {
+      const msg = mapSafeErrorMessage(err, 'Permintaan beli belum dapat disimpan.');
+      showToast(msg, 'error');
+      return { success: false, message: msg };
+    }
+  }
+
+  async function updatePurchaseRequestStatus(requestId: string, status: PurchaseRequestStatus): Promise<boolean> {
+    if (!currentUser.value || !isSupabaseConfigured || !supabase) return false;
+    try {
+      const { error } = await supabase
+        .from('purchase_requests')
+        .update({ status, updated_at: new Date().toISOString() })
+        .eq('id', requestId)
+        .eq('buyer_id', currentUser.value.id);
+      if (error) throw error;
+      const target = purchaseRequests.value.find((item) => item.id === requestId);
+      if (target) target.status = status;
+      return true;
+    } catch (err: unknown) {
+      showToast(mapSafeErrorMessage(err, 'Status permintaan beli belum dapat diperbarui.'), 'error');
+      return false;
+    }
+  }
+
+  return {
               id: item.id,
               listing_id: item.listing_id,
               listing_judul: item.listing?.judul || 'Pasokan usaha',
@@ -2283,7 +6728,110 @@ Apakah masih tersedia untuk saya ambil? Terima kasih.`;
   }): Promise<{ success: boolean; message: string; pickup?: GroupPickup }> {
     if (!currentUser.value) {
       requireAuth('Masuk terlebih dahulu untuk membuka kloter patungan angkut.', { type: 'create_pickup', payload });
-      return { success: false, message: 'Harus login terlebih dahulu.' };
+      // =========================================================================
+  // PERMINTAAN BELI 2-ARAH (PURCHASE_REQUESTS - BLUEPRINT v2.3)
+  // =========================================================================
+  async function loadPurchaseRequests(statusFilter: PurchaseRequestStatus | 'all' = 'open'): Promise<PurchaseRequest[]> {
+    if (!isSupabaseConfigured || !supabase) return purchaseRequests.value;
+    try {
+      let query = supabase
+        .from('purchase_requests')
+        .select('*, buyer:public_profiles!purchase_requests_buyer_id_fkey(nama_tampilan, nama_toko_profesi)')
+        .order('created_at', { ascending: false });
+      if (statusFilter !== 'all') {
+        query = query.eq('status', statusFilter);
+      }
+      const { data, error } = await query;
+      if (error) throw error;
+      purchaseRequests.value = (data || []).map((row: any) => ({
+        ...row,
+        qty: Number(row.qty) || 0,
+        budget_min: row.budget_min !== null && row.budget_min !== undefined ? Number(row.budget_min) : null,
+        budget_max: row.budget_max !== null && row.budget_max !== undefined ? Number(row.budget_max) : null,
+        buyer_nama: row.buyer?.nama_tampilan || 'Pembeli UMKM',
+        buyer_toko: row.buyer?.nama_toko_profesi || ''
+      })) as PurchaseRequest[];
+      return purchaseRequests.value;
+    } catch (err: unknown) {
+      showToast(mapSafeErrorMessage(err, 'Daftar permintaan beli belum dapat dimuat.'), 'error');
+      return purchaseRequests.value;
+    }
+  }
+
+  async function createPurchaseRequest(payload: {
+    title: string;
+    category: UnifiedCatalogCategory;
+    qty: number;
+    unit: string;
+    area: string;
+    budget_min?: number | null;
+    budget_max?: number | null;
+    deadline?: string | null;
+    notes?: string;
+  }): Promise<{ success: boolean; message: string; request?: PurchaseRequest }> {
+    if (!currentUser.value) {
+      return { success: false, message: 'Harap masuk terlebih dahulu untuk membuat permintaan beli.' };
+    }
+    const qty = Number(payload.qty);
+    if (!payload.title.trim() || !payload.area.trim() || !Number.isFinite(qty) || qty <= 0) {
+      return { success: false, message: 'Judul, area, dan jumlah permintaan harus diisi dengan benar.' };
+    }
+    if (!isSupabaseConfigured || !supabase) {
+      return { success: false, message: 'Layanan permintaan beli belum tersedia.' };
+    }
+    try {
+      const { data, error } = await supabase
+        .from('purchase_requests')
+        .insert({
+          buyer_id: currentUser.value.id,
+          title: payload.title.trim(),
+          category: payload.category,
+          qty,
+          unit: payload.unit.trim() || 'kg',
+          area: payload.area.trim(),
+          budget_min: payload.budget_min ?? null,
+          budget_max: payload.budget_max ?? null,
+          deadline: payload.deadline || null,
+          notes: payload.notes?.trim() || '',
+          status: 'open'
+        })
+        .select('*')
+        .single();
+      if (error) throw error;
+      const created: PurchaseRequest = {
+        ...(data as PurchaseRequest),
+        qty: Number(data.qty) || qty,
+        buyer_nama: currentUser.value.nama_tampilan,
+        buyer_toko: currentUser.value.nama_toko_profesi || ''
+      };
+      purchaseRequests.value.unshift(created);
+      return { success: true, message: 'Permintaan beli berhasil dipublikasikan.', request: created };
+    } catch (err: unknown) {
+      const msg = mapSafeErrorMessage(err, 'Permintaan beli belum dapat disimpan.');
+      showToast(msg, 'error');
+      return { success: false, message: msg };
+    }
+  }
+
+  async function updatePurchaseRequestStatus(requestId: string, status: PurchaseRequestStatus): Promise<boolean> {
+    if (!currentUser.value || !isSupabaseConfigured || !supabase) return false;
+    try {
+      const { error } = await supabase
+        .from('purchase_requests')
+        .update({ status, updated_at: new Date().toISOString() })
+        .eq('id', requestId)
+        .eq('buyer_id', currentUser.value.id);
+      if (error) throw error;
+      const target = purchaseRequests.value.find((item) => item.id === requestId);
+      if (target) target.status = status;
+      return true;
+    } catch (err: unknown) {
+      showToast(mapSafeErrorMessage(err, 'Status permintaan beli belum dapat diperbarui.'), 'error');
+      return false;
+    }
+  }
+
+  return { success: false, message: 'Harus login terlebih dahulu.' };
     }
 
     const listing = listings.value.find(l => l.id === payload.listing_id && l.status === 'aktif');
@@ -2291,7 +6839,110 @@ Apakah masih tersedia untuk saya ambil? Terima kasih.`;
     const personalVolume = Number(payload.volume_pribadi);
     if (!listing || !Number.isFinite(targetVolume) || !Number.isFinite(personalVolume) ||
       targetVolume <= 0 || personalVolume <= 0 || personalVolume > targetVolume || targetVolume > listing.stok) {
-      return { success: false, message: 'Target dan alokasi pribadi harus valid serta tidak melebihi stok listing.' };
+      // =========================================================================
+  // PERMINTAAN BELI 2-ARAH (PURCHASE_REQUESTS - BLUEPRINT v2.3)
+  // =========================================================================
+  async function loadPurchaseRequests(statusFilter: PurchaseRequestStatus | 'all' = 'open'): Promise<PurchaseRequest[]> {
+    if (!isSupabaseConfigured || !supabase) return purchaseRequests.value;
+    try {
+      let query = supabase
+        .from('purchase_requests')
+        .select('*, buyer:public_profiles!purchase_requests_buyer_id_fkey(nama_tampilan, nama_toko_profesi)')
+        .order('created_at', { ascending: false });
+      if (statusFilter !== 'all') {
+        query = query.eq('status', statusFilter);
+      }
+      const { data, error } = await query;
+      if (error) throw error;
+      purchaseRequests.value = (data || []).map((row: any) => ({
+        ...row,
+        qty: Number(row.qty) || 0,
+        budget_min: row.budget_min !== null && row.budget_min !== undefined ? Number(row.budget_min) : null,
+        budget_max: row.budget_max !== null && row.budget_max !== undefined ? Number(row.budget_max) : null,
+        buyer_nama: row.buyer?.nama_tampilan || 'Pembeli UMKM',
+        buyer_toko: row.buyer?.nama_toko_profesi || ''
+      })) as PurchaseRequest[];
+      return purchaseRequests.value;
+    } catch (err: unknown) {
+      showToast(mapSafeErrorMessage(err, 'Daftar permintaan beli belum dapat dimuat.'), 'error');
+      return purchaseRequests.value;
+    }
+  }
+
+  async function createPurchaseRequest(payload: {
+    title: string;
+    category: UnifiedCatalogCategory;
+    qty: number;
+    unit: string;
+    area: string;
+    budget_min?: number | null;
+    budget_max?: number | null;
+    deadline?: string | null;
+    notes?: string;
+  }): Promise<{ success: boolean; message: string; request?: PurchaseRequest }> {
+    if (!currentUser.value) {
+      return { success: false, message: 'Harap masuk terlebih dahulu untuk membuat permintaan beli.' };
+    }
+    const qty = Number(payload.qty);
+    if (!payload.title.trim() || !payload.area.trim() || !Number.isFinite(qty) || qty <= 0) {
+      return { success: false, message: 'Judul, area, dan jumlah permintaan harus diisi dengan benar.' };
+    }
+    if (!isSupabaseConfigured || !supabase) {
+      return { success: false, message: 'Layanan permintaan beli belum tersedia.' };
+    }
+    try {
+      const { data, error } = await supabase
+        .from('purchase_requests')
+        .insert({
+          buyer_id: currentUser.value.id,
+          title: payload.title.trim(),
+          category: payload.category,
+          qty,
+          unit: payload.unit.trim() || 'kg',
+          area: payload.area.trim(),
+          budget_min: payload.budget_min ?? null,
+          budget_max: payload.budget_max ?? null,
+          deadline: payload.deadline || null,
+          notes: payload.notes?.trim() || '',
+          status: 'open'
+        })
+        .select('*')
+        .single();
+      if (error) throw error;
+      const created: PurchaseRequest = {
+        ...(data as PurchaseRequest),
+        qty: Number(data.qty) || qty,
+        buyer_nama: currentUser.value.nama_tampilan,
+        buyer_toko: currentUser.value.nama_toko_profesi || ''
+      };
+      purchaseRequests.value.unshift(created);
+      return { success: true, message: 'Permintaan beli berhasil dipublikasikan.', request: created };
+    } catch (err: unknown) {
+      const msg = mapSafeErrorMessage(err, 'Permintaan beli belum dapat disimpan.');
+      showToast(msg, 'error');
+      return { success: false, message: msg };
+    }
+  }
+
+  async function updatePurchaseRequestStatus(requestId: string, status: PurchaseRequestStatus): Promise<boolean> {
+    if (!currentUser.value || !isSupabaseConfigured || !supabase) return false;
+    try {
+      const { error } = await supabase
+        .from('purchase_requests')
+        .update({ status, updated_at: new Date().toISOString() })
+        .eq('id', requestId)
+        .eq('buyer_id', currentUser.value.id);
+      if (error) throw error;
+      const target = purchaseRequests.value.find((item) => item.id === requestId);
+      if (target) target.status = status;
+      return true;
+    } catch (err: unknown) {
+      showToast(mapSafeErrorMessage(err, 'Status permintaan beli belum dapat diperbarui.'), 'error');
+      return false;
+    }
+  }
+
+  return { success: false, message: 'Target dan alokasi pribadi harus valid serta tidak melebihi stok listing.' };
     }
     const newId = 'g' + Date.now().toString(16).padStart(31, '0').slice(0, 31);
     const memberId = 'm' + Date.now().toString(16).padStart(31, '0').slice(0, 31);
@@ -2356,10 +7007,216 @@ Apakah masih tersedia untuk saya ambil? Terima kasih.`;
           keyword: listing.judul,
           category: listing.category_nama || 'Bahan Baku Usaha'
         });
-        return { success: true, message: 'Kloter patungan angkut berhasil dibuat!', pickup: groupPickups.value.find((pickup) => pickup.id === data) || newPickup };
+        // =========================================================================
+  // PERMINTAAN BELI 2-ARAH (PURCHASE_REQUESTS - BLUEPRINT v2.3)
+  // =========================================================================
+  async function loadPurchaseRequests(statusFilter: PurchaseRequestStatus | 'all' = 'open'): Promise<PurchaseRequest[]> {
+    if (!isSupabaseConfigured || !supabase) return purchaseRequests.value;
+    try {
+      let query = supabase
+        .from('purchase_requests')
+        .select('*, buyer:public_profiles!purchase_requests_buyer_id_fkey(nama_tampilan, nama_toko_profesi)')
+        .order('created_at', { ascending: false });
+      if (statusFilter !== 'all') {
+        query = query.eq('status', statusFilter);
+      }
+      const { data, error } = await query;
+      if (error) throw error;
+      purchaseRequests.value = (data || []).map((row: any) => ({
+        ...row,
+        qty: Number(row.qty) || 0,
+        budget_min: row.budget_min !== null && row.budget_min !== undefined ? Number(row.budget_min) : null,
+        budget_max: row.budget_max !== null && row.budget_max !== undefined ? Number(row.budget_max) : null,
+        buyer_nama: row.buyer?.nama_tampilan || 'Pembeli UMKM',
+        buyer_toko: row.buyer?.nama_toko_profesi || ''
+      })) as PurchaseRequest[];
+      return purchaseRequests.value;
+    } catch (err: unknown) {
+      showToast(mapSafeErrorMessage(err, 'Daftar permintaan beli belum dapat dimuat.'), 'error');
+      return purchaseRequests.value;
+    }
+  }
+
+  async function createPurchaseRequest(payload: {
+    title: string;
+    category: UnifiedCatalogCategory;
+    qty: number;
+    unit: string;
+    area: string;
+    budget_min?: number | null;
+    budget_max?: number | null;
+    deadline?: string | null;
+    notes?: string;
+  }): Promise<{ success: boolean; message: string; request?: PurchaseRequest }> {
+    if (!currentUser.value) {
+      return { success: false, message: 'Harap masuk terlebih dahulu untuk membuat permintaan beli.' };
+    }
+    const qty = Number(payload.qty);
+    if (!payload.title.trim() || !payload.area.trim() || !Number.isFinite(qty) || qty <= 0) {
+      return { success: false, message: 'Judul, area, dan jumlah permintaan harus diisi dengan benar.' };
+    }
+    if (!isSupabaseConfigured || !supabase) {
+      return { success: false, message: 'Layanan permintaan beli belum tersedia.' };
+    }
+    try {
+      const { data, error } = await supabase
+        .from('purchase_requests')
+        .insert({
+          buyer_id: currentUser.value.id,
+          title: payload.title.trim(),
+          category: payload.category,
+          qty,
+          unit: payload.unit.trim() || 'kg',
+          area: payload.area.trim(),
+          budget_min: payload.budget_min ?? null,
+          budget_max: payload.budget_max ?? null,
+          deadline: payload.deadline || null,
+          notes: payload.notes?.trim() || '',
+          status: 'open'
+        })
+        .select('*')
+        .single();
+      if (error) throw error;
+      const created: PurchaseRequest = {
+        ...(data as PurchaseRequest),
+        qty: Number(data.qty) || qty,
+        buyer_nama: currentUser.value.nama_tampilan,
+        buyer_toko: currentUser.value.nama_toko_profesi || ''
+      };
+      purchaseRequests.value.unshift(created);
+      return { success: true, message: 'Permintaan beli berhasil dipublikasikan.', request: created };
+    } catch (err: unknown) {
+      const msg = mapSafeErrorMessage(err, 'Permintaan beli belum dapat disimpan.');
+      showToast(msg, 'error');
+      return { success: false, message: msg };
+    }
+  }
+
+  async function updatePurchaseRequestStatus(requestId: string, status: PurchaseRequestStatus): Promise<boolean> {
+    if (!currentUser.value || !isSupabaseConfigured || !supabase) return false;
+    try {
+      const { error } = await supabase
+        .from('purchase_requests')
+        .update({ status, updated_at: new Date().toISOString() })
+        .eq('id', requestId)
+        .eq('buyer_id', currentUser.value.id);
+      if (error) throw error;
+      const target = purchaseRequests.value.find((item) => item.id === requestId);
+      if (target) target.status = status;
+      return true;
+    } catch (err: unknown) {
+      showToast(mapSafeErrorMessage(err, 'Status permintaan beli belum dapat diperbarui.'), 'error');
+      return false;
+    }
+  }
+
+  return { success: true, message: 'Kloter patungan angkut berhasil dibuat!', pickup: groupPickups.value.find((pickup) => pickup.id === data) || newPickup };
       } catch (err: any) {
         console.warn('Gagal membuat kloter di Supabase:', err.message);
-        return { success: false, message: mapSafeErrorMessage(err, 'Kloter patungan belum dapat dibuat.') };
+        // =========================================================================
+  // PERMINTAAN BELI 2-ARAH (PURCHASE_REQUESTS - BLUEPRINT v2.3)
+  // =========================================================================
+  async function loadPurchaseRequests(statusFilter: PurchaseRequestStatus | 'all' = 'open'): Promise<PurchaseRequest[]> {
+    if (!isSupabaseConfigured || !supabase) return purchaseRequests.value;
+    try {
+      let query = supabase
+        .from('purchase_requests')
+        .select('*, buyer:public_profiles!purchase_requests_buyer_id_fkey(nama_tampilan, nama_toko_profesi)')
+        .order('created_at', { ascending: false });
+      if (statusFilter !== 'all') {
+        query = query.eq('status', statusFilter);
+      }
+      const { data, error } = await query;
+      if (error) throw error;
+      purchaseRequests.value = (data || []).map((row: any) => ({
+        ...row,
+        qty: Number(row.qty) || 0,
+        budget_min: row.budget_min !== null && row.budget_min !== undefined ? Number(row.budget_min) : null,
+        budget_max: row.budget_max !== null && row.budget_max !== undefined ? Number(row.budget_max) : null,
+        buyer_nama: row.buyer?.nama_tampilan || 'Pembeli UMKM',
+        buyer_toko: row.buyer?.nama_toko_profesi || ''
+      })) as PurchaseRequest[];
+      return purchaseRequests.value;
+    } catch (err: unknown) {
+      showToast(mapSafeErrorMessage(err, 'Daftar permintaan beli belum dapat dimuat.'), 'error');
+      return purchaseRequests.value;
+    }
+  }
+
+  async function createPurchaseRequest(payload: {
+    title: string;
+    category: UnifiedCatalogCategory;
+    qty: number;
+    unit: string;
+    area: string;
+    budget_min?: number | null;
+    budget_max?: number | null;
+    deadline?: string | null;
+    notes?: string;
+  }): Promise<{ success: boolean; message: string; request?: PurchaseRequest }> {
+    if (!currentUser.value) {
+      return { success: false, message: 'Harap masuk terlebih dahulu untuk membuat permintaan beli.' };
+    }
+    const qty = Number(payload.qty);
+    if (!payload.title.trim() || !payload.area.trim() || !Number.isFinite(qty) || qty <= 0) {
+      return { success: false, message: 'Judul, area, dan jumlah permintaan harus diisi dengan benar.' };
+    }
+    if (!isSupabaseConfigured || !supabase) {
+      return { success: false, message: 'Layanan permintaan beli belum tersedia.' };
+    }
+    try {
+      const { data, error } = await supabase
+        .from('purchase_requests')
+        .insert({
+          buyer_id: currentUser.value.id,
+          title: payload.title.trim(),
+          category: payload.category,
+          qty,
+          unit: payload.unit.trim() || 'kg',
+          area: payload.area.trim(),
+          budget_min: payload.budget_min ?? null,
+          budget_max: payload.budget_max ?? null,
+          deadline: payload.deadline || null,
+          notes: payload.notes?.trim() || '',
+          status: 'open'
+        })
+        .select('*')
+        .single();
+      if (error) throw error;
+      const created: PurchaseRequest = {
+        ...(data as PurchaseRequest),
+        qty: Number(data.qty) || qty,
+        buyer_nama: currentUser.value.nama_tampilan,
+        buyer_toko: currentUser.value.nama_toko_profesi || ''
+      };
+      purchaseRequests.value.unshift(created);
+      return { success: true, message: 'Permintaan beli berhasil dipublikasikan.', request: created };
+    } catch (err: unknown) {
+      const msg = mapSafeErrorMessage(err, 'Permintaan beli belum dapat disimpan.');
+      showToast(msg, 'error');
+      return { success: false, message: msg };
+    }
+  }
+
+  async function updatePurchaseRequestStatus(requestId: string, status: PurchaseRequestStatus): Promise<boolean> {
+    if (!currentUser.value || !isSupabaseConfigured || !supabase) return false;
+    try {
+      const { error } = await supabase
+        .from('purchase_requests')
+        .update({ status, updated_at: new Date().toISOString() })
+        .eq('id', requestId)
+        .eq('buyer_id', currentUser.value.id);
+      if (error) throw error;
+      const target = purchaseRequests.value.find((item) => item.id === requestId);
+      if (target) target.status = status;
+      return true;
+    } catch (err: unknown) {
+      showToast(mapSafeErrorMessage(err, 'Status permintaan beli belum dapat diperbarui.'), 'error');
+      return false;
+    }
+  }
+
+  return { success: false, message: mapSafeErrorMessage(err, 'Kloter patungan belum dapat dibuat.') };
       }
     }
 
@@ -2370,7 +7227,110 @@ Apakah masih tersedia untuk saya ambil? Terima kasih.`;
       keyword: listing.judul,
       category: listing.category_nama || 'Bahan Baku Usaha'
     });
-    return { success: true, message: 'Kloter patungan angkut berhasil dibuat!', pickup: newPickup };
+    // =========================================================================
+  // PERMINTAAN BELI 2-ARAH (PURCHASE_REQUESTS - BLUEPRINT v2.3)
+  // =========================================================================
+  async function loadPurchaseRequests(statusFilter: PurchaseRequestStatus | 'all' = 'open'): Promise<PurchaseRequest[]> {
+    if (!isSupabaseConfigured || !supabase) return purchaseRequests.value;
+    try {
+      let query = supabase
+        .from('purchase_requests')
+        .select('*, buyer:public_profiles!purchase_requests_buyer_id_fkey(nama_tampilan, nama_toko_profesi)')
+        .order('created_at', { ascending: false });
+      if (statusFilter !== 'all') {
+        query = query.eq('status', statusFilter);
+      }
+      const { data, error } = await query;
+      if (error) throw error;
+      purchaseRequests.value = (data || []).map((row: any) => ({
+        ...row,
+        qty: Number(row.qty) || 0,
+        budget_min: row.budget_min !== null && row.budget_min !== undefined ? Number(row.budget_min) : null,
+        budget_max: row.budget_max !== null && row.budget_max !== undefined ? Number(row.budget_max) : null,
+        buyer_nama: row.buyer?.nama_tampilan || 'Pembeli UMKM',
+        buyer_toko: row.buyer?.nama_toko_profesi || ''
+      })) as PurchaseRequest[];
+      return purchaseRequests.value;
+    } catch (err: unknown) {
+      showToast(mapSafeErrorMessage(err, 'Daftar permintaan beli belum dapat dimuat.'), 'error');
+      return purchaseRequests.value;
+    }
+  }
+
+  async function createPurchaseRequest(payload: {
+    title: string;
+    category: UnifiedCatalogCategory;
+    qty: number;
+    unit: string;
+    area: string;
+    budget_min?: number | null;
+    budget_max?: number | null;
+    deadline?: string | null;
+    notes?: string;
+  }): Promise<{ success: boolean; message: string; request?: PurchaseRequest }> {
+    if (!currentUser.value) {
+      return { success: false, message: 'Harap masuk terlebih dahulu untuk membuat permintaan beli.' };
+    }
+    const qty = Number(payload.qty);
+    if (!payload.title.trim() || !payload.area.trim() || !Number.isFinite(qty) || qty <= 0) {
+      return { success: false, message: 'Judul, area, dan jumlah permintaan harus diisi dengan benar.' };
+    }
+    if (!isSupabaseConfigured || !supabase) {
+      return { success: false, message: 'Layanan permintaan beli belum tersedia.' };
+    }
+    try {
+      const { data, error } = await supabase
+        .from('purchase_requests')
+        .insert({
+          buyer_id: currentUser.value.id,
+          title: payload.title.trim(),
+          category: payload.category,
+          qty,
+          unit: payload.unit.trim() || 'kg',
+          area: payload.area.trim(),
+          budget_min: payload.budget_min ?? null,
+          budget_max: payload.budget_max ?? null,
+          deadline: payload.deadline || null,
+          notes: payload.notes?.trim() || '',
+          status: 'open'
+        })
+        .select('*')
+        .single();
+      if (error) throw error;
+      const created: PurchaseRequest = {
+        ...(data as PurchaseRequest),
+        qty: Number(data.qty) || qty,
+        buyer_nama: currentUser.value.nama_tampilan,
+        buyer_toko: currentUser.value.nama_toko_profesi || ''
+      };
+      purchaseRequests.value.unshift(created);
+      return { success: true, message: 'Permintaan beli berhasil dipublikasikan.', request: created };
+    } catch (err: unknown) {
+      const msg = mapSafeErrorMessage(err, 'Permintaan beli belum dapat disimpan.');
+      showToast(msg, 'error');
+      return { success: false, message: msg };
+    }
+  }
+
+  async function updatePurchaseRequestStatus(requestId: string, status: PurchaseRequestStatus): Promise<boolean> {
+    if (!currentUser.value || !isSupabaseConfigured || !supabase) return false;
+    try {
+      const { error } = await supabase
+        .from('purchase_requests')
+        .update({ status, updated_at: new Date().toISOString() })
+        .eq('id', requestId)
+        .eq('buyer_id', currentUser.value.id);
+      if (error) throw error;
+      const target = purchaseRequests.value.find((item) => item.id === requestId);
+      if (target) target.status = status;
+      return true;
+    } catch (err: unknown) {
+      showToast(mapSafeErrorMessage(err, 'Status permintaan beli belum dapat diperbarui.'), 'error');
+      return false;
+    }
+  }
+
+  return { success: true, message: 'Kloter patungan angkut berhasil dibuat!', pickup: newPickup };
   }
 
   async function joinGroupPickup(pickupId: string, volume: number, catatan?: string) {
@@ -2379,18 +7339,327 @@ Apakah masih tersedia untuk saya ambil? Terima kasih.`;
         type: 'join_pickup',
         payload: { pickupId, volume, catatan }
       });
-      return { success: false, message: 'Harus login terlebih dahulu.' };
+      // =========================================================================
+  // PERMINTAAN BELI 2-ARAH (PURCHASE_REQUESTS - BLUEPRINT v2.3)
+  // =========================================================================
+  async function loadPurchaseRequests(statusFilter: PurchaseRequestStatus | 'all' = 'open'): Promise<PurchaseRequest[]> {
+    if (!isSupabaseConfigured || !supabase) return purchaseRequests.value;
+    try {
+      let query = supabase
+        .from('purchase_requests')
+        .select('*, buyer:public_profiles!purchase_requests_buyer_id_fkey(nama_tampilan, nama_toko_profesi)')
+        .order('created_at', { ascending: false });
+      if (statusFilter !== 'all') {
+        query = query.eq('status', statusFilter);
+      }
+      const { data, error } = await query;
+      if (error) throw error;
+      purchaseRequests.value = (data || []).map((row: any) => ({
+        ...row,
+        qty: Number(row.qty) || 0,
+        budget_min: row.budget_min !== null && row.budget_min !== undefined ? Number(row.budget_min) : null,
+        budget_max: row.budget_max !== null && row.budget_max !== undefined ? Number(row.budget_max) : null,
+        buyer_nama: row.buyer?.nama_tampilan || 'Pembeli UMKM',
+        buyer_toko: row.buyer?.nama_toko_profesi || ''
+      })) as PurchaseRequest[];
+      return purchaseRequests.value;
+    } catch (err: unknown) {
+      showToast(mapSafeErrorMessage(err, 'Daftar permintaan beli belum dapat dimuat.'), 'error');
+      return purchaseRequests.value;
+    }
+  }
+
+  async function createPurchaseRequest(payload: {
+    title: string;
+    category: UnifiedCatalogCategory;
+    qty: number;
+    unit: string;
+    area: string;
+    budget_min?: number | null;
+    budget_max?: number | null;
+    deadline?: string | null;
+    notes?: string;
+  }): Promise<{ success: boolean; message: string; request?: PurchaseRequest }> {
+    if (!currentUser.value) {
+      return { success: false, message: 'Harap masuk terlebih dahulu untuk membuat permintaan beli.' };
+    }
+    const qty = Number(payload.qty);
+    if (!payload.title.trim() || !payload.area.trim() || !Number.isFinite(qty) || qty <= 0) {
+      return { success: false, message: 'Judul, area, dan jumlah permintaan harus diisi dengan benar.' };
+    }
+    if (!isSupabaseConfigured || !supabase) {
+      return { success: false, message: 'Layanan permintaan beli belum tersedia.' };
+    }
+    try {
+      const { data, error } = await supabase
+        .from('purchase_requests')
+        .insert({
+          buyer_id: currentUser.value.id,
+          title: payload.title.trim(),
+          category: payload.category,
+          qty,
+          unit: payload.unit.trim() || 'kg',
+          area: payload.area.trim(),
+          budget_min: payload.budget_min ?? null,
+          budget_max: payload.budget_max ?? null,
+          deadline: payload.deadline || null,
+          notes: payload.notes?.trim() || '',
+          status: 'open'
+        })
+        .select('*')
+        .single();
+      if (error) throw error;
+      const created: PurchaseRequest = {
+        ...(data as PurchaseRequest),
+        qty: Number(data.qty) || qty,
+        buyer_nama: currentUser.value.nama_tampilan,
+        buyer_toko: currentUser.value.nama_toko_profesi || ''
+      };
+      purchaseRequests.value.unshift(created);
+      return { success: true, message: 'Permintaan beli berhasil dipublikasikan.', request: created };
+    } catch (err: unknown) {
+      const msg = mapSafeErrorMessage(err, 'Permintaan beli belum dapat disimpan.');
+      showToast(msg, 'error');
+      return { success: false, message: msg };
+    }
+  }
+
+  async function updatePurchaseRequestStatus(requestId: string, status: PurchaseRequestStatus): Promise<boolean> {
+    if (!currentUser.value || !isSupabaseConfigured || !supabase) return false;
+    try {
+      const { error } = await supabase
+        .from('purchase_requests')
+        .update({ status, updated_at: new Date().toISOString() })
+        .eq('id', requestId)
+        .eq('buyer_id', currentUser.value.id);
+      if (error) throw error;
+      const target = purchaseRequests.value.find((item) => item.id === requestId);
+      if (target) target.status = status;
+      return true;
+    } catch (err: unknown) {
+      showToast(mapSafeErrorMessage(err, 'Status permintaan beli belum dapat diperbarui.'), 'error');
+      return false;
+    }
+  }
+
+  return { success: false, message: 'Harus login terlebih dahulu.' };
     }
 
     const pickup = groupPickups.value.find(p => p.id === pickupId);
     if (!pickup) return { success: false, message: 'Kloter tidak ditemukan.' };
     const remaining = pickup.target_volume - pickup.volume_terkumpul;
     if (pickup.status !== 'terbuka' || !Number.isFinite(volume) || volume <= 0 || volume > remaining) {
-      return { success: false, message: `Volume harus lebih dari 0 dan tidak melebihi sisa kuota ${Math.max(0, remaining)} ${pickup.satuan}.` };
+      // =========================================================================
+  // PERMINTAAN BELI 2-ARAH (PURCHASE_REQUESTS - BLUEPRINT v2.3)
+  // =========================================================================
+  async function loadPurchaseRequests(statusFilter: PurchaseRequestStatus | 'all' = 'open'): Promise<PurchaseRequest[]> {
+    if (!isSupabaseConfigured || !supabase) return purchaseRequests.value;
+    try {
+      let query = supabase
+        .from('purchase_requests')
+        .select('*, buyer:public_profiles!purchase_requests_buyer_id_fkey(nama_tampilan, nama_toko_profesi)')
+        .order('created_at', { ascending: false });
+      if (statusFilter !== 'all') {
+        query = query.eq('status', statusFilter);
+      }
+      const { data, error } = await query;
+      if (error) throw error;
+      purchaseRequests.value = (data || []).map((row: any) => ({
+        ...row,
+        qty: Number(row.qty) || 0,
+        budget_min: row.budget_min !== null && row.budget_min !== undefined ? Number(row.budget_min) : null,
+        budget_max: row.budget_max !== null && row.budget_max !== undefined ? Number(row.budget_max) : null,
+        buyer_nama: row.buyer?.nama_tampilan || 'Pembeli UMKM',
+        buyer_toko: row.buyer?.nama_toko_profesi || ''
+      })) as PurchaseRequest[];
+      return purchaseRequests.value;
+    } catch (err: unknown) {
+      showToast(mapSafeErrorMessage(err, 'Daftar permintaan beli belum dapat dimuat.'), 'error');
+      return purchaseRequests.value;
+    }
+  }
+
+  async function createPurchaseRequest(payload: {
+    title: string;
+    category: UnifiedCatalogCategory;
+    qty: number;
+    unit: string;
+    area: string;
+    budget_min?: number | null;
+    budget_max?: number | null;
+    deadline?: string | null;
+    notes?: string;
+  }): Promise<{ success: boolean; message: string; request?: PurchaseRequest }> {
+    if (!currentUser.value) {
+      return { success: false, message: 'Harap masuk terlebih dahulu untuk membuat permintaan beli.' };
+    }
+    const qty = Number(payload.qty);
+    if (!payload.title.trim() || !payload.area.trim() || !Number.isFinite(qty) || qty <= 0) {
+      return { success: false, message: 'Judul, area, dan jumlah permintaan harus diisi dengan benar.' };
+    }
+    if (!isSupabaseConfigured || !supabase) {
+      return { success: false, message: 'Layanan permintaan beli belum tersedia.' };
+    }
+    try {
+      const { data, error } = await supabase
+        .from('purchase_requests')
+        .insert({
+          buyer_id: currentUser.value.id,
+          title: payload.title.trim(),
+          category: payload.category,
+          qty,
+          unit: payload.unit.trim() || 'kg',
+          area: payload.area.trim(),
+          budget_min: payload.budget_min ?? null,
+          budget_max: payload.budget_max ?? null,
+          deadline: payload.deadline || null,
+          notes: payload.notes?.trim() || '',
+          status: 'open'
+        })
+        .select('*')
+        .single();
+      if (error) throw error;
+      const created: PurchaseRequest = {
+        ...(data as PurchaseRequest),
+        qty: Number(data.qty) || qty,
+        buyer_nama: currentUser.value.nama_tampilan,
+        buyer_toko: currentUser.value.nama_toko_profesi || ''
+      };
+      purchaseRequests.value.unshift(created);
+      return { success: true, message: 'Permintaan beli berhasil dipublikasikan.', request: created };
+    } catch (err: unknown) {
+      const msg = mapSafeErrorMessage(err, 'Permintaan beli belum dapat disimpan.');
+      showToast(msg, 'error');
+      return { success: false, message: msg };
+    }
+  }
+
+  async function updatePurchaseRequestStatus(requestId: string, status: PurchaseRequestStatus): Promise<boolean> {
+    if (!currentUser.value || !isSupabaseConfigured || !supabase) return false;
+    try {
+      const { error } = await supabase
+        .from('purchase_requests')
+        .update({ status, updated_at: new Date().toISOString() })
+        .eq('id', requestId)
+        .eq('buyer_id', currentUser.value.id);
+      if (error) throw error;
+      const target = purchaseRequests.value.find((item) => item.id === requestId);
+      if (target) target.status = status;
+      return true;
+    } catch (err: unknown) {
+      showToast(mapSafeErrorMessage(err, 'Status permintaan beli belum dapat diperbarui.'), 'error');
+      return false;
+    }
+  }
+
+  return { success: false, message: `Volume harus lebih dari 0 dan tidak melebihi sisa kuota ${Math.max(0, remaining)} ${pickup.satuan}.` };
     }
 
     if (pickup.members?.some(m => m.user_id === currentUser.value?.id)) {
-      return { success: false, message: 'Anda sudah tergabung dalam kloter ini.' };
+      // =========================================================================
+  // PERMINTAAN BELI 2-ARAH (PURCHASE_REQUESTS - BLUEPRINT v2.3)
+  // =========================================================================
+  async function loadPurchaseRequests(statusFilter: PurchaseRequestStatus | 'all' = 'open'): Promise<PurchaseRequest[]> {
+    if (!isSupabaseConfigured || !supabase) return purchaseRequests.value;
+    try {
+      let query = supabase
+        .from('purchase_requests')
+        .select('*, buyer:public_profiles!purchase_requests_buyer_id_fkey(nama_tampilan, nama_toko_profesi)')
+        .order('created_at', { ascending: false });
+      if (statusFilter !== 'all') {
+        query = query.eq('status', statusFilter);
+      }
+      const { data, error } = await query;
+      if (error) throw error;
+      purchaseRequests.value = (data || []).map((row: any) => ({
+        ...row,
+        qty: Number(row.qty) || 0,
+        budget_min: row.budget_min !== null && row.budget_min !== undefined ? Number(row.budget_min) : null,
+        budget_max: row.budget_max !== null && row.budget_max !== undefined ? Number(row.budget_max) : null,
+        buyer_nama: row.buyer?.nama_tampilan || 'Pembeli UMKM',
+        buyer_toko: row.buyer?.nama_toko_profesi || ''
+      })) as PurchaseRequest[];
+      return purchaseRequests.value;
+    } catch (err: unknown) {
+      showToast(mapSafeErrorMessage(err, 'Daftar permintaan beli belum dapat dimuat.'), 'error');
+      return purchaseRequests.value;
+    }
+  }
+
+  async function createPurchaseRequest(payload: {
+    title: string;
+    category: UnifiedCatalogCategory;
+    qty: number;
+    unit: string;
+    area: string;
+    budget_min?: number | null;
+    budget_max?: number | null;
+    deadline?: string | null;
+    notes?: string;
+  }): Promise<{ success: boolean; message: string; request?: PurchaseRequest }> {
+    if (!currentUser.value) {
+      return { success: false, message: 'Harap masuk terlebih dahulu untuk membuat permintaan beli.' };
+    }
+    const qty = Number(payload.qty);
+    if (!payload.title.trim() || !payload.area.trim() || !Number.isFinite(qty) || qty <= 0) {
+      return { success: false, message: 'Judul, area, dan jumlah permintaan harus diisi dengan benar.' };
+    }
+    if (!isSupabaseConfigured || !supabase) {
+      return { success: false, message: 'Layanan permintaan beli belum tersedia.' };
+    }
+    try {
+      const { data, error } = await supabase
+        .from('purchase_requests')
+        .insert({
+          buyer_id: currentUser.value.id,
+          title: payload.title.trim(),
+          category: payload.category,
+          qty,
+          unit: payload.unit.trim() || 'kg',
+          area: payload.area.trim(),
+          budget_min: payload.budget_min ?? null,
+          budget_max: payload.budget_max ?? null,
+          deadline: payload.deadline || null,
+          notes: payload.notes?.trim() || '',
+          status: 'open'
+        })
+        .select('*')
+        .single();
+      if (error) throw error;
+      const created: PurchaseRequest = {
+        ...(data as PurchaseRequest),
+        qty: Number(data.qty) || qty,
+        buyer_nama: currentUser.value.nama_tampilan,
+        buyer_toko: currentUser.value.nama_toko_profesi || ''
+      };
+      purchaseRequests.value.unshift(created);
+      return { success: true, message: 'Permintaan beli berhasil dipublikasikan.', request: created };
+    } catch (err: unknown) {
+      const msg = mapSafeErrorMessage(err, 'Permintaan beli belum dapat disimpan.');
+      showToast(msg, 'error');
+      return { success: false, message: msg };
+    }
+  }
+
+  async function updatePurchaseRequestStatus(requestId: string, status: PurchaseRequestStatus): Promise<boolean> {
+    if (!currentUser.value || !isSupabaseConfigured || !supabase) return false;
+    try {
+      const { error } = await supabase
+        .from('purchase_requests')
+        .update({ status, updated_at: new Date().toISOString() })
+        .eq('id', requestId)
+        .eq('buyer_id', currentUser.value.id);
+      if (error) throw error;
+      const target = purchaseRequests.value.find((item) => item.id === requestId);
+      if (target) target.status = status;
+      return true;
+    } catch (err: unknown) {
+      showToast(mapSafeErrorMessage(err, 'Status permintaan beli belum dapat diperbarui.'), 'error');
+      return false;
+    }
+  }
+
+  return { success: false, message: 'Anda sudah tergabung dalam kloter ini.' };
     }
 
     const newMember: GroupPickupMember = {
@@ -2415,7 +7684,110 @@ Apakah masih tersedia untuk saya ambil? Terima kasih.`;
         if (error) throw error;
       } catch (err: any) {
         console.warn('Gagal bergabung kloter di Supabase:', err.message);
-        return { success: false, message: mapSafeErrorMessage(err, 'Belum dapat bergabung ke kloter patungan.') };
+        // =========================================================================
+  // PERMINTAAN BELI 2-ARAH (PURCHASE_REQUESTS - BLUEPRINT v2.3)
+  // =========================================================================
+  async function loadPurchaseRequests(statusFilter: PurchaseRequestStatus | 'all' = 'open'): Promise<PurchaseRequest[]> {
+    if (!isSupabaseConfigured || !supabase) return purchaseRequests.value;
+    try {
+      let query = supabase
+        .from('purchase_requests')
+        .select('*, buyer:public_profiles!purchase_requests_buyer_id_fkey(nama_tampilan, nama_toko_profesi)')
+        .order('created_at', { ascending: false });
+      if (statusFilter !== 'all') {
+        query = query.eq('status', statusFilter);
+      }
+      const { data, error } = await query;
+      if (error) throw error;
+      purchaseRequests.value = (data || []).map((row: any) => ({
+        ...row,
+        qty: Number(row.qty) || 0,
+        budget_min: row.budget_min !== null && row.budget_min !== undefined ? Number(row.budget_min) : null,
+        budget_max: row.budget_max !== null && row.budget_max !== undefined ? Number(row.budget_max) : null,
+        buyer_nama: row.buyer?.nama_tampilan || 'Pembeli UMKM',
+        buyer_toko: row.buyer?.nama_toko_profesi || ''
+      })) as PurchaseRequest[];
+      return purchaseRequests.value;
+    } catch (err: unknown) {
+      showToast(mapSafeErrorMessage(err, 'Daftar permintaan beli belum dapat dimuat.'), 'error');
+      return purchaseRequests.value;
+    }
+  }
+
+  async function createPurchaseRequest(payload: {
+    title: string;
+    category: UnifiedCatalogCategory;
+    qty: number;
+    unit: string;
+    area: string;
+    budget_min?: number | null;
+    budget_max?: number | null;
+    deadline?: string | null;
+    notes?: string;
+  }): Promise<{ success: boolean; message: string; request?: PurchaseRequest }> {
+    if (!currentUser.value) {
+      return { success: false, message: 'Harap masuk terlebih dahulu untuk membuat permintaan beli.' };
+    }
+    const qty = Number(payload.qty);
+    if (!payload.title.trim() || !payload.area.trim() || !Number.isFinite(qty) || qty <= 0) {
+      return { success: false, message: 'Judul, area, dan jumlah permintaan harus diisi dengan benar.' };
+    }
+    if (!isSupabaseConfigured || !supabase) {
+      return { success: false, message: 'Layanan permintaan beli belum tersedia.' };
+    }
+    try {
+      const { data, error } = await supabase
+        .from('purchase_requests')
+        .insert({
+          buyer_id: currentUser.value.id,
+          title: payload.title.trim(),
+          category: payload.category,
+          qty,
+          unit: payload.unit.trim() || 'kg',
+          area: payload.area.trim(),
+          budget_min: payload.budget_min ?? null,
+          budget_max: payload.budget_max ?? null,
+          deadline: payload.deadline || null,
+          notes: payload.notes?.trim() || '',
+          status: 'open'
+        })
+        .select('*')
+        .single();
+      if (error) throw error;
+      const created: PurchaseRequest = {
+        ...(data as PurchaseRequest),
+        qty: Number(data.qty) || qty,
+        buyer_nama: currentUser.value.nama_tampilan,
+        buyer_toko: currentUser.value.nama_toko_profesi || ''
+      };
+      purchaseRequests.value.unshift(created);
+      return { success: true, message: 'Permintaan beli berhasil dipublikasikan.', request: created };
+    } catch (err: unknown) {
+      const msg = mapSafeErrorMessage(err, 'Permintaan beli belum dapat disimpan.');
+      showToast(msg, 'error');
+      return { success: false, message: msg };
+    }
+  }
+
+  async function updatePurchaseRequestStatus(requestId: string, status: PurchaseRequestStatus): Promise<boolean> {
+    if (!currentUser.value || !isSupabaseConfigured || !supabase) return false;
+    try {
+      const { error } = await supabase
+        .from('purchase_requests')
+        .update({ status, updated_at: new Date().toISOString() })
+        .eq('id', requestId)
+        .eq('buyer_id', currentUser.value.id);
+      if (error) throw error;
+      const target = purchaseRequests.value.find((item) => item.id === requestId);
+      if (target) target.status = status;
+      return true;
+    } catch (err: unknown) {
+      showToast(mapSafeErrorMessage(err, 'Status permintaan beli belum dapat diperbarui.'), 'error');
+      return false;
+    }
+  }
+
+  return { success: false, message: mapSafeErrorMessage(err, 'Belum dapat bergabung ke kloter patungan.') };
       }
     }
 
@@ -2435,13 +7807,219 @@ Apakah masih tersedia untuk saya ambil? Terima kasih.`;
       category: pickup.category_nama || 'Bahan Baku Usaha'
     });
 
-    return { success: true, message: `Berhasil bergabung dengan alokasi ${volume} ${pickup.satuan}!` };
+    // =========================================================================
+  // PERMINTAAN BELI 2-ARAH (PURCHASE_REQUESTS - BLUEPRINT v2.3)
+  // =========================================================================
+  async function loadPurchaseRequests(statusFilter: PurchaseRequestStatus | 'all' = 'open'): Promise<PurchaseRequest[]> {
+    if (!isSupabaseConfigured || !supabase) return purchaseRequests.value;
+    try {
+      let query = supabase
+        .from('purchase_requests')
+        .select('*, buyer:public_profiles!purchase_requests_buyer_id_fkey(nama_tampilan, nama_toko_profesi)')
+        .order('created_at', { ascending: false });
+      if (statusFilter !== 'all') {
+        query = query.eq('status', statusFilter);
+      }
+      const { data, error } = await query;
+      if (error) throw error;
+      purchaseRequests.value = (data || []).map((row: any) => ({
+        ...row,
+        qty: Number(row.qty) || 0,
+        budget_min: row.budget_min !== null && row.budget_min !== undefined ? Number(row.budget_min) : null,
+        budget_max: row.budget_max !== null && row.budget_max !== undefined ? Number(row.budget_max) : null,
+        buyer_nama: row.buyer?.nama_tampilan || 'Pembeli UMKM',
+        buyer_toko: row.buyer?.nama_toko_profesi || ''
+      })) as PurchaseRequest[];
+      return purchaseRequests.value;
+    } catch (err: unknown) {
+      showToast(mapSafeErrorMessage(err, 'Daftar permintaan beli belum dapat dimuat.'), 'error');
+      return purchaseRequests.value;
+    }
+  }
+
+  async function createPurchaseRequest(payload: {
+    title: string;
+    category: UnifiedCatalogCategory;
+    qty: number;
+    unit: string;
+    area: string;
+    budget_min?: number | null;
+    budget_max?: number | null;
+    deadline?: string | null;
+    notes?: string;
+  }): Promise<{ success: boolean; message: string; request?: PurchaseRequest }> {
+    if (!currentUser.value) {
+      return { success: false, message: 'Harap masuk terlebih dahulu untuk membuat permintaan beli.' };
+    }
+    const qty = Number(payload.qty);
+    if (!payload.title.trim() || !payload.area.trim() || !Number.isFinite(qty) || qty <= 0) {
+      return { success: false, message: 'Judul, area, dan jumlah permintaan harus diisi dengan benar.' };
+    }
+    if (!isSupabaseConfigured || !supabase) {
+      return { success: false, message: 'Layanan permintaan beli belum tersedia.' };
+    }
+    try {
+      const { data, error } = await supabase
+        .from('purchase_requests')
+        .insert({
+          buyer_id: currentUser.value.id,
+          title: payload.title.trim(),
+          category: payload.category,
+          qty,
+          unit: payload.unit.trim() || 'kg',
+          area: payload.area.trim(),
+          budget_min: payload.budget_min ?? null,
+          budget_max: payload.budget_max ?? null,
+          deadline: payload.deadline || null,
+          notes: payload.notes?.trim() || '',
+          status: 'open'
+        })
+        .select('*')
+        .single();
+      if (error) throw error;
+      const created: PurchaseRequest = {
+        ...(data as PurchaseRequest),
+        qty: Number(data.qty) || qty,
+        buyer_nama: currentUser.value.nama_tampilan,
+        buyer_toko: currentUser.value.nama_toko_profesi || ''
+      };
+      purchaseRequests.value.unshift(created);
+      return { success: true, message: 'Permintaan beli berhasil dipublikasikan.', request: created };
+    } catch (err: unknown) {
+      const msg = mapSafeErrorMessage(err, 'Permintaan beli belum dapat disimpan.');
+      showToast(msg, 'error');
+      return { success: false, message: msg };
+    }
+  }
+
+  async function updatePurchaseRequestStatus(requestId: string, status: PurchaseRequestStatus): Promise<boolean> {
+    if (!currentUser.value || !isSupabaseConfigured || !supabase) return false;
+    try {
+      const { error } = await supabase
+        .from('purchase_requests')
+        .update({ status, updated_at: new Date().toISOString() })
+        .eq('id', requestId)
+        .eq('buyer_id', currentUser.value.id);
+      if (error) throw error;
+      const target = purchaseRequests.value.find((item) => item.id === requestId);
+      if (target) target.status = status;
+      return true;
+    } catch (err: unknown) {
+      showToast(mapSafeErrorMessage(err, 'Status permintaan beli belum dapat diperbarui.'), 'error');
+      return false;
+    }
+  }
+
+  return { success: true, message: `Berhasil bergabung dengan alokasi ${volume} ${pickup.satuan}!` };
   }
 
   async function leaveGroupPickup(pickupId: string): Promise<{ success: boolean; message: string }> {
     if (!currentUser.value) {
       requireAuth('membatalkan keikutsertaan dalam kloter patungan.');
-      return { success: false, message: 'Harus login terlebih dahulu.' };
+      // =========================================================================
+  // PERMINTAAN BELI 2-ARAH (PURCHASE_REQUESTS - BLUEPRINT v2.3)
+  // =========================================================================
+  async function loadPurchaseRequests(statusFilter: PurchaseRequestStatus | 'all' = 'open'): Promise<PurchaseRequest[]> {
+    if (!isSupabaseConfigured || !supabase) return purchaseRequests.value;
+    try {
+      let query = supabase
+        .from('purchase_requests')
+        .select('*, buyer:public_profiles!purchase_requests_buyer_id_fkey(nama_tampilan, nama_toko_profesi)')
+        .order('created_at', { ascending: false });
+      if (statusFilter !== 'all') {
+        query = query.eq('status', statusFilter);
+      }
+      const { data, error } = await query;
+      if (error) throw error;
+      purchaseRequests.value = (data || []).map((row: any) => ({
+        ...row,
+        qty: Number(row.qty) || 0,
+        budget_min: row.budget_min !== null && row.budget_min !== undefined ? Number(row.budget_min) : null,
+        budget_max: row.budget_max !== null && row.budget_max !== undefined ? Number(row.budget_max) : null,
+        buyer_nama: row.buyer?.nama_tampilan || 'Pembeli UMKM',
+        buyer_toko: row.buyer?.nama_toko_profesi || ''
+      })) as PurchaseRequest[];
+      return purchaseRequests.value;
+    } catch (err: unknown) {
+      showToast(mapSafeErrorMessage(err, 'Daftar permintaan beli belum dapat dimuat.'), 'error');
+      return purchaseRequests.value;
+    }
+  }
+
+  async function createPurchaseRequest(payload: {
+    title: string;
+    category: UnifiedCatalogCategory;
+    qty: number;
+    unit: string;
+    area: string;
+    budget_min?: number | null;
+    budget_max?: number | null;
+    deadline?: string | null;
+    notes?: string;
+  }): Promise<{ success: boolean; message: string; request?: PurchaseRequest }> {
+    if (!currentUser.value) {
+      return { success: false, message: 'Harap masuk terlebih dahulu untuk membuat permintaan beli.' };
+    }
+    const qty = Number(payload.qty);
+    if (!payload.title.trim() || !payload.area.trim() || !Number.isFinite(qty) || qty <= 0) {
+      return { success: false, message: 'Judul, area, dan jumlah permintaan harus diisi dengan benar.' };
+    }
+    if (!isSupabaseConfigured || !supabase) {
+      return { success: false, message: 'Layanan permintaan beli belum tersedia.' };
+    }
+    try {
+      const { data, error } = await supabase
+        .from('purchase_requests')
+        .insert({
+          buyer_id: currentUser.value.id,
+          title: payload.title.trim(),
+          category: payload.category,
+          qty,
+          unit: payload.unit.trim() || 'kg',
+          area: payload.area.trim(),
+          budget_min: payload.budget_min ?? null,
+          budget_max: payload.budget_max ?? null,
+          deadline: payload.deadline || null,
+          notes: payload.notes?.trim() || '',
+          status: 'open'
+        })
+        .select('*')
+        .single();
+      if (error) throw error;
+      const created: PurchaseRequest = {
+        ...(data as PurchaseRequest),
+        qty: Number(data.qty) || qty,
+        buyer_nama: currentUser.value.nama_tampilan,
+        buyer_toko: currentUser.value.nama_toko_profesi || ''
+      };
+      purchaseRequests.value.unshift(created);
+      return { success: true, message: 'Permintaan beli berhasil dipublikasikan.', request: created };
+    } catch (err: unknown) {
+      const msg = mapSafeErrorMessage(err, 'Permintaan beli belum dapat disimpan.');
+      showToast(msg, 'error');
+      return { success: false, message: msg };
+    }
+  }
+
+  async function updatePurchaseRequestStatus(requestId: string, status: PurchaseRequestStatus): Promise<boolean> {
+    if (!currentUser.value || !isSupabaseConfigured || !supabase) return false;
+    try {
+      const { error } = await supabase
+        .from('purchase_requests')
+        .update({ status, updated_at: new Date().toISOString() })
+        .eq('id', requestId)
+        .eq('buyer_id', currentUser.value.id);
+      if (error) throw error;
+      const target = purchaseRequests.value.find((item) => item.id === requestId);
+      if (target) target.status = status;
+      return true;
+    } catch (err: unknown) {
+      showToast(mapSafeErrorMessage(err, 'Status permintaan beli belum dapat diperbarui.'), 'error');
+      return false;
+    }
+  }
+
+  return { success: false, message: 'Harus login terlebih dahulu.' };
     }
 
     const pickup = groupPickups.value.find((item) => item.id === pickupId);
@@ -2463,10 +8041,216 @@ Apakah masih tersedia untuk saya ambil? Terima kasih.`;
       } catch (err: any) {
         const safeMsg = mapSafeErrorMessage(err, 'Keikutsertaan belum dapat dibatalkan.');
         showToast(safeMsg, 'error');
-        return { success: false, message: safeMsg };
+        // =========================================================================
+  // PERMINTAAN BELI 2-ARAH (PURCHASE_REQUESTS - BLUEPRINT v2.3)
+  // =========================================================================
+  async function loadPurchaseRequests(statusFilter: PurchaseRequestStatus | 'all' = 'open'): Promise<PurchaseRequest[]> {
+    if (!isSupabaseConfigured || !supabase) return purchaseRequests.value;
+    try {
+      let query = supabase
+        .from('purchase_requests')
+        .select('*, buyer:public_profiles!purchase_requests_buyer_id_fkey(nama_tampilan, nama_toko_profesi)')
+        .order('created_at', { ascending: false });
+      if (statusFilter !== 'all') {
+        query = query.eq('status', statusFilter);
+      }
+      const { data, error } = await query;
+      if (error) throw error;
+      purchaseRequests.value = (data || []).map((row: any) => ({
+        ...row,
+        qty: Number(row.qty) || 0,
+        budget_min: row.budget_min !== null && row.budget_min !== undefined ? Number(row.budget_min) : null,
+        budget_max: row.budget_max !== null && row.budget_max !== undefined ? Number(row.budget_max) : null,
+        buyer_nama: row.buyer?.nama_tampilan || 'Pembeli UMKM',
+        buyer_toko: row.buyer?.nama_toko_profesi || ''
+      })) as PurchaseRequest[];
+      return purchaseRequests.value;
+    } catch (err: unknown) {
+      showToast(mapSafeErrorMessage(err, 'Daftar permintaan beli belum dapat dimuat.'), 'error');
+      return purchaseRequests.value;
+    }
+  }
+
+  async function createPurchaseRequest(payload: {
+    title: string;
+    category: UnifiedCatalogCategory;
+    qty: number;
+    unit: string;
+    area: string;
+    budget_min?: number | null;
+    budget_max?: number | null;
+    deadline?: string | null;
+    notes?: string;
+  }): Promise<{ success: boolean; message: string; request?: PurchaseRequest }> {
+    if (!currentUser.value) {
+      return { success: false, message: 'Harap masuk terlebih dahulu untuk membuat permintaan beli.' };
+    }
+    const qty = Number(payload.qty);
+    if (!payload.title.trim() || !payload.area.trim() || !Number.isFinite(qty) || qty <= 0) {
+      return { success: false, message: 'Judul, area, dan jumlah permintaan harus diisi dengan benar.' };
+    }
+    if (!isSupabaseConfigured || !supabase) {
+      return { success: false, message: 'Layanan permintaan beli belum tersedia.' };
+    }
+    try {
+      const { data, error } = await supabase
+        .from('purchase_requests')
+        .insert({
+          buyer_id: currentUser.value.id,
+          title: payload.title.trim(),
+          category: payload.category,
+          qty,
+          unit: payload.unit.trim() || 'kg',
+          area: payload.area.trim(),
+          budget_min: payload.budget_min ?? null,
+          budget_max: payload.budget_max ?? null,
+          deadline: payload.deadline || null,
+          notes: payload.notes?.trim() || '',
+          status: 'open'
+        })
+        .select('*')
+        .single();
+      if (error) throw error;
+      const created: PurchaseRequest = {
+        ...(data as PurchaseRequest),
+        qty: Number(data.qty) || qty,
+        buyer_nama: currentUser.value.nama_tampilan,
+        buyer_toko: currentUser.value.nama_toko_profesi || ''
+      };
+      purchaseRequests.value.unshift(created);
+      return { success: true, message: 'Permintaan beli berhasil dipublikasikan.', request: created };
+    } catch (err: unknown) {
+      const msg = mapSafeErrorMessage(err, 'Permintaan beli belum dapat disimpan.');
+      showToast(msg, 'error');
+      return { success: false, message: msg };
+    }
+  }
+
+  async function updatePurchaseRequestStatus(requestId: string, status: PurchaseRequestStatus): Promise<boolean> {
+    if (!currentUser.value || !isSupabaseConfigured || !supabase) return false;
+    try {
+      const { error } = await supabase
+        .from('purchase_requests')
+        .update({ status, updated_at: new Date().toISOString() })
+        .eq('id', requestId)
+        .eq('buyer_id', currentUser.value.id);
+      if (error) throw error;
+      const target = purchaseRequests.value.find((item) => item.id === requestId);
+      if (target) target.status = status;
+      return true;
+    } catch (err: unknown) {
+      showToast(mapSafeErrorMessage(err, 'Status permintaan beli belum dapat diperbarui.'), 'error');
+      return false;
+    }
+  }
+
+  return { success: false, message: safeMsg };
       }
       await fetchGroupPickups();
-      return { success: true, message: 'Keikutsertaan berhasil dibatalkan dan kuota diperbarui.' };
+      // =========================================================================
+  // PERMINTAAN BELI 2-ARAH (PURCHASE_REQUESTS - BLUEPRINT v2.3)
+  // =========================================================================
+  async function loadPurchaseRequests(statusFilter: PurchaseRequestStatus | 'all' = 'open'): Promise<PurchaseRequest[]> {
+    if (!isSupabaseConfigured || !supabase) return purchaseRequests.value;
+    try {
+      let query = supabase
+        .from('purchase_requests')
+        .select('*, buyer:public_profiles!purchase_requests_buyer_id_fkey(nama_tampilan, nama_toko_profesi)')
+        .order('created_at', { ascending: false });
+      if (statusFilter !== 'all') {
+        query = query.eq('status', statusFilter);
+      }
+      const { data, error } = await query;
+      if (error) throw error;
+      purchaseRequests.value = (data || []).map((row: any) => ({
+        ...row,
+        qty: Number(row.qty) || 0,
+        budget_min: row.budget_min !== null && row.budget_min !== undefined ? Number(row.budget_min) : null,
+        budget_max: row.budget_max !== null && row.budget_max !== undefined ? Number(row.budget_max) : null,
+        buyer_nama: row.buyer?.nama_tampilan || 'Pembeli UMKM',
+        buyer_toko: row.buyer?.nama_toko_profesi || ''
+      })) as PurchaseRequest[];
+      return purchaseRequests.value;
+    } catch (err: unknown) {
+      showToast(mapSafeErrorMessage(err, 'Daftar permintaan beli belum dapat dimuat.'), 'error');
+      return purchaseRequests.value;
+    }
+  }
+
+  async function createPurchaseRequest(payload: {
+    title: string;
+    category: UnifiedCatalogCategory;
+    qty: number;
+    unit: string;
+    area: string;
+    budget_min?: number | null;
+    budget_max?: number | null;
+    deadline?: string | null;
+    notes?: string;
+  }): Promise<{ success: boolean; message: string; request?: PurchaseRequest }> {
+    if (!currentUser.value) {
+      return { success: false, message: 'Harap masuk terlebih dahulu untuk membuat permintaan beli.' };
+    }
+    const qty = Number(payload.qty);
+    if (!payload.title.trim() || !payload.area.trim() || !Number.isFinite(qty) || qty <= 0) {
+      return { success: false, message: 'Judul, area, dan jumlah permintaan harus diisi dengan benar.' };
+    }
+    if (!isSupabaseConfigured || !supabase) {
+      return { success: false, message: 'Layanan permintaan beli belum tersedia.' };
+    }
+    try {
+      const { data, error } = await supabase
+        .from('purchase_requests')
+        .insert({
+          buyer_id: currentUser.value.id,
+          title: payload.title.trim(),
+          category: payload.category,
+          qty,
+          unit: payload.unit.trim() || 'kg',
+          area: payload.area.trim(),
+          budget_min: payload.budget_min ?? null,
+          budget_max: payload.budget_max ?? null,
+          deadline: payload.deadline || null,
+          notes: payload.notes?.trim() || '',
+          status: 'open'
+        })
+        .select('*')
+        .single();
+      if (error) throw error;
+      const created: PurchaseRequest = {
+        ...(data as PurchaseRequest),
+        qty: Number(data.qty) || qty,
+        buyer_nama: currentUser.value.nama_tampilan,
+        buyer_toko: currentUser.value.nama_toko_profesi || ''
+      };
+      purchaseRequests.value.unshift(created);
+      return { success: true, message: 'Permintaan beli berhasil dipublikasikan.', request: created };
+    } catch (err: unknown) {
+      const msg = mapSafeErrorMessage(err, 'Permintaan beli belum dapat disimpan.');
+      showToast(msg, 'error');
+      return { success: false, message: msg };
+    }
+  }
+
+  async function updatePurchaseRequestStatus(requestId: string, status: PurchaseRequestStatus): Promise<boolean> {
+    if (!currentUser.value || !isSupabaseConfigured || !supabase) return false;
+    try {
+      const { error } = await supabase
+        .from('purchase_requests')
+        .update({ status, updated_at: new Date().toISOString() })
+        .eq('id', requestId)
+        .eq('buyer_id', currentUser.value.id);
+      if (error) throw error;
+      const target = purchaseRequests.value.find((item) => item.id === requestId);
+      if (target) target.status = status;
+      return true;
+    } catch (err: unknown) {
+      showToast(mapSafeErrorMessage(err, 'Status permintaan beli belum dapat diperbarui.'), 'error');
+      return false;
+    }
+  }
+
+  return { success: true, message: 'Keikutsertaan berhasil dibatalkan dan kuota diperbarui.' };
     }
 
     pickup.members = (pickup.members || []).filter((item) => item.user_id !== currentUser.value?.id);
@@ -2475,7 +8259,110 @@ Apakah masih tersedia untuk saya ambil? Terima kasih.`;
     if (pickup.status === 'penuh' && pickup.volume_terkumpul < pickup.target_volume) {
       pickup.status = 'terbuka';
     }
-    return { success: true, message: 'Keikutsertaan berhasil dibatalkan dan kuota diperbarui.' };
+    // =========================================================================
+  // PERMINTAAN BELI 2-ARAH (PURCHASE_REQUESTS - BLUEPRINT v2.3)
+  // =========================================================================
+  async function loadPurchaseRequests(statusFilter: PurchaseRequestStatus | 'all' = 'open'): Promise<PurchaseRequest[]> {
+    if (!isSupabaseConfigured || !supabase) return purchaseRequests.value;
+    try {
+      let query = supabase
+        .from('purchase_requests')
+        .select('*, buyer:public_profiles!purchase_requests_buyer_id_fkey(nama_tampilan, nama_toko_profesi)')
+        .order('created_at', { ascending: false });
+      if (statusFilter !== 'all') {
+        query = query.eq('status', statusFilter);
+      }
+      const { data, error } = await query;
+      if (error) throw error;
+      purchaseRequests.value = (data || []).map((row: any) => ({
+        ...row,
+        qty: Number(row.qty) || 0,
+        budget_min: row.budget_min !== null && row.budget_min !== undefined ? Number(row.budget_min) : null,
+        budget_max: row.budget_max !== null && row.budget_max !== undefined ? Number(row.budget_max) : null,
+        buyer_nama: row.buyer?.nama_tampilan || 'Pembeli UMKM',
+        buyer_toko: row.buyer?.nama_toko_profesi || ''
+      })) as PurchaseRequest[];
+      return purchaseRequests.value;
+    } catch (err: unknown) {
+      showToast(mapSafeErrorMessage(err, 'Daftar permintaan beli belum dapat dimuat.'), 'error');
+      return purchaseRequests.value;
+    }
+  }
+
+  async function createPurchaseRequest(payload: {
+    title: string;
+    category: UnifiedCatalogCategory;
+    qty: number;
+    unit: string;
+    area: string;
+    budget_min?: number | null;
+    budget_max?: number | null;
+    deadline?: string | null;
+    notes?: string;
+  }): Promise<{ success: boolean; message: string; request?: PurchaseRequest }> {
+    if (!currentUser.value) {
+      return { success: false, message: 'Harap masuk terlebih dahulu untuk membuat permintaan beli.' };
+    }
+    const qty = Number(payload.qty);
+    if (!payload.title.trim() || !payload.area.trim() || !Number.isFinite(qty) || qty <= 0) {
+      return { success: false, message: 'Judul, area, dan jumlah permintaan harus diisi dengan benar.' };
+    }
+    if (!isSupabaseConfigured || !supabase) {
+      return { success: false, message: 'Layanan permintaan beli belum tersedia.' };
+    }
+    try {
+      const { data, error } = await supabase
+        .from('purchase_requests')
+        .insert({
+          buyer_id: currentUser.value.id,
+          title: payload.title.trim(),
+          category: payload.category,
+          qty,
+          unit: payload.unit.trim() || 'kg',
+          area: payload.area.trim(),
+          budget_min: payload.budget_min ?? null,
+          budget_max: payload.budget_max ?? null,
+          deadline: payload.deadline || null,
+          notes: payload.notes?.trim() || '',
+          status: 'open'
+        })
+        .select('*')
+        .single();
+      if (error) throw error;
+      const created: PurchaseRequest = {
+        ...(data as PurchaseRequest),
+        qty: Number(data.qty) || qty,
+        buyer_nama: currentUser.value.nama_tampilan,
+        buyer_toko: currentUser.value.nama_toko_profesi || ''
+      };
+      purchaseRequests.value.unshift(created);
+      return { success: true, message: 'Permintaan beli berhasil dipublikasikan.', request: created };
+    } catch (err: unknown) {
+      const msg = mapSafeErrorMessage(err, 'Permintaan beli belum dapat disimpan.');
+      showToast(msg, 'error');
+      return { success: false, message: msg };
+    }
+  }
+
+  async function updatePurchaseRequestStatus(requestId: string, status: PurchaseRequestStatus): Promise<boolean> {
+    if (!currentUser.value || !isSupabaseConfigured || !supabase) return false;
+    try {
+      const { error } = await supabase
+        .from('purchase_requests')
+        .update({ status, updated_at: new Date().toISOString() })
+        .eq('id', requestId)
+        .eq('buyer_id', currentUser.value.id);
+      if (error) throw error;
+      const target = purchaseRequests.value.find((item) => item.id === requestId);
+      if (target) target.status = status;
+      return true;
+    } catch (err: unknown) {
+      showToast(mapSafeErrorMessage(err, 'Status permintaan beli belum dapat diperbarui.'), 'error');
+      return false;
+    }
+  }
+
+  return { success: true, message: 'Keikutsertaan berhasil dibatalkan dan kuota diperbarui.' };
   }
 
   // =========================================================================
@@ -2490,7 +8377,7 @@ Apakah masih tersedia untuk saya ambil? Terima kasih.`;
     if (!isSupabaseConfigured || !supabase) return;
     const cleanSlug = decodeURIComponent(slug).trim();
     try {
-      const profileFields = 'id,nama_tampilan,nama_toko_profesi,slug_toko,bio_toko,foto,area_kota,jenis_usaha,peran_sistem,status_akun,jumlah_transaksi_selesai,dibuat_pada,email_terverifikasi,lokasi_terverifikasi';
+      const profileFields = 'id,nama_tampilan,nama_toko_profesi,slug_toko,bio_toko,foto,area_kota,jenis_usaha,peran_sistem,status_akun,jumlah_transaksi_selesai,dibuat_pada,email_terverifikasi,lokasi_terverifikasi,store_theme_color,show_wa_public,store_banner_url,public_wa';
       const { data: slugData, error: slugError } = await supabase
         .from('public_profiles')
         .select(profileFields)
@@ -2525,6 +8412,109 @@ Apakah masih tersedia untuk saya ambil? Terima kasih.`;
 
   function getStoreListings(ownerId: string): WasteListing[] {
     return listings.value.filter(l => l.user_id === ownerId && l.status === 'aktif');
+  }
+
+  // =========================================================================
+  // PERMINTAAN BELI 2-ARAH (PURCHASE_REQUESTS - BLUEPRINT v2.3)
+  // =========================================================================
+  async function loadPurchaseRequests(statusFilter: PurchaseRequestStatus | 'all' = 'open'): Promise<PurchaseRequest[]> {
+    if (!isSupabaseConfigured || !supabase) return purchaseRequests.value;
+    try {
+      let query = supabase
+        .from('purchase_requests')
+        .select('*, buyer:public_profiles!purchase_requests_buyer_id_fkey(nama_tampilan, nama_toko_profesi)')
+        .order('created_at', { ascending: false });
+      if (statusFilter !== 'all') {
+        query = query.eq('status', statusFilter);
+      }
+      const { data, error } = await query;
+      if (error) throw error;
+      purchaseRequests.value = (data || []).map((row: any) => ({
+        ...row,
+        qty: Number(row.qty) || 0,
+        budget_min: row.budget_min !== null && row.budget_min !== undefined ? Number(row.budget_min) : null,
+        budget_max: row.budget_max !== null && row.budget_max !== undefined ? Number(row.budget_max) : null,
+        buyer_nama: row.buyer?.nama_tampilan || 'Pembeli UMKM',
+        buyer_toko: row.buyer?.nama_toko_profesi || ''
+      })) as PurchaseRequest[];
+      return purchaseRequests.value;
+    } catch (err: unknown) {
+      showToast(mapSafeErrorMessage(err, 'Daftar permintaan beli belum dapat dimuat.'), 'error');
+      return purchaseRequests.value;
+    }
+  }
+
+  async function createPurchaseRequest(payload: {
+    title: string;
+    category: UnifiedCatalogCategory;
+    qty: number;
+    unit: string;
+    area: string;
+    budget_min?: number | null;
+    budget_max?: number | null;
+    deadline?: string | null;
+    notes?: string;
+  }): Promise<{ success: boolean; message: string; request?: PurchaseRequest }> {
+    if (!currentUser.value) {
+      return { success: false, message: 'Harap masuk terlebih dahulu untuk membuat permintaan beli.' };
+    }
+    const qty = Number(payload.qty);
+    if (!payload.title.trim() || !payload.area.trim() || !Number.isFinite(qty) || qty <= 0) {
+      return { success: false, message: 'Judul, area, dan jumlah permintaan harus diisi dengan benar.' };
+    }
+    if (!isSupabaseConfigured || !supabase) {
+      return { success: false, message: 'Layanan permintaan beli belum tersedia.' };
+    }
+    try {
+      const { data, error } = await supabase
+        .from('purchase_requests')
+        .insert({
+          buyer_id: currentUser.value.id,
+          title: payload.title.trim(),
+          category: payload.category,
+          qty,
+          unit: payload.unit.trim() || 'kg',
+          area: payload.area.trim(),
+          budget_min: payload.budget_min ?? null,
+          budget_max: payload.budget_max ?? null,
+          deadline: payload.deadline || null,
+          notes: payload.notes?.trim() || '',
+          status: 'open'
+        })
+        .select('*')
+        .single();
+      if (error) throw error;
+      const created: PurchaseRequest = {
+        ...(data as PurchaseRequest),
+        qty: Number(data.qty) || qty,
+        buyer_nama: currentUser.value.nama_tampilan,
+        buyer_toko: currentUser.value.nama_toko_profesi || ''
+      };
+      purchaseRequests.value.unshift(created);
+      return { success: true, message: 'Permintaan beli berhasil dipublikasikan.', request: created };
+    } catch (err: unknown) {
+      const msg = mapSafeErrorMessage(err, 'Permintaan beli belum dapat disimpan.');
+      showToast(msg, 'error');
+      return { success: false, message: msg };
+    }
+  }
+
+  async function updatePurchaseRequestStatus(requestId: string, status: PurchaseRequestStatus): Promise<boolean> {
+    if (!currentUser.value || !isSupabaseConfigured || !supabase) return false;
+    try {
+      const { error } = await supabase
+        .from('purchase_requests')
+        .update({ status, updated_at: new Date().toISOString() })
+        .eq('id', requestId)
+        .eq('buyer_id', currentUser.value.id);
+      if (error) throw error;
+      const target = purchaseRequests.value.find((item) => item.id === requestId);
+      if (target) target.status = status;
+      return true;
+    } catch (err: unknown) {
+      showToast(mapSafeErrorMessage(err, 'Status permintaan beli belum dapat diperbarui.'), 'error');
+      return false;
+    }
   }
 
   return {
@@ -2570,8 +8560,10 @@ Apakah masih tersedia untuk saya ambil? Terima kasih.`;
     requireAuth,
     sendOtpEmail,
     verifyOtp,
+    verifyEmailOtp,
     continueWithGoogle,
-    enterSessionWithoutAuth,
+    loginWithPassword,
+    registerWithPassword,
     logout,
     updateProfile,
     saveLocationSlot,
@@ -2619,6 +8611,10 @@ Apakah masih tersedia untuk saya ambil? Terima kasih.`;
     getStoreBySlug,
     fetchStoreProfile,
     getStoreProducts,
-    getStoreListings
+    getStoreListings,
+    purchaseRequests,
+    loadPurchaseRequests,
+    createPurchaseRequest,
+    updatePurchaseRequestStatus
   };
 }

@@ -1,5 +1,6 @@
 import { computed, ref } from 'vue';
 import {
+  CashbookCostScope,
   CashbookEntry,
   CashbookEntryType,
   ChatMessage,
@@ -9,6 +10,11 @@ import {
   CommunityGroupBuyItem,
   CommunityMember,
   CommunityMemberStatus,
+  DailySalesLog,
+  GroupBuyStatus,
+  PricingProposal,
+  PurchaseRequest,
+  ShippingSplitMode,
   UserProfile
 } from '../types';
 import { isSupabaseConfigured, supabase } from '../lib/supabase';
@@ -20,6 +26,8 @@ const members = ref<CommunityMember[]>([]);
 const groupBuys = ref<CommunityGroupBuy[]>([]);
 const groupBuyItems = ref<CommunityGroupBuyItem[]>([]);
 const cashbookEntries = ref<CashbookEntry[]>([]);
+const dailySalesLogs = ref<DailySalesLog[]>([]);
+const pricingProposals = ref<PricingProposal[]>([]);
 const chatMessages = ref<ChatMessage[]>([]);
 const directRooms = ref<ChatRoom[]>([]);
 const pendingCashbookDraft = ref<{
@@ -77,7 +85,14 @@ export function useTemuFeatures() {
   }
 
   async function addCashbookEntry(user: UserProfile, payload: {
-    entry_type: CashbookEntryType; title: string; amount: number; units_produced: number; entry_date: string;
+    entry_type: CashbookEntryType;
+    cost_scope?: CashbookCostScope;
+    title: string;
+    amount: number;
+    units_produced: number;
+    qty_purchased?: number | null;
+    unit_effective_cost?: number | null;
+    entry_date: string;
   }) {
     const amount = Number(payload.amount);
     const units = Number(payload.units_produced);
@@ -88,9 +103,12 @@ export function useTemuFeatures() {
     const { data, error } = await supabase.from('cashbook_entries').insert({
       user_id: user.id,
       entry_type: payload.entry_type,
+      cost_scope: payload.cost_scope || (payload.entry_type === 'pemasukan' ? 'penjualan' : 'operasional'),
       title: payload.title.trim(),
       amount,
       units_produced: units,
+      qty_purchased: payload.qty_purchased ?? null,
+      unit_effective_cost: payload.unit_effective_cost ?? null,
       entry_date: payload.entry_date || new Date().toISOString().slice(0, 10)
     }).select('*').single();
     if (error) throw new Error(mapSafeErrorMessage(error, 'Catatan buku kas belum dapat disimpan.'));
@@ -405,13 +423,286 @@ export function useTemuFeatures() {
     return draft;
   }
 
+  async function updateGroupBuyShippingAndPricing(
+    user: UserProfile,
+    groupBuyId: string,
+    payload: {
+      shipping_cost: number;
+      shipping_split_mode: ShippingSplitMode;
+      unit_price?: number;
+      retail_ref_price?: number | null;
+    }
+  ) {
+    if (!isSupabaseConfigured || !supabase) throw new Error('Layanan komunitas belum tersedia.');
+    const shippingCost = Number(payload.shipping_cost);
+    if (!Number.isFinite(shippingCost) || shippingCost < 0) {
+      throw new Error('Biaya kirim harus berupa angka 0 atau lebih.');
+    }
+    const updates: Record<string, unknown> = {
+      shipping_cost: shippingCost,
+      shipping_split_mode: payload.shipping_split_mode
+    };
+    if (payload.unit_price !== undefined) {
+      const unitPrice = Number(payload.unit_price);
+      if (!Number.isFinite(unitPrice) || unitPrice < 0) throw new Error('Harga satuan tidak valid.');
+      updates.unit_price = unitPrice;
+    }
+    if (payload.retail_ref_price !== undefined) {
+      updates.retail_ref_price = payload.retail_ref_price;
+    }
+    const { error } = await supabase
+      .from('community_group_buys')
+      .update(updates)
+      .eq('id', groupBuyId);
+    if (error) throw new Error(mapSafeErrorMessage(error, 'Biaya kirim dan harga patungan belum dapat diperbarui.'));
+    await loadCommunities(user);
+  }
+
+  async function commitGroupBuyItem(user: UserProfile, groupBuy: CommunityGroupBuy, totalAmount: number) {
+    if (!isSupabaseConfigured || !supabase) throw new Error('Layanan komunitas belum tersedia.');
+    const cleanTotal = Number(totalAmount);
+    if (!Number.isFinite(cleanTotal) || cleanTotal < 0) throw new Error('Nominal komitmen tidak valid.');
+    const { error } = await supabase
+      .from('community_group_buy_items')
+      .update({
+        is_committed: true,
+        committed_at: new Date().toISOString(),
+        committed_total_amount: cleanTotal
+      })
+      .eq('group_buy_id', groupBuy.id)
+      .eq('user_id', user.id);
+    if (error) throw new Error(mapSafeErrorMessage(error, 'Komitmen patungan belum dapat disimpan.'));
+    await loadCommunities(user);
+  }
+
+  async function updateGroupBuyStatus(user: UserProfile, groupBuyId: string, status: GroupBuyStatus) {
+    if (!isSupabaseConfigured || !supabase) throw new Error('Layanan komunitas belum tersedia.');
+    const { error } = await supabase
+      .from('community_group_buys')
+      .update({ status })
+      .eq('id', groupBuyId);
+    if (error) throw new Error(mapSafeErrorMessage(error, 'Status pesanan komunitas belum dapat diperbarui.'));
+    await loadCommunities(user);
+  }
+
+  async function completeGroupBuyOrder(user: UserProfile, groupBuyId: string) {
+    return updateGroupBuyStatus(user, groupBuyId, 'completed');
+  }
+
+  async function reopenGroupBuyOrder(user: UserProfile, groupBuyId: string) {
+    return updateGroupBuyStatus(user, groupBuyId, 'open');
+  }
+
+  async function openOrderNegotiationRoom(actor: UserProfile, groupBuy: CommunityGroupBuy): Promise<ChatRoom> {
+    if (!isSupabaseConfigured || !supabase) throw new Error('Layanan chat belum tersedia.');
+    const { data: existing, error: findError } = await supabase
+      .from('chat_rooms')
+      .select('*')
+      .eq('type', 'order_negotiation')
+      .eq('group_buy_id', groupBuy.id)
+      .maybeSingle();
+    if (findError) throw new Error(mapSafeErrorMessage(findError, 'Room negosiasi belum dapat diakses.'));
+    if (existing) return existing as ChatRoom;
+
+    const { data, error } = await supabase
+      .from('chat_rooms')
+      .insert({
+        type: 'order_negotiation',
+        community_id: groupBuy.community_id,
+        group_buy_id: groupBuy.id,
+        sharer_id: groupBuy.sharer_id || actor.id,
+        is_archived: false
+      })
+      .select('*')
+      .single();
+    if (error) throw new Error(mapSafeErrorMessage(error, 'Room negosiasi penjual belum dapat dibuat.'));
+    return data as ChatRoom;
+  }
+
+  async function openPurchaseRequestChat(actor: UserProfile, request: PurchaseRequest): Promise<ChatRoom> {
+    if (request.buyer_id === actor.id) throw new Error('Anda tidak dapat membuka chat dengan permintaan beli sendiri.');
+    const [one, two] = [actor.id, request.buyer_id].sort();
+    if (!isSupabaseConfigured || !supabase) throw new Error('Layanan chat belum tersedia.');
+    const { data: existing, error: findError } = await supabase
+      .from('chat_rooms')
+      .select('*')
+      .eq('type', 'direct')
+      .eq('participant_one_id', one)
+      .eq('participant_two_id', two)
+      .eq('purchase_request_id', request.id)
+      .maybeSingle();
+    if (findError) throw new Error(mapSafeErrorMessage(findError, 'Ruang chat permintaan beli belum dapat diakses.'));
+    if (existing) return existing as ChatRoom;
+
+    const { data, error } = await supabase
+      .from('chat_rooms')
+      .insert({
+        type: 'direct',
+        participant_one_id: one,
+        participant_two_id: two,
+        purchase_request_id: request.id
+      })
+      .select('*')
+      .single();
+    if (error) throw new Error(mapSafeErrorMessage(error, 'Ruang chat permintaan beli belum dapat dibuat.'));
+    return data as ChatRoom;
+  }
+
+  async function loadDailySalesLogs(user: UserProfile): Promise<DailySalesLog[]> {
+    if (!isSupabaseConfigured || !supabase) return dailySalesLogs.value;
+    const { data, error } = await supabase
+      .from('daily_sales_logs')
+      .select('*')
+      .eq('user_id', user.id)
+      .order('sale_date', { ascending: false });
+    if (error) throw new Error(mapSafeErrorMessage(error, 'Catatan penjualan harian belum dapat dimuat.'));
+    dailySalesLogs.value = (data || []).map((row: any) => ({
+      ...row,
+      qty_sold: finiteNumber(row.qty_sold),
+      selling_price: finiteNumber(row.selling_price),
+      unit_hpp: finiteNumber(row.unit_hpp)
+    })) as DailySalesLog[];
+    return dailySalesLogs.value;
+  }
+
+  async function addDailySalesLog(user: UserProfile, payload: {
+    product_id?: string | null;
+    product_name: string;
+    qty_sold: number;
+    selling_price: number;
+    unit_hpp: number;
+    sale_date?: string;
+    notes?: string;
+  }) {
+    if (!isSupabaseConfigured || !supabase) throw new Error('Layanan catatan penjualan belum tersedia.');
+    const qtySold = Number(payload.qty_sold);
+    const sellingPrice = Number(payload.selling_price);
+    const unitHpp = Number(payload.unit_hpp);
+    if (!payload.product_name.trim() || !Number.isFinite(qtySold) || qtySold <= 0 || !Number.isFinite(sellingPrice) || sellingPrice < 0) {
+      throw new Error('Isi nama produk, jumlah terjual, dan harga jual dengan valid.');
+    }
+    const { data, error } = await supabase
+      .from('daily_sales_logs')
+      .insert({
+        user_id: user.id,
+        product_id: payload.product_id || null,
+        product_name: payload.product_name.trim(),
+        qty_sold: qtySold,
+        selling_price: sellingPrice,
+        unit_hpp: Number.isFinite(unitHpp) && unitHpp >= 0 ? unitHpp : 0,
+        sale_date: payload.sale_date || new Date().toISOString().slice(0, 10),
+        notes: payload.notes?.trim() || ''
+      })
+      .select('*')
+      .single();
+    if (error) throw new Error(mapSafeErrorMessage(error, 'Catatan penjualan harian belum dapat disimpan.'));
+    dailySalesLogs.value.unshift(data as DailySalesLog);
+    return data as DailySalesLog;
+  }
+
+  async function loadPricingProposals(user: UserProfile): Promise<PricingProposal[]> {
+    if (!isSupabaseConfigured || !supabase) return pricingProposals.value;
+    const { data, error } = await supabase
+      .from('pricing_proposals')
+      .select('*')
+      .eq('user_id', user.id)
+      .order('created_at', { ascending: false });
+    if (error) throw new Error(mapSafeErrorMessage(error, 'Usulan harga jual belum dapat dimuat.'));
+    pricingProposals.value = (data || []).map((row: any) => ({
+      ...row,
+      current_price: finiteNumber(row.current_price),
+      unit_hpp: finiteNumber(row.unit_hpp),
+      margin_pct: finiteNumber(row.margin_pct),
+      suggested_price: finiteNumber(row.suggested_price)
+    })) as PricingProposal[];
+    return pricingProposals.value;
+  }
+
+  async function createPricingProposal(user: UserProfile, payload: {
+    product_id?: string | null;
+    product_name: string;
+    current_price: number;
+    unit_hpp: number;
+    margin_pct: number;
+    status_category?: string;
+    suggested_price: number;
+    recommendation_text?: string;
+  }) {
+    if (!isSupabaseConfigured || !supabase) throw new Error('Layanan usulan harga belum tersedia.');
+    const { data, error } = await supabase
+      .from('pricing_proposals')
+      .insert({
+        user_id: user.id,
+        product_id: payload.product_id || null,
+        product_name: payload.product_name.trim(),
+        current_price: finiteNumber(payload.current_price),
+        unit_hpp: finiteNumber(payload.unit_hpp),
+        margin_pct: finiteNumber(payload.margin_pct),
+        status_category: payload.status_category || 'normal',
+        suggested_price: finiteNumber(payload.suggested_price),
+        recommendation_text: payload.recommendation_text?.trim() || '',
+        status: 'pending'
+      })
+      .select('*')
+      .single();
+    if (error) throw new Error(mapSafeErrorMessage(error, 'Usulan harga jual belum dapat disimpan.'));
+    pricingProposals.value.unshift(data as PricingProposal);
+    return data as PricingProposal;
+  }
+
+  async function approvePricingProposal(user: UserProfile, proposalId: string) {
+    if (!isSupabaseConfigured || !supabase) throw new Error('Layanan usulan harga belum tersedia.');
+    const decidedAt = new Date().toISOString();
+    const { data: updated, error } = await supabase
+      .from('pricing_proposals')
+      .update({ status: 'approved', decided_at: decidedAt })
+      .eq('id', proposalId)
+      .eq('user_id', user.id)
+      .select('*')
+      .single();
+    if (error) throw new Error(mapSafeErrorMessage(error, 'Usulan harga belum dapat disetujui.'));
+
+    if (updated?.product_id) {
+      const { error: prodErr } = await supabase
+        .from('showcase_products')
+        .update({ harga: updated.suggested_price })
+        .eq('id', updated.product_id)
+        .eq('owner_id', user.id);
+      if (prodErr) throw new Error(mapSafeErrorMessage(prodErr, 'Usulan disetujui, namun harga katalog belum diperbarui.'));
+    }
+
+    const idx = pricingProposals.value.findIndex((p) => p.id === proposalId);
+    if (idx !== -1) pricingProposals.value[idx] = updated as PricingProposal;
+    return updated as PricingProposal;
+  }
+
+  async function dismissPricingProposal(user: UserProfile, proposalId: string) {
+    if (!isSupabaseConfigured || !supabase) throw new Error('Layanan usulan harga belum tersedia.');
+    const { data: updated, error } = await supabase
+      .from('pricing_proposals')
+      .update({ status: 'dismissed', decided_at: new Date().toISOString() })
+      .eq('id', proposalId)
+      .eq('user_id', user.id)
+      .select('*')
+      .single();
+    if (error) throw new Error(mapSafeErrorMessage(error, 'Usulan harga belum dapat diabaikan.'));
+    const idx = pricingProposals.value.findIndex((p) => p.id === proposalId);
+    if (idx !== -1) pricingProposals.value[idx] = updated as PricingProposal;
+    return updated as PricingProposal;
+  }
+
   return {
-    groups, members, groupBuys, groupBuyItems, cashbookEntries, chatMessages, directRooms,
+    groups, members, groupBuys, groupBuyItems, cashbookEntries, dailySalesLogs, pricingProposals,
+    chatMessages, directRooms,
     pendingCashbookDraft, setPendingCashbookDraft, consumePendingCashbookDraft,
     myGroups, myPendingGroups, cashbookSummary, loadCashbook, addCashbookEntry,
     deleteCashbookEntry, updateCashbookEntry, loadCommunities, createCommunity, requestCommunityMembership,
     inviteCommunityMember, reviewCommunityMember, createGroupBuy, setGroupBuyQuantity,
-    finalizeGroupBuy, openDirectRoom, loadMyDirectRooms, openCommunityRoom, loadRoomMessages,
-    sendChatMessage, pinCommunityMessage, subscribeCommunityOrderUpdates, closeRoomSubscription
+    finalizeGroupBuy, updateGroupBuyShippingAndPricing, commitGroupBuyItem,
+    completeGroupBuyOrder, reopenGroupBuyOrder,
+    openDirectRoom, loadMyDirectRooms, openCommunityRoom, openOrderNegotiationRoom, openPurchaseRequestChat,
+    loadRoomMessages, sendChatMessage, pinCommunityMessage, subscribeCommunityOrderUpdates, closeRoomSubscription,
+    loadDailySalesLogs, addDailySalesLog, loadPricingProposals, createPricingProposal,
+    approvePricingProposal, dismissPricingProposal
   };
 }
