@@ -66,6 +66,19 @@
       <div class="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-4 sm:px-5">
         <!-- 1. TAB PROFIL -->
         <form v-if="activeSubTab === 'profil'" @submit.prevent="handleSaveProfile" class="space-y-3.5">
+          <div v-if="!onboarding" class="rounded-xl border border-[#D7E0DD] bg-[#F7FAF9] p-3">
+            <p class="text-xs font-semibold text-[#065F46]">
+              {{ currentUser?.slug_toko ? 'Edit Toko Saya' : 'Buka Toko UMKM Saya' }}
+            </p>
+            <p class="mt-0.5 text-[11px] text-slate-600">
+              {{
+                currentUser?.slug_toko
+                  ? 'Perbarui nama toko, slug tautan publik, deskripsi, tema warna, banner, dan visibilitas WhatsApp.'
+                  : 'Anda saat ini terdaftar sebagai Pembeli Biasa. Isi nama toko dan slug di bawah untuk membuka halaman Toko UMKM Anda.'
+              }}
+            </p>
+          </div>
+
           <div>
             <label class="text-xs font-bold text-slate-700">Nama Tampilan <strong class="text-red-500">*</strong></label>
             <input
@@ -74,6 +87,19 @@
               required
               class="w-full mt-1 bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-xs font-bold text-slate-900 outline-none"
             />
+          </div>
+
+          <div v-if="!onboarding" class="rounded-xl border border-[#D7E0DD] bg-[#F7FAF9] p-3">
+            <p class="text-xs font-semibold text-[#065F46]">
+              {{ currentUser?.slug_toko ? 'Edit Toko Saya' : 'Buka Toko UMKM Saya' }}
+            </p>
+            <p class="mt-0.5 text-[11px] text-slate-600">
+              {{
+                currentUser?.slug_toko
+                  ? 'Perbarui nama toko, slug tautan publik, deskripsi, tema warna, banner, dan visibilitas WhatsApp.'
+                  : 'Anda saat ini terdaftar sebagai Pembeli Biasa. Isi nama toko dan slug di bawah untuk membuka halaman Toko UMKM Anda.'
+              }}
+            </p>
           </div>
 
           <div>
@@ -114,6 +140,45 @@
           </div>
           <div v-if="!onboarding" class="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <label class="text-xs font-bold text-slate-700">
+              URL Foto / Banner Toko
+              <input
+                v-model.trim="profileForm.store_banner_url"
+                type="url"
+                placeholder="https://..."
+                class="mt-1 w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2 text-xs font-medium text-slate-900 outline-none"
+              />
+            </label>
+            <label class="text-xs font-bold text-slate-700">
+              Tema Warna Toko
+              <div class="mt-1 flex items-center gap-2">
+                <input
+                  v-model="profileForm.store_theme_color"
+                  type="color"
+                  class="h-9 w-12 cursor-pointer rounded-lg border border-slate-300 bg-white p-0.5"
+                />
+                <input
+                  v-model.trim="profileForm.store_theme_color"
+                  type="text"
+                  maxlength="20"
+                  placeholder="#065F46"
+                  class="w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2 text-xs font-medium text-slate-900 outline-none"
+                />
+              </div>
+            </label>
+          </div>
+          <label v-if="!onboarding" class="flex cursor-pointer items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5">
+            <div>
+              <span class="block text-xs font-bold text-slate-800">Tampilkan WhatsApp di Halaman Toko Publik</span>
+              <span class="block text-[11px] text-slate-600">Jika nonaktif, nomor WA tetap tersembunyi dari publik.</span>
+            </div>
+            <input
+              v-model="profileForm.show_wa_public"
+              type="checkbox"
+              class="h-4 w-4 rounded border-slate-300 text-[#065F46] focus:ring-[#065F46]"
+            />
+          </label>
+          <div v-if="!onboarding" class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <label class="text-xs font-bold text-slate-700">
               Area / Kota
               <input v-model="profileForm.area_kota" type="text" placeholder="Kecamatan, Kota"
                 class="mt-1 w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2 text-xs font-medium text-slate-900">
@@ -126,6 +191,19 @@
                 <option>Keduanya</option>
               </select>
             </label>
+          </div>
+
+          <div v-if="!onboarding" class="rounded-xl border border-[#D7E0DD] bg-[#F7FAF9] p-3">
+            <p class="text-xs font-semibold text-[#065F46]">
+              {{ currentUser?.slug_toko ? 'Edit Toko Saya' : 'Buka Toko UMKM Saya' }}
+            </p>
+            <p class="mt-0.5 text-[11px] text-slate-600">
+              {{
+                currentUser?.slug_toko
+                  ? 'Perbarui nama toko, slug tautan publik, deskripsi, tema warna, banner, dan visibilitas WhatsApp.'
+                  : 'Anda saat ini terdaftar sebagai Pembeli Biasa. Isi nama toko dan slug di bawah untuk membuka halaman Toko UMKM Anda.'
+              }}
+            </p>
           </div>
 
           <div>
@@ -282,7 +360,7 @@ const emit = defineEmits<{
   (event: 'profile-updated', payload: { previousSlug: string; nextSlug: string | null }): void;
 }>();
 
-const { currentUser, myLocationSlots, updateProfile, saveLocationSlot, deleteAccount } = useWasteApp();
+const { currentUser, myLocationSlots, updateProfile, checkStoreAvailability, saveLocationSlot, deleteAccount } = useWasteApp();
 const isOpen = ref(true);
 useModalDismiss(isOpen, () => emit('close'));
 
@@ -299,7 +377,10 @@ const profileForm = reactive({
   area_kota: currentUser.value?.area_kota || '',
   jenis_usaha: currentUser.value?.jenis_usaha || 'Penghasil',
   no_wa: currentUser.value?.no_wa || '',
-  foto: currentUser.value?.foto || ''
+  foto: currentUser.value?.foto || '',
+  store_banner_url: currentUser.value?.store_banner_url || '',
+  store_theme_color: currentUser.value?.store_theme_color || '#065F46',
+  show_wa_public: Boolean(currentUser.value?.show_wa_public)
 });
 
 const slotLabels = reactive<Record<number, string>>({
@@ -324,6 +405,25 @@ async function handleSaveProfile() {
     return;
   }
   const previousSlug = currentUser.value?.slug_toko || '';
+  if (profileForm.nama_toko_profesi.trim() || slug) {
+    try {
+      const avail = await checkStoreAvailability(
+        profileForm.nama_toko_profesi.trim() || undefined,
+        slug || undefined,
+        currentUser.value?.id
+      );
+      if (!avail.nameAvailable) {
+        showToast('Nama toko sudah digunakan oleh akun lain.', 'error');
+        return;
+      }
+      if (!avail.slugAvailable) {
+        showToast('Slug toko sudah digunakan oleh akun lain.', 'error');
+        return;
+      }
+    } catch {
+      // Fallback ke validasi unique constraint database
+    }
+  }
   const updated = await updateProfile({
     nama_tampilan: profileForm.nama_tampilan,
     nama_toko_profesi: profileForm.nama_toko_profesi,
@@ -332,7 +432,10 @@ async function handleSaveProfile() {
     area_kota: profileForm.area_kota,
     jenis_usaha: profileForm.jenis_usaha,
     no_wa: normalizedPhone,
-    foto: profileForm.foto
+    foto: profileForm.foto,
+    store_banner_url: profileForm.store_banner_url || null,
+    store_theme_color: profileForm.store_theme_color || '#065F46',
+    show_wa_public: profileForm.show_wa_public
   });
   if (updated) {
     emit('profile-updated', { previousSlug, nextSlug: slug || null });

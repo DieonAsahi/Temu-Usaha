@@ -410,6 +410,8 @@ export function useWasteApp() {
         .from('public_profiles')
         .select('id,nama_tampilan,nama_toko_profesi,slug_toko,bio_toko,foto,peran_sistem,status_akun,jumlah_transaksi_selesai,dibuat_pada,area_kota,jenis_usaha,email_terverifikasi,lokasi_terverifikasi,store_theme_color,show_wa_public,store_banner_url,public_wa')
         .eq('status_akun', 'aktif')
+        .eq('has_store', true)
+        .not('slug_toko', 'is', null)
         .neq('peran_sistem', 'admin')
         .order('nama_tampilan');
       if (error) {
@@ -1196,24 +1198,49 @@ export function useWasteApp() {
     return { success: true };
   }
 
+  async function checkStoreAvailability(storeName?: string, slug?: string, excludeUserId?: string) {
+    if (!isSupabaseConfigured || !supabase) {
+      return { nameAvailable: true, slugAvailable: true };
+    }
+    const { data, error } = await supabase.rpc('is_store_availability', {
+      p_store_name: storeName?.trim() || null,
+      p_slug: slug?.trim() || null,
+      p_exclude_user_id: excludeUserId || null
+    });
+    if (error) {
+      throw new Error(mapSafeErrorMessage(error, 'Gagal memeriksa ketersediaan nama/slug toko.'));
+    }
+    const res = (data || {}) as { name_available?: boolean; slug_available?: boolean };
+    return {
+      nameAvailable: res.name_available !== false,
+      slugAvailable: res.slug_available !== false
+    };
+  }
+
   async function registerWithPassword(payload: {
     name: string;
     username?: string;
     email: string;
     password: string;
+    isUmkmStore?: boolean;
+    storeName?: string;
   }) {
     if (!isSupabaseConfigured || !supabase) {
       throw new Error('Layanan pendaftaran belum tersedia. Silakan coba lagi nanti.');
     }
     const cleanEmail = payload.email.trim();
     const cleanName = payload.name.trim() || payload.username?.trim() || cleanEmail.split('@')[0];
+    const isUmkm = Boolean(payload.isUmkmStore);
+    const cleanStoreName = isUmkm ? (payload.storeName?.trim() || '') : '';
     const { data, error } = await supabase.auth.signUp({
       email: cleanEmail,
       password: payload.password,
       options: {
         data: {
           nama_tampilan: cleanName,
-          nama_toko_profesi: payload.username?.trim() || cleanName
+          is_umkm_store: isUmkm,
+          store_name: isUmkm ? cleanStoreName : null,
+          nama_toko_profesi: isUmkm ? cleanStoreName : null
         }
       }
     });
@@ -8564,6 +8591,7 @@ Apakah masih tersedia untuk saya ambil? Terima kasih.`;
     continueWithGoogle,
     loginWithPassword,
     registerWithPassword,
+    checkStoreAvailability,
     logout,
     updateProfile,
     saveLocationSlot,

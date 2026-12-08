@@ -208,7 +208,8 @@ async function runLocalVerification() {
     '20261203_02_lock_public_wa_and_cleanup.sql',
     '20261203_03_unified_catalog_categories.sql',
     '20261204_01_user_catalog_signals.sql',
-    '20261208_01_blueprint_v2_3_schema.sql'
+    '20261208_01_blueprint_v2_3_schema.sql',
+    '20261208_02_store_toggle_and_unique_name.sql'
   ]) {
     try {
       const migrationPath = path.join(rootDir, 'supabase', 'migrations', migrationName);
@@ -1885,6 +1886,97 @@ async function runLocalVerification() {
     }
   } catch (err) {
     fail('Error pada Pengujian 11 (Blueprint Final v2.3)', err);
+  } finally {
+    await asSystem();
+  }
+
+  // =========================================================================
+  // 12. PENGUJIAN TOGGLE TOKO UMKM VS PEMBELI BIASA & SLUG UNIK
+  // =========================================================================
+  console.log(`\n${colors.bold}${colors.cyan}=== 12. Pengujian Toggle Toko UMKM vs Pembeli Biasa & Slug Unik ===${colors.reset}`);
+  try {
+    const buyerId = '33333333-3333-4333-8333-333333333333';
+    const umkmId = '44444444-4444-4444-8444-444444444444';
+
+    await asSystem();
+    await db.query(`
+      insert into auth.users (id, email) values ('${buyerId}', 'pembeli@test.id'), ('${umkmId}', 'umkm@test.id')
+      on conflict (id) do nothing;
+    `);
+    await db.query(`
+      insert into public.profiles (id, nama_tampilan, nama_toko_profesi, slug_toko, status_akun)
+      values
+        ('${buyerId}', 'Pembeli Biasa', null, null, 'aktif'),
+        ('${umkmId}', 'Owner Kopi', 'Kopi Nusantara', 'kopi-nusantara', 'aktif')
+      on conflict (id) do update set
+        nama_tampilan = excluded.nama_tampilan,
+        nama_toko_profesi = excluded.nama_toko_profesi,
+        slug_toko = excluded.slug_toko,
+        status_akun = excluded.status_akun;
+    `);
+
+    // 12A. Pembeli biasa memiliki slug_toko = null, has_store = false, tapi tetap bisa buat komunitas
+    const buyerView = await db.query(`select slug_toko, has_store from public.public_profiles where id = '${buyerId}';`);
+    if (buyerView.rows[0]?.slug_toko === null && buyerView.rows[0]?.has_store === false) {
+      pass('Pembeli Biasa tersimpan dengan slug_toko = null dan has_store = false di public_profiles.');
+    } else {
+      fail('Pembeli Biasa seharusnya memiliki slug_toko = null dan has_store = false.');
+    }
+
+    await asUser(buyerId);
+    const buyerComm = await db.query(`
+      insert into public.community_groups (name, leader_id) values ('Komunitas Pembeli', '${buyerId}') returning id;
+    `);
+    if (buyerComm.rows.length === 1) {
+      pass('Pembeli Biasa tetap dapat membuat komunitas meskipun tanpa toko.');
+    } else {
+      fail('Pembeli Biasa gagal membuat komunitas.');
+    }
+
+    // 12B. Duplikat nama toko / slug ditolak (case-insensitive)
+    let dupRejected = false;
+    try {
+      await db.query(`
+        update public.profiles set nama_toko_profesi = 'kopi nusantara', slug_toko = 'kopi-lain' where id = '${buyerId}';
+      `);
+    } catch {
+      dupRejected = true;
+    }
+    if (dupRejected) {
+      pass('Unique index parsial menolak duplikat nama toko (case-insensitive).');
+    } else {
+      fail('Duplikat nama toko tidak ditolak database.');
+    }
+
+    // 12C. RPC is_store_availability mengecualikan ID sendiri saat edit toko, tapi menolak bentrok dengan toko lain
+    const selfAvail = await db.query(`
+      select public.is_store_availability('Kopi Nusantara', 'kopi-nusantara', '${umkmId}') as res;
+    `);
+    const otherAvail = await db.query(`
+      select public.is_store_availability('Kopi Nusantara', 'kopi-nusantara', '${buyerId}') as res;
+    `);
+    if (
+      selfAvail.rows[0]?.res?.name_available === true &&
+      selfAvail.rows[0]?.res?.slug_available === true &&
+      otherAvail.rows[0]?.res?.name_available === false &&
+      otherAvail.rows[0]?.res?.slug_available === false
+    ) {
+      pass('RPC is_store_availability mengecualikan pemilik sendiri saat Edit Toko dan menolak bentrok akun lain.');
+    } else {
+      fail('RPC is_store_availability tidak mengembalikan hasil ketersediaan yang diharapkan.');
+    }
+
+    // 12D. Pemilik UMKM dapat mengganti slug_toko miliknya sendiri
+    await asUser(umkmId);
+    await db.query(`update public.profiles set slug_toko = 'kopi-nusantara-jaya' where id = '${umkmId}';`);
+    const updatedSlug = await db.query(`select slug_toko, has_store from public.public_profiles where id = '${umkmId}';`);
+    if (updatedSlug.rows[0]?.slug_toko === 'kopi-nusantara-jaya' && updatedSlug.rows[0]?.has_store === true) {
+      pass('Pemilik UMKM berhasil mengubah slug_toko miliknya sendiri tanpa bentrok.');
+    } else {
+      fail('Pemilik UMKM gagal mengubah slug_toko miliknya sendiri.');
+    }
+  } catch (err) {
+    fail('Error pada Pengujian 12 (Toggle Toko & Slug Unik)', err);
   } finally {
     await asSystem();
   }

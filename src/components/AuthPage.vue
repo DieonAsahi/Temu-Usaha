@@ -209,6 +209,30 @@
 
           <!-- FORM REGISTER (/register) -->
           <form v-else novalidate class="space-y-2.5" @submit.prevent="submitRegister">
+            <label class="flex cursor-pointer items-center justify-between gap-3 rounded-xl border border-[#D7E0DD] bg-[#F7FAF9] px-3 py-2.5">
+              <span class="text-xs font-semibold text-slate-800">Daftar sebagai Pelaku UMKM (Buat Halaman Toko)</span>
+              <input
+                v-model="registerForm.isUmkmStore"
+                type="checkbox"
+                class="h-4 w-4 rounded border-slate-300 text-[#065F46] focus:ring-[#065F46]"
+              />
+            </label>
+
+            <div v-if="registerForm.isUmkmStore" class="space-y-1">
+              <label class="block text-xs font-semibold text-slate-700">
+                Nama Toko
+                <input
+                  v-model.trim="registerForm.storeName"
+                  type="text"
+                  placeholder="Contoh: Kopi Nusantara"
+                  class="mt-1 min-h-[44px] w-full rounded-xl border border-[#D7E0DD] bg-[#F7FAF9] px-3 text-sm text-slate-900 outline-none focus:bg-white focus:ring-2 focus:ring-[#065F46]"
+                />
+              </label>
+              <p v-if="storeSlugPreview" class="text-[11px] text-slate-600">
+                Pratinjau tautan: <span class="font-semibold text-[#065F46]">/toko/{{ storeSlugPreview }}</span>
+              </p>
+            </div>
+
             <label class="block text-xs font-semibold text-slate-700">
               Nama
               <input
@@ -289,9 +313,10 @@
 </template>
 
 <script setup lang="ts">
-import { onBeforeUnmount, reactive, ref, watch } from 'vue';
+import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue';
 import { useWasteApp } from '../composables/useWasteApp';
 import { mapSafeErrorMessage } from '../lib/safeError';
+import { normalizeStoreSlug } from '../lib/slug';
 
 const props = defineProps<{ mode: 'login' | 'register' }>();
 const emit = defineEmits<{
@@ -302,6 +327,7 @@ const emit = defineEmits<{
 const {
   loginWithPassword,
   registerWithPassword,
+  checkStoreAvailability,
   verifyEmailOtp,
   sendOtpEmail,
   continueWithGoogle
@@ -322,11 +348,18 @@ const loginForm = reactive({
 });
 
 const registerForm = reactive({
+  isUmkmStore: false,
+  storeName: '',
   nama: '',
   username: '',
   email: '',
   password: '',
   confirmPassword: ''
+});
+
+const storeSlugPreview = computed(() => {
+  if (!registerForm.isUmkmStore || !registerForm.storeName.trim()) return '';
+  return normalizeStoreSlug(registerForm.storeName);
 });
 
 function clearMessages() {
@@ -409,6 +442,10 @@ async function submitRegister() {
   const username = registerForm.username.trim();
   const email = registerForm.email.trim();
 
+  if (registerForm.isUmkmStore && registerForm.storeName.trim().length < 3) {
+    authError.value = 'Nama Toko minimal 3 karakter.';
+    return;
+  }
   if (nama.length < 2) {
     authError.value = 'Nama minimal 2 karakter.';
     return;
@@ -432,11 +469,20 @@ async function submitRegister() {
 
   isSubmitting.value = true;
   try {
+    if (registerForm.isUmkmStore) {
+      const avail = await checkStoreAvailability(registerForm.storeName, storeSlugPreview.value);
+      if (!avail.nameAvailable || !avail.slugAvailable) {
+        authError.value = 'Nama Toko atau tautan toko sudah digunakan. Silakan pilih nama lain.';
+        return;
+      }
+    }
     const res = await registerWithPassword({
       name: nama,
       username,
       email,
-      password: registerForm.password
+      password: registerForm.password,
+      isUmkmStore: registerForm.isUmkmStore,
+      storeName: registerForm.isUmkmStore ? registerForm.storeName.trim() : undefined
     });
     if (res.needsEmailVerification) {
       otpEmail.value = email;
