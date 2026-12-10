@@ -355,7 +355,7 @@
 
       <!-- 7. TAB: DAMPAK -->
       <section v-else-if="currentTab === 'dampak'">
-        <ImpactDashboardView />
+        <ImpactDashboardView @go="(tab) => (currentTab = tab)" />
       </section>
 
       <!-- 8. TAB: AKUN SAYA (PROFIL, 3 SLOT LOKASI, POSTINGAN SAYA) -->
