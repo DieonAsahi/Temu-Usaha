@@ -1,0 +1,28 @@
+/** Pilihan Area / Kota untuk profil usaha. Lokasi tepat tidak pernah disimpan, hanya area. */
+export const AREA_KOTA_OPTIONS = [
+  'Kota Semarang',
+  'Kabupaten Semarang',
+  'Kota Salatiga',
+  'Kabupaten Kendal',
+  'Kabupaten Demak',
+  'Kota Surakarta',
+  'Kota Yogyakarta',
+  'Kabupaten Sleman',
+  'Kabupaten Bantul',
+  'Kota Magelang',
+  'Kota Pekalongan',
+  'Kota Tegal',
+  'Kabupaten Kudus',
+  'Kabupaten Jepara',
+  'DKI Jakarta',
+  'Kota Bandung',
+  'Kota Bogor',
+  'Kota Depok',
+  'Kota Tangerang',
+  'Kota Bekasi',
+  'Kota Surabaya',
+  'Kota Malang',
+  'Kota Denpasar',
+  'Kota Medan',
+  'Kota Makassar'
+] as const;

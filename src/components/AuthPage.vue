@@ -1,65 +1,59 @@
 <template>
-  <!-- Halaman Auth DS v2 (4.11): tanpa navbar, latar Canvas dengan satu lingkaran gradasi mint, ilustrasi aset, tagline Display, form terbuka tanpa kartu. -->
-  <main class="relative isolate flex min-h-screen w-full flex-1 overflow-hidden bg-canvas">
-    <div
-      aria-hidden="true"
-      :class="[
-        'pointer-events-none absolute -left-1/4 -top-1/4 -z-10 rounded-full',
-        mode === 'register' ? 'h-[800px] w-[800px]' : 'h-[1000px] w-[1000px]'
-      ]"
-      style="background: radial-gradient(circle at center, #8BCDB6 0%, #E3F1EC 45%, #EEF2F1 72%);"
-    />
+  <!-- Auth sesuai Figma "DESAIN FIKS": Masuk (45:2), Daftar (46:246), Verifikasi (8:611 / 8:13802), Lengkapi Profil (8:14013). -->
 
-    <div class="mx-auto grid w-full max-w-content items-center gap-10 px-5 py-8 sm:px-8 lg:grid-cols-12 lg:gap-6 lg:py-12">
-      <!-- Kolom kiri: logo, tagline Display, ilustrasi -->
-      <section class="lg:col-span-6">
-        <button type="button" class="inline-flex items-center gap-2.5" aria-label="TemuUsaha, ke beranda" @click="$emit('navigate', '/')">
-          <span class="flex h-9 w-9 items-center justify-center rounded-full bg-brand text-white">
-            <UiIcon name="shopping-basket" :size="18" />
-          </span>
-          <span class="text-base font-semibold text-ink">TemuUsaha</span>
-        </button>
-        <h1 class="mt-8 text-[36px] font-semibold leading-[44px] tracking-[-0.02em] text-ink sm:text-display">
-          <template v-if="mode === 'register'">Usaha kecil, untung makin <span class="text-brand">besar</span>.</template>
-          <template v-else>Lanjutkan <span class="text-brand">belanja</span> bareng.</template>
-        </h1>
-        <img
-          v-if="showIllustration"
-          src="/Kolaborasi_Ceria_di_Pasar_UMKM.png"
-          alt="Ilustrasi pelaku UMKM berbelanja bersama di pasar"
-          class="mt-8 hidden w-full max-w-[520px] lg:block"
-          @error="showIllustration = false"
-        />
-      </section>
+  <!-- LANGKAH 1-2: Verifikasi email dan Lengkapi Profil, kartu tengah dengan stepper -->
+  <main v-if="onboardingStep" class="flex min-h-screen w-full flex-1 flex-col bg-canvas">
+    <header class="mx-auto flex w-full max-w-[1440px] items-center justify-between px-6 py-6 sm:px-[60px]">
+      <button type="button" aria-label="TemuUsaha, ke beranda" @click="$emit('navigate', '/')">
+        <img src="/logo-temuusaha.png" alt="TemuUsaha" width="60" height="40" class="h-10 w-[60px] object-contain" />
+      </button>
+      <button type="button" class="inline-flex items-center gap-2 text-sm text-ink-2 hover:text-ink" @click="leaveOnboarding">
+        <UiIcon name="log-out" :size="20" />
+        Keluar
+      </button>
+    </header>
 
-      <!-- Kolom kanan: form terbuka, rata kiri -->
-      <section class="w-full max-w-[480px] lg:col-span-5 lg:col-start-8">
-        <UiTabs
-          :model-value="mode"
-          :tabs="[{ value: 'login', label: 'Masuk' }, { value: 'register', label: 'Daftar' }]"
-          @update:model-value="(value) => $emit('navigate', value === 'register' ? '/register' : '/login')"
-        />
+    <div class="flex flex-1 flex-col items-center justify-center px-5 pb-16">
+      <section class="w-full max-w-[520px] rounded-modal border border-line bg-white p-6 sm:p-10">
+        <!-- Stepper -->
+        <ol class="flex items-center gap-2" aria-label="Langkah pendaftaran">
+          <li
+            :class="[
+              'inline-flex h-10 shrink-0 items-center gap-2 rounded-full pl-1.5 pr-4 text-sm',
+              onboardingStep === 'verify' ? 'bg-mint-tint font-semibold text-brand' : 'font-medium text-ink'
+            ]"
+            :aria-current="onboardingStep === 'verify' ? 'step' : undefined"
+          >
+            <span v-if="onboardingStep === 'verify'" class="flex h-6 w-6 items-center justify-center rounded-full bg-brand text-xs text-white">1</span>
+            <span v-else class="flex h-6 w-6 items-center justify-center rounded-full bg-mint-tint text-brand"><UiIcon name="check" :size="14" /></span>
+            Verifikasi Email
+          </li>
+          <li aria-hidden="true" class="h-px min-w-6 flex-1 bg-line" />
+          <li
+            :class="[
+              'inline-flex h-10 shrink-0 items-center gap-2 rounded-full pl-1.5 pr-4 text-sm',
+              onboardingStep === 'profile' ? 'bg-mint-tint font-semibold text-brand' : 'text-ink-2'
+            ]"
+            :aria-current="onboardingStep === 'profile' ? 'step' : undefined"
+          >
+            <span
+              :class="[
+                'flex h-6 w-6 items-center justify-center rounded-full text-xs',
+                onboardingStep === 'profile' ? 'bg-brand text-white' : 'border border-line text-ink-2'
+              ]"
+            >2</span>
+            Profil Usaha
+          </li>
+        </ol>
 
-        <h2 class="mt-6 text-2xl font-semibold text-ink lg:text-4xl">
-          {{ otpStep ? 'Verifikasi email' : mode === 'register' ? 'Buat akun baru' : 'Masuk ke akun' }}
-        </h2>
-        <p class="mt-2 text-sm text-ink-2">
-          <template v-if="otpStep">Kode 6 digit telah dikirim ke <span class="font-semibold text-ink">{{ otpEmail }}</span>.</template>
-          <template v-else-if="mode === 'register'">Pembeli Biasa bisa langsung ikut komunitas dan buku kas. Pelaku UMKM juga mendapat halaman toko.</template>
-          <template v-else>Akses katalog, komunitas beli bareng, dan buku kas usaha Anda.</template>
-        </p>
+        <!-- Verifikasi email -->
+        <form v-if="onboardingStep === 'verify'" novalidate class="mt-8" @submit.prevent="submitOtpVerification">
+          <h1 class="text-[28px] font-semibold leading-9 text-ink">Cek emailmu</h1>
+          <p class="mt-2 text-sm text-ink-2">
+            Kami mengirim kode 6 digit ke <span class="font-medium text-ink">{{ maskedOtpEmail }}</span>. Masukkan kode itu di bawah untuk mengaktifkan akun.
+          </p>
 
-        <div v-if="authError" role="alert" class="mt-5 flex items-start gap-2 rounded-control border border-danger-bg bg-danger-bg px-3 py-2.5 text-sm text-danger">
-          <svg class="mt-0.5 h-4 w-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.5" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path stroke-linecap="round" d="M12 8v4.5M12 16h.01" /></svg>
-          <span>{{ authError }}</span>
-        </div>
-        <div v-if="authInfo" class="mt-5 rounded-control border border-mint bg-mint-tint px-3 py-2.5 text-sm text-brand">
-          {{ authInfo }}
-        </div>
-
-        <!-- LANGKAH VERIFIKASI OTP EMAIL: 6 kotak 48x56 -->
-        <form v-if="otpStep" novalidate class="mt-6 space-y-5" @submit.prevent="submitOtpVerification">
-          <div class="flex gap-2 sm:gap-3" role="group" aria-label="Kode OTP 6 digit">
+          <div class="mt-6 flex justify-between gap-2" role="group" aria-label="Kode verifikasi 6 digit">
             <input
               v-for="(_, index) in 6"
               :key="index"
@@ -70,100 +64,256 @@
               autocomplete="one-time-code"
               maxlength="1"
               :aria-label="`Digit ${index + 1}`"
-              class="h-14 w-12 rounded-control border border-line bg-white text-center text-lg font-semibold text-ink focus:border-teal focus:outline-none focus:ring-2 focus:ring-teal"
+              :aria-invalid="Boolean(authError)"
+              :class="[
+                'h-14 w-12 rounded-control border bg-white text-center text-2xl font-semibold text-ink focus:outline-none focus:ring-2',
+                authError ? 'border-danger focus:ring-danger' : 'border-line focus:border-teal focus:ring-teal'
+              ]"
               @input="onOtpInput($event, index)"
               @keydown.backspace="onOtpBackspace($event, index)"
               @paste.prevent="onOtpPaste"
             />
           </div>
-          <UiButton type="submit" block :loading="isSubmitting">{{ isSubmitting ? 'Memverifikasi...' : 'Verifikasi & Masuk' }}</UiButton>
-          <div class="flex items-center justify-between text-sm">
-            <button type="button" :disabled="resendCountdown > 0 || isSubmitting" class="font-semibold text-brand disabled:cursor-not-allowed disabled:text-ink-3" @click="resendOtp">
+
+          <p v-if="authError" role="alert" class="mt-4 flex items-center gap-1.5 text-sm text-danger">
+            <UiIcon name="alert-circle" :size="16" />{{ authError }}
+          </p>
+          <p v-else-if="authInfo" class="mt-4 text-sm text-brand">{{ authInfo }}</p>
+
+          <p class="mt-3 text-sm text-ink-2">
+            Belum menerima kode?
+            <button
+              type="button"
+              :disabled="resendCountdown > 0 || isSubmitting"
+              class="font-semibold text-brand hover:underline disabled:cursor-not-allowed disabled:font-medium disabled:text-ink-3 disabled:no-underline"
+              @click="resendOtp"
+            >
               {{ resendCountdown > 0 ? `Kirim ulang dalam ${resendCountdown} detik` : 'Kirim ulang kode' }}
             </button>
-            <button type="button" class="font-medium text-ink-2 hover:text-ink" @click="resetOtpStep">Ubah email</button>
-          </div>
+          </p>
+
+          <UiButton type="submit" block class="mt-6" :loading="isSubmitting">{{ isSubmitting ? 'Memverifikasi...' : 'Verifikasi' }}</UiButton>
         </form>
 
-        <!-- FORM LOGIN -->
-        <div v-else-if="mode === 'login'" class="mt-6 space-y-4">
-          <form novalidate class="space-y-4" @submit.prevent="submitLogin">
-            <UiField label="Email" for-id="login-email">
-              <input id="login-email" v-model.trim="loginForm.identifier" type="email" autocomplete="email" placeholder="nama@usaha.id" :class="inputClass" />
+        <!-- Lengkapi profil usaha -->
+        <form v-else novalidate class="mt-8" @submit.prevent="submitOnboardingProfile">
+          <h1 class="text-[28px] font-semibold leading-9 text-ink">Kenalkan usahamu</h1>
+          <p class="mt-2 text-sm text-ink-2">Bantu anggota komunitas mengenalmu. Kamu bisa melewati langkah ini dan melengkapinya nanti.</p>
+
+          <div class="mt-6 space-y-6">
+            <UiField label="Nama Usaha" for-id="onb-store" helper="Dipakai sebagai nama Toko Saya. Bisa diubah kapan saja.">
+              <div class="relative">
+                <UiIcon name="store" :size="20" class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink-3" />
+                <input id="onb-store" v-model.trim="onboardingForm.storeName" type="text" placeholder="Contoh: Kopi Bu Sari" :class="[inputClass, 'pl-10']" />
+              </div>
             </UiField>
-            <UiField label="Password" for-id="login-password">
-              <input id="login-password" v-model="loginForm.password" type="password" autocomplete="current-password" placeholder="Password akun" :class="inputClass" />
+            <UiField label="Area / Kota" for-id="onb-area" helper="Lokasi tepatmu dikaburkan dan tidak ditampilkan ke publik.">
+              <div class="relative">
+                <UiIcon name="map-pin" :size="20" class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink-3" />
+                <select
+                  id="onb-area"
+                  v-model="onboardingForm.areaKota"
+                  :class="[inputClass, 'appearance-none pl-10 pr-10 read-only:bg-white', onboardingForm.areaKota ? 'read-only:text-ink' : 'text-ink-3 read-only:text-ink-3']"
+                >
+                  <option value="" disabled>Pilih kota atau kecamatan</option>
+                  <option v-for="area in AREA_KOTA_OPTIONS" :key="area" :value="area" class="text-ink">{{ area }}</option>
+                </select>
+                <UiIcon name="chevron-down" :size="20" class="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-ink-3" />
+              </div>
+            </UiField>
+          </div>
+
+          <p v-if="authError" role="alert" class="mt-4 flex items-center gap-1.5 text-sm text-danger">
+            <UiIcon name="alert-circle" :size="16" />{{ authError }}
+          </p>
+
+          <UiButton type="submit" block class="mt-8" :loading="isSubmitting">{{ isSubmitting ? 'Menyimpan...' : 'Mulai Belanja Bareng' }}</UiButton>
+          <UiButton variant="ghost" block class="mt-2" :disabled="isSubmitting" @click="$emit('authenticated')">Lewati dulu</UiButton>
+        </form>
+      </section>
+
+      <p class="mt-6 text-center text-sm text-ink-2">
+        {{ onboardingStep === 'verify' ? 'Periksa folder spam jika kode belum masuk.' : 'Kamu bisa melengkapi profil kapan saja lewat menu Akun.' }}
+      </p>
+    </div>
+  </main>
+
+  <!-- MASUK / DAFTAR -->
+  <main v-else class="relative isolate flex min-h-screen w-full flex-1 overflow-hidden bg-canvas">
+    <div
+      aria-hidden="true"
+      class="pointer-events-none absolute -left-[250px] -top-[170px] -z-10 h-[1000px] w-[1000px] rounded-full"
+      style="background: linear-gradient(135deg, #8BCDB6 0%, #E3F1EC 52%, #EEF2F1 98%);"
+    />
+
+    <button
+      type="button"
+      class="absolute right-6 top-6 z-10 inline-flex items-center gap-2 text-sm font-medium text-ink-2 hover:text-ink sm:right-[60px] sm:top-8"
+      @click="$emit('navigate', '/')"
+    >
+      <UiIcon name="arrow-left" :size="18" />
+      Kembali ke beranda
+    </button>
+
+    <div class="mx-auto grid w-full max-w-[1440px] items-center gap-10 px-5 pb-10 pt-20 lg:grid-cols-[minmax(0,1fr)_440px] lg:gap-16 lg:px-[60px] lg:pb-10 lg:pt-24 xl:gap-[134px]">
+      <!-- Kiri: tagline, ilustrasi, kartu mengambang -->
+      <section class="relative lg:min-h-[820px]">
+        <h1 class="max-w-[620px] text-[36px] font-semibold leading-[44px] tracking-[-0.02em] text-ink sm:text-[56px] sm:leading-[64px] lg:mt-[104px]">
+          <template v-if="mode === 'register'">Usaha kecil,<br /><span class="text-brand">untung</span><br />makin besar.</template>
+          <template v-else>Lanjutkan belanja<br /><span class="text-brand">bareng.</span></template>
+        </h1>
+        <p class="mt-4 max-w-[440px] text-base text-ink-2">
+          {{ mode === 'register'
+            ? 'Gabung ribuan UMKM yang belanja bahan lebih hemat dan mencatat kas dengan rapi.'
+            : 'Patunganmu menunggu. Cek porsi, ongkir, dan hematmu hari ini.' }}
+        </p>
+
+        <div class="relative mt-10 hidden max-w-[664px] lg:block">
+          <img
+            v-if="showIllustration"
+            src="/Kolaborasi_Ceria_di_Pasar_UMKM.png"
+            alt="Ilustrasi pelaku UMKM berbelanja bersama di pasar"
+            width="540"
+            height="284"
+            class="ml-2 w-[540px]"
+            @error="showIllustration = false"
+          />
+
+          <!-- Kartu A: progres patungan -->
+          <div class="absolute -top-[60px] left-[440px] w-56 rounded-card rounded-bl-[4px] border border-line bg-white p-4">
+            <p class="micro-label text-ink-3">Patungan Tepung</p>
+            <p class="mt-1 text-sm font-semibold text-ink">10 dari 10 kg terkumpul</p>
+            <div class="mt-3 h-2 w-full overflow-hidden rounded-full bg-surface-soft" role="progressbar" aria-valuemin="0" aria-valuemax="10" aria-valuenow="10">
+              <div class="h-full w-full rounded-full bg-mint" />
+            </div>
+          </div>
+
+          <!-- Kartu B: hemat -->
+          <div class="mt-6 inline-flex items-center gap-3 rounded-card border border-line bg-white py-3 pl-3 pr-5">
+            <span class="flex h-8 w-8 items-center justify-center rounded-full bg-mint-tint text-brand"><UiIcon name="check" :size="16" /></span>
+            <span>
+              <span class="block text-sm font-semibold text-brand">Hemat Rp15.000</span>
+              <span class="block text-xs text-ink-2">dibanding beli eceran</span>
+            </span>
+          </div>
+        </div>
+      </section>
+
+      <!-- Kanan: kartu form -->
+      <section class="w-full max-w-[440px] justify-self-center rounded-modal border border-line bg-white p-6 sm:p-10 lg:justify-self-end">
+        <UiTabs
+          :model-value="mode"
+          :tabs="[{ value: 'login', label: 'Masuk' }, { value: 'register', label: 'Daftar' }]"
+          @update:model-value="(value) => $emit('navigate', value === 'register' ? '/register' : '/login')"
+        />
+
+        <h2 class="mt-6 text-[28px] font-semibold leading-9 text-ink">
+          {{ mode === 'register' ? 'Buat akun gratis' : 'Selamat datang kembali' }}
+        </h2>
+        <p class="mt-2 text-sm text-ink-2">
+          {{ mode === 'register'
+            ? 'Tanpa komisi transaksi. Pakai nama asli agar komunitas saling percaya.'
+            : 'Masuk untuk lanjut belanja bareng dan mencatat kas.' }}
+        </p>
+
+        <div v-if="authError && !confirmMismatch" role="alert" class="mt-5 flex items-start gap-2 rounded-control bg-danger-bg px-3 py-2.5 text-sm text-danger">
+          <UiIcon name="alert-circle" :size="16" class="mt-0.5 shrink-0" />
+          <span>{{ authError }}</span>
+        </div>
+        <div v-if="authInfo" class="mt-5 rounded-control bg-mint-tint px-3 py-2.5 text-sm text-brand">{{ authInfo }}</div>
+
+        <!-- FORM MASUK -->
+        <div v-if="mode === 'login'" class="mt-6">
+          <form novalidate class="space-y-6" @submit.prevent="submitLogin">
+            <UiField label="Email" for-id="login-email" required>
+              <div class="relative">
+                <UiIcon name="mail" :size="20" class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink-3" />
+                <input id="login-email" v-model.trim="loginForm.identifier" type="email" autocomplete="email" placeholder="nama@gmail.com" :class="[inputClass, 'pl-10']" />
+              </div>
+            </UiField>
+            <UiField label="Password" for-id="login-password" required>
+              <div class="relative">
+                <UiIcon name="lock" :size="20" class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink-3" />
+                <input
+                  id="login-password"
+                  v-model="loginForm.password"
+                  :type="showPassword ? 'text' : 'password'"
+                  autocomplete="current-password"
+                  placeholder="Minimal 6 karakter"
+                  :class="[inputClass, 'pl-10 pr-11']"
+                />
+                <button type="button" class="absolute right-1 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-control text-ink-3 hover:text-ink" :aria-label="showPassword ? 'Sembunyikan password' : 'Tampilkan password'" @click="showPassword = !showPassword">
+                  <UiIcon :name="showPassword ? 'eye-off' : 'eye'" :size="20" />
+                </button>
+              </div>
             </UiField>
             <UiButton type="submit" block :loading="isSubmitting">{{ isSubmitting ? 'Memproses...' : 'Masuk' }}</UiButton>
           </form>
-          <div class="flex items-center gap-3 text-sm text-ink-3">
+          <div class="my-5 flex items-center gap-3 text-sm text-ink-3">
             <span class="h-px flex-1 bg-line"></span><span>atau</span><span class="h-px flex-1 bg-line"></span>
           </div>
           <UiButton variant="secondary" block :disabled="isSubmitting" @click="submitGoogle">
             <template #icon>
-              <svg class="h-5 w-5 shrink-0" viewBox="0 0 48 48" aria-hidden="true">
-                <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5Z" />
-                <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.74 7.18l7.65 5.94c4.47-4.13 7.13-10.2 7.13-17.59Z" />
-                <path fill="#FBBC05" d="M10.53 28.59A14.4 14.4 0 0 1 9.75 24c0-1.59.27-3.13.76-4.59l-7.98-6.19A23.9 23.9 0 0 0 0 24c0 3.88.93 7.55 2.56 10.78l7.97-6.19Z" />
-                <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.9-5.86l-7.65-5.94c-2.13 1.44-4.86 2.3-8.25 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48Z" />
+              <svg class="h-5 w-5 shrink-0" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <path d="M21.35 11.1H12v2.98h5.35c-.23 1.4-1.66 4.1-5.35 4.1-3.22 0-5.85-2.67-5.85-5.96S8.78 6.26 12 6.26c1.83 0 3.06.78 3.76 1.45l2.57-2.47C16.68 3.7 14.54 2.75 12 2.75 6.89 2.75 2.75 6.89 2.75 12s4.14 9.25 9.25 9.25c5.34 0 8.88-3.75 8.88-9.04 0-.61-.07-1.07-.15-1.53Z" />
               </svg>
             </template>
-            <span class="text-ink">Masuk dengan Google</span>
+            Masuk dengan Google
           </UiButton>
         </div>
 
-        <!-- FORM REGISTER -->
-        <form v-else novalidate class="mt-6 space-y-4" @submit.prevent="submitRegister">
-          <UiFormNote />
-          <fieldset class="space-y-2">
-            <legend class="mb-1.5 text-sm font-medium text-ink">Daftar sebagai<span class="ml-0.5 font-semibold text-danger" aria-hidden="true">*</span></legend>
-            <label
-              v-for="option in roleOptions"
-              :key="option.label"
-              :class="[
-                'flex min-h-[60px] cursor-pointer items-center gap-3 rounded-card border px-4 py-3 transition',
-                registerForm.isUmkmStore === option.value ? 'border-brand bg-mint-tint' : 'border-line bg-white hover:bg-surface-soft'
-              ]"
-            >
-              <input v-model="registerForm.isUmkmStore" type="radio" name="register-role" :value="option.value" class="h-4 w-4 accent-[#065F46]" />
-              <span class="min-w-0">
-                <span class="block text-sm font-semibold text-ink">{{ option.label }}</span>
-                <span class="block text-xs text-ink-2">{{ option.help }}</span>
-              </span>
-            </label>
-          </fieldset>
-
-          <UiField v-if="registerForm.isUmkmStore" label="Nama Toko" for-id="reg-store" required :helper="storeSlugPreview ? `Tautan toko: /toko/${storeSlugPreview}` : 'Nama toko harus unik.'">
-            <input id="reg-store" v-model.trim="registerForm.storeName" type="text" placeholder="Contoh: Kue Sari" :class="inputClass" />
-          </UiField>
+        <!-- FORM DAFTAR -->
+        <form v-else novalidate class="mt-6 space-y-6" @submit.prevent="submitRegister">
           <UiField label="Nama" for-id="reg-name" required>
-            <input id="reg-name" v-model.trim="registerForm.nama" type="text" autocomplete="name" placeholder="Nama lengkap" :class="inputClass" />
+            <div class="relative">
+              <UiIcon name="user" :size="20" class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink-3" />
+              <input id="reg-name" v-model.trim="registerForm.nama" type="text" autocomplete="name" placeholder="Nama lengkap" :class="[inputClass, 'pl-10']" />
+            </div>
           </UiField>
-          <div class="grid gap-4 sm:grid-cols-2">
-            <UiField label="Username" for-id="reg-username" required>
-              <input id="reg-username" v-model.trim="registerForm.username" type="text" autocomplete="username" placeholder="username_usaha" :class="inputClass" />
-            </UiField>
-            <UiField label="Email" for-id="reg-email" required>
-              <input id="reg-email" v-model.trim="registerForm.email" type="email" autocomplete="email" placeholder="nama@usaha.id" :class="inputClass" />
-            </UiField>
-          </div>
-          <div class="grid gap-4 sm:grid-cols-2">
-            <UiField label="Password" for-id="reg-password" required helper="Minimal 8 karakter.">
-              <input id="reg-password" v-model="registerForm.password" type="password" autocomplete="new-password" placeholder="Buat password" :class="inputClass" />
-            </UiField>
-            <UiField label="Konfirmasi Password" for-id="reg-confirm" required>
-              <input id="reg-confirm" v-model="registerForm.confirmPassword" type="password" autocomplete="new-password" placeholder="Ulangi password" :class="inputClass" />
-            </UiField>
-          </div>
-          <UiButton type="submit" block :loading="isSubmitting">{{ isSubmitting ? 'Mendaftarkan...' : 'Daftar Gratis' }}</UiButton>
+          <UiField label="Nama Toko" for-id="reg-username" required>
+            <div class="relative">
+              <UiIcon name="at-sign" :size="20" class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink-3" />
+              <input id="reg-username" v-model.trim="registerForm.username" type="text" autocomplete="username" placeholder="kopi_busari" :class="[inputClass, 'pl-10']" />
+            </div>
+          </UiField>
+          <UiField label="Email" for-id="reg-email" required>
+            <div class="relative">
+              <UiIcon name="mail" :size="20" class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink-3" />
+              <input id="reg-email" v-model.trim="registerForm.email" type="email" autocomplete="email" placeholder="nama@gmail.com" :class="[inputClass, 'pl-10']" />
+            </div>
+          </UiField>
+          <UiField label="Password" for-id="reg-password" required>
+            <div class="relative">
+              <UiIcon name="lock" :size="20" class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink-3" />
+              <input
+                id="reg-password"
+                v-model="registerForm.password"
+                :type="showPassword ? 'text' : 'password'"
+                autocomplete="new-password"
+                placeholder="Minimal 8 karakter"
+                :class="[inputClass, 'pl-10 pr-11']"
+              />
+              <button type="button" class="absolute right-1 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-control text-ink-3 hover:text-ink" :aria-label="showPassword ? 'Sembunyikan password' : 'Tampilkan password'" @click="showPassword = !showPassword">
+                <UiIcon :name="showPassword ? 'eye-off' : 'eye'" :size="20" />
+              </button>
+            </div>
+          </UiField>
+          <UiField label="Konfirmasi Password" for-id="reg-confirm" required :error="confirmMismatch ? 'Konfirmasi password harus sama persis.' : undefined">
+            <div class="relative">
+              <UiIcon name="lock" :size="20" :class="['pointer-events-none absolute left-3 top-1/2 -translate-y-1/2', confirmMismatch ? 'text-danger' : 'text-ink-3']" />
+              <input
+                id="reg-confirm"
+                v-model="registerForm.confirmPassword"
+                :type="showPassword ? 'text' : 'password'"
+                autocomplete="new-password"
+                placeholder="Ulangi password"
+                :aria-invalid="confirmMismatch"
+                :class="[inputClass, 'pl-10', confirmMismatch ? inputErrorClass : '']"
+              />
+            </div>
+          </UiField>
+          <UiButton type="submit" block :loading="isSubmitting">{{ isSubmitting ? 'Mendaftarkan...' : 'Daftar' }}</UiButton>
         </form>
-
-        <p class="mt-5 text-sm text-ink-2">
-          {{ mode === 'register' ? 'Sudah punya akun?' : 'Belum punya akun?' }}
-          <button type="button" class="font-semibold text-brand hover:underline" @click="$emit('navigate', mode === 'register' ? '/login' : '/register')">
-            {{ mode === 'register' ? 'Masuk' : 'Daftar gratis' }}
-          </button>
-        </p>
       </section>
     </div>
   </main>
@@ -173,19 +323,17 @@
 import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue';
 import { useWasteApp } from '../composables/useWasteApp';
 import { mapSafeErrorMessage } from '../lib/safeError';
-import { normalizeStoreSlug } from '../lib/slug';
 import UiButton from './ui/UiButton.vue';
 import UiField from './ui/UiField.vue';
-import UiFormNote from './ui/UiFormNote.vue';
 import UiIcon from './ui/UiIcon.vue';
 import UiTabs from './ui/UiTabs.vue';
-import { inputClass } from './ui/inputClass';
+import { inputClass, inputErrorClass } from './ui/inputClass';
+import { AREA_KOTA_OPTIONS } from '../lib/areas';
 
 const showIllustration = ref(true);
-const roleOptions = [
-  { value: false, label: 'Pembeli Biasa', help: 'Ikut komunitas, belanja bareng, dan buku kas tanpa toko.' },
-  { value: true, label: 'Pelaku UMKM', help: 'Dapat halaman toko publik dan bisa memajang barang.' }
-];
+const showPassword = ref(false);
+const confirmTouched = ref(false);
+const onboardingForm = reactive({ storeName: '', areaKota: '' });
 const otpRefs: HTMLInputElement[] = [];
 function setOtpRef(el: unknown, index: number) {
   if (el instanceof HTMLInputElement) otpRefs[index] = el;
@@ -219,7 +367,8 @@ const emit = defineEmits<{
 const {
   loginWithPassword,
   registerWithPassword,
-  checkStoreAvailability,
+  completeOnboardingProfile,
+  logout,
   verifyEmailOtp,
   sendOtpEmail,
   continueWithGoogle
@@ -240,8 +389,6 @@ const loginForm = reactive({
 });
 
 const registerForm = reactive({
-  isUmkmStore: false,
-  storeName: '',
   nama: '',
   username: '',
   email: '',
@@ -249,10 +396,18 @@ const registerForm = reactive({
   confirmPassword: ''
 });
 
-const storeSlugPreview = computed(() => {
-  if (!registerForm.isUmkmStore || !registerForm.storeName.trim()) return '';
-  return normalizeStoreSlug(registerForm.storeName);
+const profileStep = ref(false);
+const onboardingStep = computed<'verify' | 'profile' | null>(() => (otpStep.value ? 'verify' : profileStep.value ? 'profile' : null));
+
+const maskedOtpEmail = computed(() => {
+  const [local, domain] = otpEmail.value.split('@');
+  if (!local || !domain) return otpEmail.value;
+  return `${local.slice(0, 2)}***@${domain}`;
 });
+
+const confirmMismatch = computed(
+  () => confirmTouched.value && registerForm.confirmPassword.length > 0 && registerForm.password !== registerForm.confirmPassword
+);
 
 function clearMessages() {
   authError.value = '';
@@ -282,6 +437,7 @@ watch(
   () => props.mode,
   () => {
     otpStep.value = false;
+    confirmTouched.value = false;
     clearMessages();
   }
 );
@@ -334,10 +490,6 @@ async function submitRegister() {
   const username = registerForm.username.trim();
   const email = registerForm.email.trim();
 
-  if (registerForm.isUmkmStore && registerForm.storeName.trim().length < 3) {
-    authError.value = 'Nama Toko minimal 3 karakter.';
-    return;
-  }
   if (nama.length < 2) {
     authError.value = 'Nama minimal 2 karakter.';
     return;
@@ -355,34 +507,26 @@ async function submitRegister() {
     return;
   }
   if (registerForm.password !== registerForm.confirmPassword) {
-    authError.value = 'Konfirmasi password tidak sama.';
+    confirmTouched.value = true;
+    authError.value = 'Konfirmasi password harus sama persis.';
     return;
   }
 
   isSubmitting.value = true;
   try {
-    if (registerForm.isUmkmStore) {
-      const avail = await checkStoreAvailability(registerForm.storeName, storeSlugPreview.value);
-      if (!avail.nameAvailable || !avail.slugAvailable) {
-        authError.value = 'Nama Toko atau tautan toko sudah digunakan. Silakan pilih nama lain.';
-        return;
-      }
-    }
     const res = await registerWithPassword({
       name: nama,
       username,
       email,
       password: registerForm.password,
-      isUmkmStore: registerForm.isUmkmStore,
-      storeName: registerForm.isUmkmStore ? registerForm.storeName.trim() : undefined
+      isUmkmStore: false
     });
     if (res.needsEmailVerification) {
       otpEmail.value = email;
       otpStep.value = true;
       startResendTimer();
-      authInfo.value = 'Pendaftaran berhasil. Masukkan kode verifikasi 6 digit dari email Anda.';
     } else {
-      emit('authenticated');
+      profileStep.value = true;
     }
   } catch (err) {
     authError.value = mapSafeErrorMessage(err, 'Pendaftaran akun belum dapat diproses.');
@@ -401,10 +545,12 @@ async function submitOtpVerification() {
   try {
     const result = await verifyEmailOtp(otpEmail.value, otpCode.value.trim());
     if (!result.success) {
-      authError.value = 'Kode verifikasi tidak valid atau kedaluwarsa.';
+      authError.value = 'Kode tidak sesuai. Periksa kembali 6 digit kode.';
       return;
     }
-    emit('authenticated');
+    otpStep.value = false;
+    otpCode.value = '';
+    profileStep.value = true;
   } catch (err) {
     authError.value = mapSafeErrorMessage(err, 'Verifikasi kode OTP gagal.');
   } finally {
@@ -429,5 +575,36 @@ async function resendOtp() {
   } finally {
     isSubmitting.value = false;
   }
+}
+
+async function submitOnboardingProfile() {
+  clearMessages();
+  if (!onboardingForm.storeName && !onboardingForm.areaKota) {
+    emit('authenticated');
+    return;
+  }
+  if (onboardingForm.storeName && onboardingForm.storeName.length < 3) {
+    authError.value = 'Nama Usaha minimal 3 karakter.';
+    return;
+  }
+  isSubmitting.value = true;
+  try {
+    await completeOnboardingProfile({ storeName: onboardingForm.storeName, areaKota: onboardingForm.areaKota });
+    emit('authenticated');
+  } catch (err) {
+    authError.value = mapSafeErrorMessage(err, 'Profil usaha belum dapat disimpan.');
+  } finally {
+    isSubmitting.value = false;
+  }
+}
+
+async function leaveOnboarding() {
+  if (otpStep.value) {
+    resetOtpStep();
+    return;
+  }
+  profileStep.value = false;
+  await logout();
+  emit('navigate', '/');
 }
 </script>
