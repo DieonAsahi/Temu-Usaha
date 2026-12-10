@@ -360,9 +360,8 @@
 
       <!-- 8. TAB: AKUN SAYA (PROFIL, 3 SLOT LOKASI, POSTINGAN SAYA) -->
       <section v-else-if="currentTab === 'akun'">
-        <AccountView
-          @open-settings="isSettingsOpen = true"
-          @open-upload="handleOpenQuickPost"
+        <ProfileView
+          @open-store-settings="isSettingsOpen = true"
           @logged-out="handleLoggedOut"
         />
       </section>
@@ -539,7 +538,7 @@ const GroupPickupsView = defineAsyncComponent(() => import('./components/GroupPi
 const CashbookView = defineAsyncComponent(() => import('./components/CashbookView.vue'));
 const ActivityView = defineAsyncComponent(() => import('./components/ActivityView.vue'));
 const ImpactDashboardView = defineAsyncComponent(() => import('./components/ImpactDashboardView.vue'));
-const AccountView = defineAsyncComponent(() => import('./components/AccountView.vue'));
+const ProfileView = defineAsyncComponent(() => import('./components/ProfileView.vue'));
 const ListingDetailModal = defineAsyncComponent(() => import('./components/ListingDetailModal.vue'));
 const QuickPostModal = defineAsyncComponent(() => import('./components/QuickPostModal.vue'));
 const TransactionConfirmModal = defineAsyncComponent(() => import('./components/TransactionConfirmModal.vue'));
