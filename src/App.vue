@@ -16,6 +16,7 @@
       @open-help="isHelpOpen = true"
       @navigate-login="navigateTo('/login')"
       @navigate-register="navigateTo('/register')"
+      @navigate-catalog="handleGoCatalog"
     />
 
     <div
@@ -42,6 +43,15 @@
       @authenticated="handleAuthEntered"
     />
 
+    <!-- LANDING untuk tamu di / (Figma DESAIN FIKS Landing) -->
+    <LandingView
+      v-else-if="isLanding"
+      @register="navigateTo('/register')"
+      @login="navigateTo('/login')"
+      @catalog="handleGoCatalog"
+      @help="isHelpOpen = true"
+    />
+
     <!-- RUTE 1: /admin (Panel Moderasi & Pengawas) -->
     <main v-else-if="currentPath === '/admin'" class="flex-1 min-w-0 max-w-content mx-auto w-full px-3 sm:px-6 lg:px-8 py-4 pb-24 md:pb-8">
       <AdminDashboard @navigate-home="handleGoHome" @navigate-login="navigateTo('/login')" />
@@ -64,43 +74,6 @@
 
     <!-- RUTE 3: / dan /umkm (Katalog Terpadu TemuUsaha & Tab Navigasi) -->
     <main v-else class="flex-1 min-w-0 max-w-content mx-auto w-full px-3 sm:px-6 lg:px-8 py-4 pb-24 md:pb-8 space-y-4">
-      <!-- Hero untuk pengunjung tamu -->
-      <div
-        v-if="!isAuthenticated && currentTab === 'cari'"
-        class="rounded-2xl border border-[#D7E0DD] bg-white p-5 sm:p-6 shadow-sm"
-      >
-        <div class="max-w-2xl space-y-2.5">
-          <div class="text-xs font-semibold tracking-wide text-[#065F46]">
-            TemuUsaha
-          </div>
-
-          <h2 class="text-xl font-semibold leading-snug text-slate-900 font-heading">
-            Katalog & Kolaborasi UMKM Lokal
-          </h2>
-
-          <p class="text-sm text-slate-600 leading-relaxed">
-            Temukan barang, pasokan bahan baku, dan mitra toko UMKM dari sekitar maupun lintas wilayah.
-          </p>
-
-          <div class="pt-2 flex flex-wrap items-center gap-2.5">
-            <button
-              type="button"
-              @click="navigateTo('/login')"
-              class="min-h-[44px] rounded-xl bg-[#065F46] px-4 py-2.5 text-sm font-bold text-white transition hover:bg-[#044E3B]"
-            >
-              Masuk atau Daftar
-            </button>
-            <button
-              type="button"
-              @click="currentTab = 'kalkulator-kamus'"
-              class="min-h-[44px] rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-800 transition hover:bg-slate-50"
-            >
-              Buku Kas & HPP
-            </button>
-          </div>
-        </div>
-      </div>
-
       <!-- KATALOG UMKM sesuai Figma DESAIN FIKS (8:822 hasil, 8:1285 pencarian kosong) -->
       <section v-if="currentTab === 'cari'" class="pt-4 lg:pt-12">
         <!-- Header + toolbar pencarian -->
@@ -369,7 +342,7 @@
 
     <!-- Bottom Navigation Bar Mobile-First -->
     <AppBottomNav
-      v-if="!isStoreProfile && !isAuthView"
+      v-if="isAuthenticated && !isStoreProfile && !isAuthView"
       :current-tab="currentTab"
       :current-path="currentPath"
       @update:tab="handleTabClick"
@@ -539,6 +512,7 @@ const CashbookView = defineAsyncComponent(() => import('./components/CashbookVie
 const ActivityView = defineAsyncComponent(() => import('./components/ActivityView.vue'));
 const ImpactDashboardView = defineAsyncComponent(() => import('./components/ImpactDashboardView.vue'));
 const ProfileView = defineAsyncComponent(() => import('./components/ProfileView.vue'));
+const LandingView = defineAsyncComponent(() => import('./components/LandingView.vue'));
 const ListingDetailModal = defineAsyncComponent(() => import('./components/ListingDetailModal.vue'));
 const QuickPostModal = defineAsyncComponent(() => import('./components/QuickPostModal.vue'));
 const TransactionConfirmModal = defineAsyncComponent(() => import('./components/TransactionConfirmModal.vue'));
@@ -597,11 +571,10 @@ const {
 
 const currentTab = ref<string>('cari');
 const isAuthView = computed(
-  () =>
-    currentPath.value === '/login' ||
-    currentPath.value === '/register' ||
-    (!isAuthenticated.value && currentPath.value === '/')
+  () => currentPath.value === '/login' || currentPath.value === '/register'
 );
+/** Tamu yang membuka / melihat Landing; katalog tamu ada di /katalog. */
+const isLanding = computed(() => !isAuthenticated.value && currentPath.value === '/');
 const authPageMode = computed<'login' | 'register'>(() =>
   currentPath.value === '/register' ? 'register' : 'login'
 );
@@ -637,7 +610,7 @@ watch(
 function setCatalogViewMode(mode: 'semua' | 'barang' | 'toko') {
   catalogViewMode.value = mode;
   if (currentPath.value === '/umkm' && mode !== 'toko') {
-    navigateTo('/');
+    navigateTo(isAuthenticated.value ? '/' : '/katalog');
   }
 }
 
@@ -1011,6 +984,11 @@ function dismissPwaBanner() {
 }
 
 function handleTabClick(tab: string) {
+  if (!isAuthenticated.value) {
+    if (tab === 'cari') handleGoCatalog();
+    else navigateTo('/login');
+    return;
+  }
   if (currentPath.value !== '/') navigateTo('/');
   if (tab === 'cari' && catalogViewMode.value === 'toko' && currentPath.value === '/') {
     // Tetap tampilkan Katalog
@@ -1025,6 +1003,11 @@ function handleGoAdmin() {
 function handleGoHome() {
   navigateTo('/');
   currentTab.value = 'cari';
+}
+
+function handleGoCatalog() {
+  currentTab.value = 'cari';
+  navigateTo(isAuthenticated.value ? '/' : '/katalog');
 }
 
 function handleAuthEntered() {

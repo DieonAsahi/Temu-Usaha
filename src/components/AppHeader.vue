@@ -124,7 +124,8 @@ const emit = defineEmits([
   'open-settings',
   'open-help',
   'navigate-login',
-  'navigate-register'
+  'navigate-register',
+  'navigate-catalog'
 ]);
 
 const { currentUser, isAuthenticated, isAdmin, unreadNotificationsCount, logout } = useWasteApp();
@@ -137,14 +138,19 @@ const variant = computed<'guest' | 'login' | 'admin'>(() => {
   return 'login';
 });
 
-const onHome = computed(() => props.currentPath === '/' || props.currentPath === '/umkm');
+const onHome = computed(() => ['/', '/umkm', '/katalog'].includes(props.currentPath));
 
 const menuItems = computed(() => {
   if (variant.value === 'admin') {
     return [{ key: 'dasbor', label: 'Dasbor', icon: 'layout-grid', active: true, count: 0, onClick: () => undefined }];
   }
   if (variant.value === 'guest') {
-    return [{ key: 'katalog', label: 'Katalog', icon: 'layout-grid', active: onHome.value && props.currentTab === 'cari', count: 0, onClick: () => handleTabClick('cari') }];
+    // Varian Tamu (Landing): Fitur, Cara Kerja, Katalog.
+    return [
+      { key: 'fitur', label: 'Fitur', icon: 'sparkles', active: false, count: 0, onClick: () => goLandingSection('fitur') },
+      { key: 'cara-kerja', label: 'Cara Kerja', icon: 'list-checks', active: false, count: 0, onClick: () => goLandingSection('cara-kerja') },
+      { key: 'katalog', label: 'Katalog', icon: 'layout-grid', active: props.currentPath === '/katalog' || props.currentPath === '/umkm', count: 0, onClick: () => emit('navigate-catalog') }
+    ];
   }
   // Varian Login: Katalog, Komunitas, Pesan, Buku Kas, Dampak. Aktivitas/Profil/Toko tidak mengaktifkan menu.
   const tab = (key: string) => onHome.value && props.currentTab === key;
@@ -167,6 +173,18 @@ const initials = computed(() => {
 function pick(action: () => void) {
   isMenuOpen.value = false;
   action();
+}
+
+/** Gulir ke bagian Landing; bila sedang di halaman lain, kembali ke Landing dulu. */
+function goLandingSection(id: string) {
+  if (props.currentPath !== '/') emit('navigate-home');
+  let tries = 0;
+  const scroll = () => {
+    const el = document.getElementById(id);
+    if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    else if (tries++ < 20) window.setTimeout(scroll, 50);
+  };
+  scroll();
 }
 
 function handleTabClick(tab: string) {

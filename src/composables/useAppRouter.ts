@@ -1,7 +1,7 @@
 import { ref, computed } from 'vue';
 import { UserProfile } from '../types';
 
-export type AppRoute = '/' | '/admin' | '/umkm' | '/login' | '/register' | `/toko/${string}`;
+export type AppRoute = '/' | '/admin' | '/umkm' | '/katalog' | '/login' | '/register' | `/toko/${string}`;
 
 function parseRouteFromLocation(): { path: AppRoute; storeSlug: string | null } {
   if (typeof window !== 'undefined') {
@@ -11,6 +11,9 @@ function parseRouteFromLocation(): { path: AppRoute; storeSlug: string | null } 
     }
     if (pathname === '/umkm') {
       return { path: '/umkm', storeSlug: null };
+    }
+    if (pathname === '/katalog') {
+      return { path: '/katalog', storeSlug: null };
     }
     if (pathname === '/login' || pathname === '/register') {
       return { path: pathname, storeSlug: null };
