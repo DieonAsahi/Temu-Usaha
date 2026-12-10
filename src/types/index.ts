@@ -276,6 +276,8 @@ export interface ShowcaseProduct {
   kategori_kreatif: KategoriKreatif;
   bahan_dasar?: string | null;
   harga: number;
+  promo_price?: number | null;
+  hpp_unit?: number | null;
   group_price?: number | null;
   min_group_qty?: number | null;
   available_stock: number;
@@ -474,11 +476,13 @@ export interface DailySalesLog {
   created_at: string;
 }
 
-export type PricingProposalStatus = 'pending' | 'approved' | 'dismissed';
+export type PricingProposalStatus = 'pending' | 'approved' | 'applied' | 'dismissed';
+export type PricingProposalKind = 'price_adjust' | 'promo';
 export interface PricingProposal {
   id: string;
   user_id: string;
   product_id?: string | null;
+  proposal_kind?: PricingProposalKind;
   product_name: string;
   current_price: number;
   unit_hpp: number;
@@ -489,5 +493,25 @@ export interface PricingProposal {
   status: PricingProposalStatus;
   created_at: string;
   decided_at?: string | null;
+}
+
+export interface BatchRecipeItem {
+  id: string;
+  user_id: string;
+  product_id?: string | null;
+  cashbook_entry_id?: string | null;
+  material_name: string;
+  used_qty: number;
+  unit_cost: number;
+  packaging_cost: number;
+  units_produced: number;
+  created_at: string;
+}
+
+export interface GlobalAprioriPair {
+  item_a: string;
+  item_b: string;
+  support: number;
+  pair_count: number;
 }
 

@@ -209,7 +209,8 @@ async function runLocalVerification() {
     '20261203_03_unified_catalog_categories.sql',
     '20261204_01_user_catalog_signals.sql',
     '20261208_01_blueprint_v2_3_schema.sql',
-    '20261208_02_store_toggle_and_unique_name.sql'
+    '20261208_02_store_toggle_and_unique_name.sql',
+    '20261210_01_v24_promo_atomic_rpc_batch_recipe.sql'
   ]) {
     try {
       const migrationPath = path.join(rootDir, 'supabase', 'migrations', migrationName);
@@ -1977,6 +1978,107 @@ async function runLocalVerification() {
     }
   } catch (err) {
     fail('Error pada Pengujian 12 (Toggle Toko & Slug Unik)', err);
+  } finally {
+    await asSystem();
+  }
+
+  // =========================================================================
+  // 13. PENGUJIAN BLUEPRINT v2.4 (PROMO, BATCH RECIPE, ATOMIC RPC, GLOBAL APRIORI, ADMIN RLS)
+  // =========================================================================
+  console.log(`\n${colors.bold}${colors.cyan}=== 13. Pengujian Blueprint v2.4 (Promo, Batch Recipe, Atomic RPC & Admin RLS) ===${colors.reset}`);
+  try {
+    await asUser(userA);
+    const prodRes = await db.query(`
+      insert into public.showcase_products (owner_id, judul_produk, kategori_kreatif, harga, available_stock, satuan_jual, min_order, foto_produk, status)
+      values ('${userA}', 'Keripik Pisang v24', 'Kuliner', 20000, 50, 'pcs', 1, 'https://example.com/k.jpg', 'aktif')
+      returning id;
+    `);
+    const prod24Id = prodRes.rows[0].id;
+
+    // 13A. Constraint promo_price < harga
+    let invalidPromoBlocked = false;
+    try {
+      await db.query(`update public.showcase_products set promo_price = 25000 where id = '${prod24Id}';`);
+    } catch {
+      invalidPromoBlocked = true;
+    }
+    if (invalidPromoBlocked) {
+      pass('Constraint showcase_products menolak promo_price >= harga.');
+    } else {
+      fail('Constraint promo_price < harga tidak menolak nilai >= harga.');
+    }
+
+    // 13B. RLS batch_recipe_items (owner vs userB & anon)
+    await db.query(`
+      insert into public.batch_recipe_items (user_id, product_id, material_name, used_qty, unit_cost, packaging_cost, units_produced)
+      values ('${userA}', '${prod24Id}', 'Pisang Kepok', 5, 10000, 5000, 20);
+    `);
+    await asUser(userB);
+    const otherRecipe = await db.query(`select * from public.batch_recipe_items where product_id = '${prod24Id}';`);
+    if (otherRecipe.rows.length === 0) {
+      pass('RLS batch_recipe_items mengisolasi data resep milik pengguna lain.');
+    } else {
+      fail('RLS batch_recipe_items bocor ke pengguna lain.');
+    }
+
+    // 13C. Atomic RPC apply_pricing_proposal (non-owner ditolak, owner sukses)
+    await asUser(userA);
+    const propRes = await db.query(`
+      insert into public.pricing_proposals (user_id, product_id, proposal_kind, product_name, current_price, unit_hpp, margin_pct, status_category, suggested_price)
+      values ('${userA}', '${prod24Id}', 'promo', 'Keripik Pisang v24', 20000, 12000, 40, 'normal', 17500)
+      returning id;
+    `);
+    const prop24Id = propRes.rows[0].id;
+
+    await asUser(userB);
+    let nonOwnerApplyBlocked = false;
+    try {
+      await db.query(`select * from public.apply_pricing_proposal('${prop24Id}');`);
+    } catch {
+      nonOwnerApplyBlocked = true;
+    }
+    if (nonOwnerApplyBlocked) {
+      pass('RPC apply_pricing_proposal menolak eksekusi oleh bukan pemilik.');
+    } else {
+      fail('RPC apply_pricing_proposal tidak menolak non-pemilik.');
+    }
+
+    await asUser(userA);
+    const appliedRes = await db.query(`select * from public.apply_pricing_proposal('${prop24Id}');`);
+    const prodAfter = await db.query(`select promo_price from public.showcase_products where id = '${prod24Id}';`);
+    if (appliedRes.rows[0]?.status === 'applied' && Number(prodAfter.rows[0]?.promo_price) === 17500) {
+      pass('RPC apply_pricing_proposal memperbarui promo_price dan status applied secara atomik.');
+    } else {
+      fail('RPC apply_pricing_proposal gagal memperbarui produk/status secara atomik.');
+    }
+
+    // 13D. RPC get_global_apriori_pairs anonim (tanpa user_id)
+    await asUser(null);
+    const globalPairs = await db.query(`select * from public.get_global_apriori_pairs(0.01, 10);`);
+    const hasUserIdCol = globalPairs.fields?.some((f) => f.name === 'user_id');
+    if (!hasUserIdCol) {
+      pass('RPC get_global_apriori_pairs mengembalikan pasangan agregat tanpa kolom user_id.');
+    } else {
+      fail('RPC get_global_apriori_pairs membocorkan kolom user_id.');
+    }
+
+    // 13E. Admin RLS UPDATE pada community_groups & purchase_requests
+    await asUser(userA);
+    const cgRes = await db.query(`
+      insert into public.community_groups (name, leader_id) values ('Grup Uji v24', '${userA}') returning id;
+    `);
+    const cg24Id = cgRes.rows[0].id;
+    await asUser(userB);
+    const nonAdminCgUpd = await db.query(`update public.community_groups set is_hidden = true where id = '${cg24Id}' returning id;`);
+    await asUser('ad000000-0000-0000-0000-000000000003');
+    const adminCgUpd = await db.query(`update public.community_groups set is_hidden = true where id = '${cg24Id}' returning is_hidden;`);
+    if (nonAdminCgUpd.rows.length === 0 && adminCgUpd.rows[0]?.is_hidden === true) {
+      pass('RLS admin UPDATE pada community_groups mengizinkan admin dan menolak non-admin.');
+    } else {
+      fail('RLS admin UPDATE pada community_groups tidak berjalan sesuai harapan.');
+    }
+  } catch (err) {
+    fail('Error pada Pengujian 13 (Blueprint v2.4)', err);
   } finally {
     await asSystem();
   }
