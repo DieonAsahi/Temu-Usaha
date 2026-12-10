@@ -237,7 +237,10 @@ function recordToCashbook(buy: CommunityGroupBuy) {
   const unitPrice = Number(buy.unit_price) || 0;
   setPendingCashbookDraft({
     entry_type: 'pengeluaran',
-    title: `Patungan: ${buy.product_name || buy.title}`.slice(0, 160),
+    cost_scope: 'belanja_bahan',
+    qty_purchased: qty > 0 ? qty : 1,
+    unit_label: buy.unit,
+    title: `Belanja ${buy.product_name || buy.title}`.slice(0, 160),
     amount: Math.round(qty * unitPrice),
     units_produced: qty > 0 ? qty : 1,
     entry_date: new Date().toISOString().slice(0, 10)

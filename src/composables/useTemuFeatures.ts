@@ -32,6 +32,9 @@ const chatMessages = ref<ChatMessage[]>([]);
 const directRooms = ref<ChatRoom[]>([]);
 const pendingCashbookDraft = ref<{
   entry_type: CashbookEntryType;
+  cost_scope?: CashbookCostScope;
+  qty_purchased?: number | null;
+  unit_label?: string;
   title: string;
   amount: number;
   units_produced: number;
@@ -112,14 +115,16 @@ export function useTemuFeatures() {
       entry_date: payload.entry_date || new Date().toISOString().slice(0, 10)
     }).select('*').single();
     if (error) throw new Error(mapSafeErrorMessage(error, 'Catatan buku kas belum dapat disimpan.'));
-    cashbookEntries.value.unshift(data);
-    if (payload.entry_type === 'pengeluaran') {
+    const saved = { ...data, amount: finiteNumber(data.amount), units_produced: finiteNumber(data.units_produced) } as CashbookEntry;
+    cashbookEntries.value.unshift(saved);
+    if (payload.entry_type === 'pengeluaran' && payload.cost_scope === 'belanja_bahan') {
       void recordCatalogSignal({
         signal_type: 'purchase',
         keyword: payload.title.trim(),
         category: 'Bahan Baku Usaha'
       });
     }
+    return saved;
   }
 
   async function deleteCashbookEntry(user: UserProfile, entryId: string) {
@@ -131,6 +136,7 @@ export function useTemuFeatures() {
 
   async function updateCashbookEntry(user: UserProfile, entryId: string, payload: {
     entry_type: CashbookEntryType; title: string; amount: number; units_produced: number; entry_date: string;
+    cost_scope?: CashbookCostScope; qty_purchased?: number | null; unit_effective_cost?: number | null;
   }) {
     const amount = Number(payload.amount);
     const units = Number(payload.units_produced);
@@ -140,7 +146,10 @@ export function useTemuFeatures() {
     if (!isSupabaseConfigured || !supabase) throw new Error('Buku kas belum siap. Silakan coba lagi nanti.');
     const { data, error } = await supabase.from('cashbook_entries').update({
       entry_type: payload.entry_type, title: payload.title.trim(), amount,
-      units_produced: units, entry_date: payload.entry_date
+      units_produced: units, entry_date: payload.entry_date,
+      ...(payload.cost_scope ? { cost_scope: payload.cost_scope } : {}),
+      ...(payload.qty_purchased !== undefined ? { qty_purchased: payload.qty_purchased } : {}),
+      ...(payload.unit_effective_cost !== undefined ? { unit_effective_cost: payload.unit_effective_cost } : {})
     }).eq('id', entryId).eq('user_id', user.id).select('*').single();
     if (error) throw new Error('Perubahan catatan belum dapat disimpan. Silakan coba lagi.');
     const index = cashbookEntries.value.findIndex((entry) => entry.id === entryId);
@@ -409,6 +418,9 @@ export function useTemuFeatures() {
 
   function setPendingCashbookDraft(draft: {
     entry_type: CashbookEntryType;
+    cost_scope?: CashbookCostScope;
+    qty_purchased?: number | null;
+    unit_label?: string;
     title: string;
     amount: number;
     units_produced: number;
@@ -663,9 +675,11 @@ export function useTemuFeatures() {
     if (error) throw new Error(mapSafeErrorMessage(error, 'Usulan harga belum dapat disetujui.'));
 
     if (updated?.product_id) {
+      // Zona Untung Sehat memasang harga promo (promo_price), zona lain mengubah harga jual.
+      const isPromo = updated.status_category === 'sehat';
       const { error: prodErr } = await supabase
         .from('showcase_products')
-        .update({ harga: updated.suggested_price })
+        .update(isPromo ? { promo_price: updated.suggested_price } : { harga: updated.suggested_price })
         .eq('id', updated.product_id)
         .eq('owner_id', user.id);
       if (prodErr) throw new Error(mapSafeErrorMessage(prodErr, 'Usulan disetujui, namun harga katalog belum diperbarui.'));

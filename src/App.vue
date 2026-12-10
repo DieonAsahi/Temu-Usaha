@@ -343,6 +343,8 @@
           :user="currentUser"
           :allowed-categories="allowedCategories"
           :prohibited-categories="prohibitedCategories"
+          @find-materials="currentTab = 'cari'; setCatalogViewMode('barang')"
+          @open-community="currentTab = 'patungan'"
         />
       </section>
 
