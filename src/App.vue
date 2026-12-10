@@ -2,6 +2,7 @@
   <div class="min-h-screen bg-[#EEF2F1] flex flex-col font-sans text-slate-900 pb-24 md:pb-10">
     <!-- Header Aplikasi & Pengalih Rute -->
     <AppHeader
+      v-if="!isAuthView"
       :is-current-admin-route="currentPath === '/admin'"
       :is-auth-route="isAuthView"
       :current-tab="currentTab"
@@ -14,12 +15,13 @@
       @open-settings="isSettingsOpen = true"
       @open-help="isHelpOpen = true"
       @navigate-login="navigateTo('/login')"
+      @navigate-register="navigateTo('/register')"
     />
 
     <div
       v-if="showBackendConfigWarning"
       role="alert"
-      class="mx-auto mt-3 w-full max-w-7xl px-4 sm:px-6 lg:px-8"
+      class="mx-auto mt-3 w-full max-w-content px-4 sm:px-6 lg:px-8"
     >
       <p class="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-medium text-amber-900">
         Layanan Supabase belum dikonfigurasi. Data produksi dan autentikasi belum tersedia.
@@ -27,7 +29,7 @@
     </div>
 
     <!-- Banner Peringatan Sanksi Akun -->
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 w-full pt-3">
+    <div class="max-w-content mx-auto px-4 sm:px-6 lg:px-8 w-full pt-3">
       <SanctionBanner />
     </div>
 
@@ -41,12 +43,12 @@
     />
 
     <!-- RUTE 1: /admin (Panel Moderasi & Pengawas) -->
-    <main v-else-if="currentPath === '/admin'" class="flex-1 min-w-0 max-w-7xl mx-auto w-full px-3 sm:px-6 lg:px-8 py-4 pb-24 md:pb-8">
+    <main v-else-if="currentPath === '/admin'" class="flex-1 min-w-0 max-w-content mx-auto w-full px-3 sm:px-6 lg:px-8 py-4 pb-24 md:pb-8">
       <AdminDashboard @navigate-home="handleGoHome" @navigate-login="navigateTo('/login')" />
     </main>
 
     <!-- RUTE 2: /toko/:slug (Mini-Katalog Profil Toko UMKM) -->
-    <main v-else-if="isStoreProfile" class="flex-1 min-w-0 max-w-7xl mx-auto w-full px-3 sm:px-6 lg:px-8 py-4 pb-24 md:pb-8">
+    <main v-else-if="isStoreProfile" class="flex-1 min-w-0 max-w-content mx-auto w-full px-3 sm:px-6 lg:px-8 py-4 pb-24 md:pb-8">
       <StoreProfileView
         :slug="currentStoreSlug || ''"
         :store="currentStoreProfile"
@@ -61,7 +63,7 @@
     </main>
 
     <!-- RUTE 3: / dan /umkm (Katalog Terpadu TemuUsaha & Tab Navigasi) -->
-    <main v-else class="flex-1 min-w-0 max-w-7xl mx-auto w-full px-3 sm:px-6 lg:px-8 py-4 pb-24 md:pb-8 space-y-4">
+    <main v-else class="flex-1 min-w-0 max-w-content mx-auto w-full px-3 sm:px-6 lg:px-8 py-4 pb-24 md:pb-8 space-y-4">
       <!-- Hero untuk pengunjung tamu -->
       <div
         v-if="!isAuthenticated && currentTab === 'cari'"
@@ -84,7 +86,7 @@
             <button
               type="button"
               @click="navigateTo('/login')"
-              class="min-h-[44px] rounded-xl bg-[#065F46] px-4 py-2.5 text-sm font-bold text-white transition hover:bg-[#064E3B]"
+              class="min-h-[44px] rounded-xl bg-[#065F46] px-4 py-2.5 text-sm font-bold text-white transition hover:bg-[#044E3B]"
             >
               Masuk atau Daftar
             </button>
@@ -114,7 +116,7 @@
               <div class="text-xs font-bold uppercase tracking-wider text-slate-500">Filter Direktori Toko</div>
               <label class="block text-xs font-bold text-slate-600">
                 Jenis usaha
-                <select v-model="storeRoleFilter" class="mt-1 min-h-10 w-full rounded-xl border border-slate-300 bg-slate-50 px-3 text-xs font-semibold text-slate-900">
+                <select v-model="storeRoleFilter" class="mt-1 min-h-10 w-full rounded-xl border border-slate-300 bg-white px-3 text-xs font-semibold text-slate-900">
                   <option value="semua">Semua peran</option>
                   <option value="Penghasil">Penghasil</option>
                   <option value="Pengolah/Kreatif">Pengolah/Kreatif</option>
@@ -123,7 +125,7 @@
               </label>
               <label class="block text-xs font-bold text-slate-600">
                 Area / kota
-                <select v-model="storeAreaFilter" class="mt-1 min-h-10 w-full rounded-xl border border-slate-300 bg-slate-50 px-3 text-xs font-semibold text-slate-900">
+                <select v-model="storeAreaFilter" class="mt-1 min-h-10 w-full rounded-xl border border-slate-300 bg-white px-3 text-xs font-semibold text-slate-900">
                   <option value="semua">Semua area</option>
                   <option v-for="area in storeAreas" :key="area" :value="area">{{ area }}</option>
                 </select>
@@ -136,7 +138,7 @@
                 <span>Privasi Lokasi & Kontak</span>
                 <button type="button" @click="isHelpOpen = true" class="text-[#065F46] hover:underline font-semibold">Rincian</button>
               </div>
-              <p class="text-[11px] leading-relaxed">
+              <p class="text-xs leading-relaxed">
                 Lokasi tepat dan nomor WhatsApp tidak dibuka di katalog publik. Komunikasi dilakukan aman lewat ruang chat.
               </p>
             </div>
@@ -153,7 +155,7 @@
                 <button
                   type="button"
                   @click="handleOpenQuickPostWithTab"
-                  class="min-h-[44px] w-full rounded-xl bg-[#065F46] px-3.5 py-2 text-xs font-bold text-white hover:bg-[#064E3B] transition sm:w-auto"
+                  class="min-h-[44px] w-full rounded-xl bg-[#065F46] px-3.5 py-2 text-xs font-bold text-white hover:bg-[#044E3B] transition sm:w-auto"
                 >
                   + Pajang Barang / Pasokan
                 </button>
@@ -314,7 +316,7 @@
             <div v-if="catalogViewMode === 'semua' || catalogViewMode === 'barang'" class="space-y-3">
               <div v-if="catalogViewMode === 'semua' && rankedCatalogItems.length > 0" class="flex items-center justify-between px-1">
                 <h3 class="text-sm font-extrabold text-slate-900 font-heading">Barang & Pasokan</h3>
-                <span class="text-[11px] font-semibold text-slate-500">Diurutkan sesuai riwayat & keterkaitan produk</span>
+                <span class="text-xs font-semibold text-slate-500">Diurutkan sesuai riwayat & keterkaitan produk</span>
               </div>
 
               <div v-if="displayedCatalogItems.length > 0" class="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -347,7 +349,7 @@
                       <button
                         type="button"
                         @click="pendingDeleteProduct = entry.product"
-                        class="min-h-[44px] min-w-[44px] rounded-xl border border-rose-200 bg-rose-50 px-3 text-xs font-bold text-[#B91C1C] hover:bg-rose-100"
+                        class="min-h-[44px] min-w-[44px] rounded-xl border border-rose-200 bg-rose-50 px-3 text-xs font-bold text-[#B42318] hover:bg-rose-100"
                       >
                         Hapus
                       </button>
@@ -381,7 +383,7 @@
                 <button
                   type="button"
                   @click="resetFilters"
-                  class="px-4 py-2 bg-[#065F46] hover:bg-[#064E3B] text-white text-xs font-bold rounded-xl mt-2 transition min-h-[44px]"
+                  class="px-4 py-2 bg-[#065F46] hover:bg-[#044E3B] text-white text-xs font-bold rounded-xl mt-2 transition min-h-[44px]"
                 >
                   Reset Filter & Semua Jarak
                 </button>
@@ -432,7 +434,7 @@
                     <div class="rounded-lg bg-slate-50 p-2">Pasokan: <strong>{{ entry.listingCount }}</strong></div>
                     <div class="rounded-lg bg-slate-50 p-2">Produk: <strong>{{ entry.productCount }}</strong></div>
                   </div>
-                  <div class="flex flex-wrap gap-1.5 text-[10px] font-bold">
+                  <div class="flex flex-wrap gap-1.5 text-xs font-bold">
                     <span :class="storeBadgeClass(Boolean(entry.profile.email_terverifikasi))">
                       {{ entry.profile.email_terverifikasi ? 'Email terverifikasi' : 'Email belum terverifikasi' }}
                     </span>
@@ -446,7 +448,7 @@
                   <button
                     type="button"
                     @click="handleViewStore(entry.profile.slug_toko || entry.profile.id)"
-                    class="min-h-11 w-full rounded-xl bg-[#065F46] px-4 text-sm font-bold text-white hover:bg-[#064E3B] transition"
+                    class="min-h-11 w-full rounded-xl bg-[#065F46] px-4 text-sm font-bold text-white hover:bg-[#044E3B] transition"
                   >
                     Lihat Toko & QR
                   </button>
@@ -461,7 +463,7 @@
                 <button
                   type="button"
                   @click="resetFilters"
-                  class="px-4 py-2 bg-[#065F46] hover:bg-[#064E3B] text-white text-xs font-bold rounded-xl transition min-h-[44px]"
+                  class="px-4 py-2 bg-[#065F46] hover:bg-[#044E3B] text-white text-xs font-bold rounded-xl transition min-h-[44px]"
                 >
                   Reset Filter Katalog
                 </button>
@@ -551,7 +553,7 @@
       <button
         type="button"
         @click="promptInstall"
-        class="min-h-[44px] rounded-lg bg-[#065F46] px-3.5 text-xs font-bold text-white hover:bg-[#064E3B]"
+        class="min-h-[44px] rounded-lg bg-[#065F46] px-3.5 text-xs font-bold text-white hover:bg-[#044E3B]"
       >
         Pasang
       </button>
@@ -570,7 +572,7 @@
     <!-- Konfirmasi Hapus Produk Etalase -->
     <div
       v-if="pendingDeleteProduct"
-      class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-3 backdrop-blur-[1px] sm:p-4"
+      class="fixed inset-0 z-50 flex items-center justify-center bg-[#0F2A24]/40 p-3 sm:p-4"
       role="alertdialog"
       aria-modal="true"
       @click.self="pendingDeleteProduct = null"
@@ -580,7 +582,7 @@
         <p class="text-sm text-slate-600">{{ pendingDeleteProduct.judul_produk }}</p></div>
         <footer class="flex shrink-0 justify-end gap-2 border-t border-slate-200 bg-slate-50/70 px-4 py-3 sm:px-5">
           <button type="button" @click="pendingDeleteProduct = null" class="min-h-[44px] min-w-[44px] rounded-lg bg-slate-100 px-3 text-sm font-bold text-slate-700">Batal</button>
-          <button type="button" @click="confirmDeleteProduct" class="min-h-[44px] rounded-lg bg-[#B91C1C] px-3 text-sm font-bold text-white">Hapus Produk</button>
+          <button type="button" @click="confirmDeleteProduct" class="min-h-[44px] rounded-lg bg-[#B42318] px-3 text-sm font-bold text-white">Hapus Produk</button>
         </footer>
       </div>
     </div>

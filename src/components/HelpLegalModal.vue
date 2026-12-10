@@ -1,5 +1,5 @@
 <template>
-  <div v-if="isOpen" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-3 backdrop-blur-[1px] sm:p-4" @click.self="$emit('close')">
+  <div v-if="isOpen" class="fixed inset-0 z-50 flex items-center justify-center bg-[#0F2A24]/40 p-3 sm:p-4" @click.self="$emit('close')">
     <div
       class="flex max-h-[88dvh] w-full max-w-lg flex-col overflow-hidden rounded-2xl border border-[#D7E0DD] bg-white shadow-xl"
     >
@@ -9,7 +9,7 @@
           <h2 class="text-base sm:text-lg font-black text-slate-900">
             Syarat Penggunaan & Panduan Keamanan
           </h2>
-          <p class="text-[11px] text-slate-500 font-medium">
+          <p class="text-xs text-slate-500 font-medium">
             Pedoman keselamatan, barang terlarang, dan batasan tanggung jawab
           </p>
         </div>
@@ -32,10 +32,10 @@
           <div class="flex items-center gap-1.5 text-red-950 font-black text-sm">
             <span>Daftar Barang Terlarang (Dilarang Keras Diposting)</span>
           </div>
-          <p class="text-red-900 text-[11px]">
+          <p class="text-red-900 text-xs">
             Platform TemuUsaha secara tegas melarang posting dan transaksi barang berbahaya berikut:
           </p>
-          <ul class="list-disc list-inside space-y-1 text-red-900 text-[11px] pl-1 font-semibold">
+          <ul class="list-disc list-inside space-y-1 text-red-900 text-xs pl-1 font-semibold">
             <li><strong>Bahan Kimia Berbahaya / Medis:</strong> Oli bekas, aki, bahan kimia industri beracun, dan jarum medis.</li>
             <li><strong>Elektronik & Baterai:</strong> Baterai lithium, PCB elektronik bekas rusak.</li>
             <li><strong>Obat-obatan & Farmasi:</strong> Obat kedaluwarsa, kosmetik kimia berbahaya.</li>
@@ -49,7 +49,7 @@
           <div class="flex items-center gap-1.5 text-amber-950 font-black text-sm">
             <span>Batasan Tanggung Jawab Platform</span>
           </div>
-          <ul class="list-disc list-inside space-y-1 text-amber-900 text-[11px] pl-1">
+          <ul class="list-disc list-inside space-y-1 text-amber-900 text-xs pl-1">
             <li>Platform hanya mempertemukan pengguna dan tidak memeriksa fisik barang.</li>
             <li>Platform tidak menjamin mutu/kualitas pasokan dan tidak memfasilitasi pertemuan.</li>
             <li>Pengambilan barang dilakukan mandiri oleh pencari pasokan atas kesepakatan bersama via chat atau WhatsApp.</li>
@@ -62,7 +62,7 @@
           <div class="flex items-center gap-1.5 text-slate-900 font-black text-sm">
             <span>Panduan Keselamatan Serah Terima Pasokan</span>
           </div>
-          <ul class="list-disc list-inside space-y-1 text-slate-600 text-[11px] pl-1">
+          <ul class="list-disc list-inside space-y-1 text-slate-600 text-xs pl-1">
             <li>Bertemu di tempat terang pada siang hari.</li>
             <li>Bawa rekan saat mengambil barang dalam jumlah atau volume besar.</li>
             <li>Ambil sampel kecil terlebih dahulu untuk menguji kesesuaian bahan baku.</li>
@@ -75,14 +75,14 @@
           <div class="flex items-center gap-1.5 text-emerald-950 font-black text-sm">
             <span>Privasi Lokasi (UU Perlindungan Data Pribadi)</span>
           </div>
-          <p class="text-emerald-900 text-[11px] leading-relaxed">
+          <p class="text-emerald-900 text-xs leading-relaxed">
             Lokasi yang terlihat oleh orang lain hanya perkiraan. Alamat dan posisi tepat Anda tidak ditampilkan kepada publik.
           </p>
         </div>
 
         <button
           @click="$emit('close')"
-          class="w-full min-h-[44px] py-3 bg-[#065F46] hover:bg-[#064E3B] text-white font-extrabold text-xs rounded-xl transition"
+          class="w-full min-h-[44px] py-3 bg-[#065F46] hover:bg-[#044E3B] text-white font-extrabold text-xs rounded-xl transition"
         >
           Saya Mengerti & Setuju dengan Aturan Platform
         </button>

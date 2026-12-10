@@ -1,5 +1,5 @@
 <template>
-  <div class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-3 backdrop-blur-[1px] sm:p-4" @click.self="emit('close')">
+  <div class="fixed inset-0 z-50 flex items-center justify-center bg-[#0F2A24]/40 p-3 sm:p-4" @click.self="emit('close')">
     <div
       class="flex max-h-[88dvh] w-full max-w-lg flex-col overflow-hidden rounded-2xl border border-[#D7E0DD] bg-white shadow-xl"
     >
@@ -9,7 +9,7 @@
           <h2 class="text-base sm:text-lg font-black text-slate-900">
             Konfirmasi Serah Terima
           </h2>
-          <p class="text-[11px] text-slate-600 font-medium">
+          <p class="text-xs text-slate-600 font-medium">
             Status: <span class="uppercase font-bold text-brand-700">{{ deal.status }}</span>
           </p>
         </div>
@@ -35,11 +35,11 @@
           </div>
           <div class="grid grid-cols-2 gap-2 pt-2 border-t border-slate-200 text-xs">
             <div>
-              <span class="text-slate-400 block text-[10px]">Pemasok:</span>
+              <span class="text-slate-400 block text-xs">Pemasok:</span>
               <strong class="text-slate-800">{{ deal.pemasok_nama }}</strong>
             </div>
             <div>
-              <span class="text-slate-400 block text-[10px]">Pencari:</span>
+              <span class="text-slate-400 block text-xs">Pencari:</span>
               <strong class="text-slate-800">{{ deal.pencari_nama }}</strong>
             </div>
           </div>
@@ -61,7 +61,7 @@
             />
             <span class="text-xs font-extrabold text-slate-700">{{ deal.satuan || 'kg' }}</span>
           </div>
-          <p class="text-[11px] text-slate-600 leading-relaxed">
+          <p class="text-xs text-slate-600 leading-relaxed">
             Kedua pihak saling mengonfirmasi jumlah akhir. Setelah selesai, jumlah bahan yang tersedia akan diperbarui dan transaksi tercatat.
           </p>
         </div>
@@ -70,7 +70,7 @@
         <div v-if="deal.status === 'berjalan' || deal.status === 'menunggu_otomatis'" class="space-y-2 pt-1">
           <button
             @click="handleConfirm"
-            class="w-full min-h-[44px] py-3 px-4 bg-[#065F46] hover:bg-[#064E3B] text-white font-bold text-xs sm:text-sm rounded-xl transition flex items-center justify-center gap-2"
+            class="w-full min-h-[44px] py-3 px-4 bg-[#065F46] hover:bg-[#044E3B] text-white font-bold text-xs sm:text-sm rounded-xl transition flex items-center justify-center gap-2"
           >
             <span>Konfirmasi Transaksi Selesai</span>
           </button>
@@ -79,7 +79,7 @@
           <div class="pt-3 border-t border-slate-100 flex items-center justify-between gap-2">
             <button
               @click="isDisputeFormOpen = !isDisputeFormOpen"
-              class="min-h-[44px] text-xs text-[#B91C1C] font-bold hover:underline"
+              class="min-h-[44px] text-xs text-[#B42318] font-bold hover:underline"
             >
               Ajukan Aduan Transaksi
             </button>
@@ -95,7 +95,7 @@
             <p>Batalkan transaksi ini? Stok postingan tidak akan berubah.</p>
             <div class="mt-2 flex justify-end gap-2">
               <button type="button" @click="showCancelConfirm = false" class="min-h-[44px] rounded-lg bg-white px-3 py-2 font-bold">Kembali</button>
-              <button type="button" @click="handleCancel" class="min-h-[44px] rounded-lg bg-[#B91C1C] px-3 py-2 font-bold text-white">Ya, Batalkan</button>
+              <button type="button" @click="handleCancel" class="min-h-[44px] rounded-lg bg-[#B42318] px-3 py-2 font-bold text-white">Ya, Batalkan</button>
             </div>
           </div>
 
@@ -110,7 +110,7 @@
             ></textarea>
             <button
               @click="handleDispute"
-              class="w-full py-2 bg-red-600 text-white font-bold text-xs rounded-xl shadow transition"
+              class="w-full py-2 bg-white border border-[#B42318] text-[#B42318] hover:bg-rose-50 font-bold text-xs rounded-xl transition"
             >
               Kirim Aduan ke Admin
             </button>

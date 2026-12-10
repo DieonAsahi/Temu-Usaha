@@ -3544,7 +3544,7 @@ export function useWasteApp() {
         ? 'Gratis'
         : listing.jenis_harga === 'barter'
         ? `Barter (${listing.keterangan_barter || ''})`
-        : `Rp ${listing.nominal_harga.toLocaleString('id-ID')}/${listing.satuan}`;
+        : `Rp${listing.nominal_harga.toLocaleString('id-ID')}/${listing.satuan}`;
 
     const text = `Halo *${listing.nama_tampilan}*, saya tertarik memesan pasokan di TemuUsaha:
 *${listing.judul}*

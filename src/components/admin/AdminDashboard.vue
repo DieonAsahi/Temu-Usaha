@@ -1,5 +1,5 @@
 <template>
-  <div class="space-y-4 max-w-7xl mx-auto">
+  <div class="space-y-4 max-w-content mx-auto">
     <!-- A1: Gerbang Akses Khusus /admin (Tampil jika belum login sebagai Admin) -->
     <div
       v-if="!isAdmin"
@@ -19,7 +19,7 @@
         <button
           type="button"
           @click="$emit('navigate-login')"
-          class="min-h-[44px] w-full py-2.5 px-4 bg-[#065F46] hover:bg-[#064E3B] text-white font-bold text-xs rounded-xl transition"
+          class="min-h-[44px] w-full py-2.5 px-4 bg-[#065F46] hover:bg-[#044E3B] text-white font-bold text-xs rounded-xl transition"
         >
           Masuk ke Halaman Login
         </button>
@@ -79,39 +79,39 @@
       <!-- 1. STATISTIK RINGKAS PLATFORM (A2) -->
       <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
         <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm">
-          <div class="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Pasokan Usaha</div>
+          <div class="text-xs font-bold text-slate-500 uppercase tracking-wider">Pasokan Usaha</div>
           <div class="text-2xl font-black text-slate-900 mt-0.5">{{ impactMetrics.total_postingan_aktif }}</div>
-          <span class="text-[10px] text-emerald-800 font-bold">Postingan Aktif</span>
+          <span class="text-xs text-emerald-800 font-bold">Postingan Aktif</span>
         </div>
 
         <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm">
-          <div class="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Antrean Laporan</div>
+          <div class="text-xs font-bold text-slate-500 uppercase tracking-wider">Antrean Laporan</div>
           <div class="text-2xl font-black text-red-600 mt-0.5">{{ adminReportsQueue.length }}</div>
-          <span class="text-[10px] text-red-700 font-bold">Wajib Foto Bukti</span>
+          <span class="text-xs text-red-700 font-bold">Wajib Foto Bukti</span>
         </div>
 
         <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm">
-          <div class="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Transaksi Selesai</div>
+          <div class="text-xs font-bold text-slate-500 uppercase tracking-wider">Transaksi Selesai</div>
           <div class="text-2xl font-black text-emerald-600 mt-0.5">{{ impactMetrics.total_transaksi_selesai }}</div>
-          <span class="text-[10px] text-emerald-800 font-bold">Konfirmasi 2 Pihak</span>
+          <span class="text-xs text-emerald-800 font-bold">Konfirmasi 2 Pihak</span>
         </div>
 
         <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm">
-          <div class="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Bahan Dialihkan</div>
+          <div class="text-xs font-bold text-slate-500 uppercase tracking-wider">Bahan Dialihkan</div>
           <div class="text-2xl font-black text-brand-700 mt-0.5">{{ impactMetrics.total_kg_dialihkan.toLocaleString('id-ID') }} kg</div>
-          <span class="text-[10px] text-slate-500 font-bold">Efisiensi Sumberdaya</span>
+          <span class="text-xs text-slate-500 font-bold">Efisiensi Sumberdaya</span>
         </div>
 
         <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm">
-          <div class="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Produk</div>
+          <div class="text-xs font-bold text-slate-500 uppercase tracking-wider">Produk</div>
           <div class="text-2xl font-black text-slate-900 mt-0.5">{{ showcaseProducts.length }}</div>
-          <span class="text-[10px] text-slate-600 font-bold">Produk UMKM Aktif</span>
+          <span class="text-xs text-slate-600 font-bold">Produk UMKM Aktif</span>
         </div>
 
         <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm">
-          <div class="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Patungan Angkut</div>
+          <div class="text-xs font-bold text-slate-500 uppercase tracking-wider">Patungan Angkut</div>
           <div class="text-2xl font-black text-slate-900 mt-0.5">{{ groupPickups.length }}</div>
-          <span class="text-[10px] text-slate-600 font-bold">Kloter Terbuka</span>
+          <span class="text-xs text-slate-600 font-bold">Kloter Terbuka</span>
         </div>
       </div>
 
@@ -124,7 +124,7 @@
           :class="[
             'px-3.5 py-2 rounded-xl text-xs font-bold transition flex items-center gap-1.5',
             activeAdminTab === tab.id
-              ? 'bg-slate-900 text-white shadow-sm'
+              ? 'bg-mint-tint text-brand font-semibold'
               : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
           ]"
         >
@@ -132,8 +132,8 @@
           <span
             v-if="tab.badge !== undefined && tab.badge > 0"
             :class="[
-              'px-1.5 py-0.2 rounded-full text-[10px] font-black',
-              activeAdminTab === tab.id ? 'bg-red-500 text-white' : 'bg-red-100 text-red-800'
+              'px-1.5 py-0.2 rounded-full text-xs font-black',
+              'bg-brand text-white'
             ]"
           >
             {{ tab.badge }}
@@ -161,7 +161,7 @@
             class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm space-y-3"
           >
             <div class="flex flex-wrap items-center justify-between gap-2">
-              <span class="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase bg-red-100 text-red-800">
+              <span class="px-2.5 py-0.5 rounded-full text-xs font-black uppercase bg-red-100 text-red-800">
                 Laporan Target: {{ rep.target_type }}
               </span>
               <span class="text-xs text-slate-400 font-medium">
@@ -188,7 +188,7 @@
 
               <!-- Foto Bukti Wajib (A3) -->
               <div class="space-y-1">
-                <label class="text-[11px] font-bold text-slate-500 uppercase">Foto Bukti Fisik Pelapor:</label>
+                <label class="text-xs font-bold text-slate-500 uppercase">Foto Bukti Fisik Pelapor:</label>
                 <div class="w-full h-36 rounded-xl overflow-hidden bg-slate-100 border border-slate-200">
                   <img :src="rep.foto_bukti" class="w-full h-full object-cover" />
                 </div>
@@ -207,7 +207,7 @@
               <div class="flex items-center gap-2">
                 <button
                   @click="handleResolveReport(rep.id, 'selesai', rep.terlapor_id)"
-                  class="px-3 py-1.5 bg-red-600 hover:bg-red-700 active:scale-95 text-white rounded-xl text-xs font-bold transition"
+                  class="px-3 py-1.5 bg-white border border-[#B42318] text-[#B42318] hover:bg-rose-50 rounded-xl text-xs font-bold transition"
                 >
                   Sanksi & Selesaikan
                 </button>
@@ -244,7 +244,7 @@
               <div class="flex items-center gap-2">
                 <span
                   :class="[
-                    'px-2 py-0.2 rounded font-black uppercase text-[10px]',
+                    'px-2 py-0.2 rounded font-black uppercase text-xs',
                     item.status === 'aktif' ? 'bg-emerald-100 text-emerald-800' : 'bg-red-100 text-red-800'
                   ]"
                 >
@@ -302,12 +302,12 @@
             <div>
               <div class="flex items-center gap-2">
                 <span class="font-extrabold text-slate-900 text-sm">{{ cat.nama }}</span>
-                <span class="px-2 py-0.2 rounded-md bg-slate-100 text-slate-700 text-[10px] font-bold">
+                <span class="px-2 py-0.2 rounded-md bg-slate-100 text-slate-700 text-xs font-bold">
                   {{ cat.kelompok }}
                 </span>
                 <span
                   :class="[
-                    'px-2 py-0.2 rounded-md text-[10px] font-black',
+                    'px-2 py-0.2 rounded-md text-xs font-black',
                     cat.boleh_diposting ? 'bg-emerald-100 text-emerald-800' : 'bg-red-100 text-red-800'
                   ]"
                 >
@@ -358,10 +358,10 @@
           >
             <div class="flex items-center justify-between">
               <h4 class="font-extrabold text-slate-900 text-sm">{{ art.judul }}</h4>
-              <span class="text-slate-400 text-[11px]">Wajib bersumber</span>
+              <span class="text-slate-400 text-xs">Wajib bersumber</span>
             </div>
             <p class="text-slate-600">{{ art.ringkasan }}</p>
-            <div class="pt-1 text-[11px] text-slate-500">
+            <div class="pt-1 text-xs text-slate-500">
               Sumber: <strong class="text-slate-800">{{ art.sumber }}</strong>
             </div>
           </div>
@@ -394,11 +394,11 @@
               />
               <div class="space-y-0.5 min-w-0">
                 <p class="font-extrabold text-slate-900 text-sm truncate">{{ prod.judul_produk }}</p>
-                <p class="text-slate-500 text-[11px]">
+                <p class="text-slate-500 text-xs">
                   Kategori: <strong>{{ prod.kategori_kreatif }}</strong> • Bahan: {{ prod.bahan_dasar || 'Tidak dicantumkan' }}
                 </p>
                 <p class="text-emerald-700 font-bold">
-                  Rp {{ (prod.harga || 0).toLocaleString('id-ID') }} / {{ prod.satuan_jual }} • Pemilik: {{ prod.owner_toko || prod.owner_nama }}
+                  Rp{{ (prod.harga || 0).toLocaleString('id-ID') }} / {{ prod.satuan_jual }} • Pemilik: {{ prod.owner_toko || prod.owner_nama }}
                 </p>
               </div>
             </div>
@@ -406,7 +406,7 @@
             <div class="flex items-center gap-2 shrink-0 self-end sm:self-center">
               <span
                 :class="[
-                  'text-[10px] font-bold px-2 py-0.5 rounded-full uppercase',
+                  'text-xs font-bold px-2 py-0.5 rounded-full uppercase',
                   prod.status === 'aktif' ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-600'
                 ]"
               >
@@ -452,14 +452,14 @@
           >
             <div class="flex items-center justify-between">
               <span class="font-extrabold text-slate-900 text-sm">{{ pk.judul_kloter }}</span>
-              <span class="bg-emerald-100 text-emerald-800 text-[10px] font-bold px-2 py-0.5 rounded-full uppercase">
+              <span class="bg-emerald-100 text-emerald-800 text-xs font-bold px-2 py-0.5 rounded-full uppercase">
                 {{ pk.status }}
               </span>
             </div>
             <p class="text-slate-600">
               Bahan: <strong>{{ pk.listing_judul }}</strong> • Area Kumpul: {{ pk.area_kumpul }}
             </p>
-            <div class="flex items-center justify-between text-[11px] text-slate-500 pt-1 border-t border-slate-100">
+            <div class="flex items-center justify-between text-xs text-slate-500 pt-1 border-t border-slate-100">
               <span>Kuota: {{ pk.volume_terkumpul }} / {{ pk.target_volume }} {{ pk.satuan }}</span>
               <span>Inisiator: {{ pk.creator_nama }} • Rencana: {{ pk.tanggal_rencana }}</span>
             </div>
@@ -507,7 +507,7 @@
             :key="act.id"
             class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm space-y-1 text-xs"
           >
-            <div class="flex items-center justify-between text-slate-400 text-[11px]">
+            <div class="flex items-center justify-between text-slate-400 text-xs">
               <span class="font-black text-emerald-900 uppercase">{{ act.aksi }}</span>
               <span>{{ act.waktu }}</span>
             </div>
@@ -521,7 +521,7 @@
         </div>
       </div>
     </div>
-    <div v-if="pendingDelete" class="fixed inset-0 z-[120] flex items-center justify-center bg-slate-950/60 p-4" role="alertdialog" aria-modal="true" @click.self="pendingDelete = null">
+    <div v-if="pendingDelete" class="fixed inset-0 z-[120] flex items-center justify-center bg-[#0F2A24]/40 p-4" role="alertdialog" aria-modal="true" @click.self="pendingDelete = null">
       <div class="w-full max-w-md space-y-3 rounded-2xl bg-white p-5 shadow-2xl">
         <h2 class="font-bold text-slate-900">Hapus {{ pendingDelete.type === 'listing' ? 'listing' : 'produk' }}?</h2>
         <p class="text-sm text-slate-600">{{ pendingDelete.title }}</p>
@@ -531,7 +531,7 @@
         </label>
         <div class="flex justify-end gap-2">
           <button type="button" @click="pendingDelete = null" class="rounded-lg bg-slate-100 px-3 py-2 text-sm font-bold">Batal</button>
-          <button type="button" @click="performPendingDelete" class="rounded-lg bg-rose-700 px-3 py-2 text-sm font-bold text-white">Hapus</button>
+          <button type="button" @click="performPendingDelete" class="rounded-lg bg-white border border-[#B42318] text-[#B42318] hover:bg-rose-50 px-3 py-2 text-sm font-bold">Hapus</button>
         </div>
       </div>
     </div>

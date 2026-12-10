@@ -12,7 +12,7 @@
     <section class="grid grid-cols-2 gap-3 lg:grid-cols-4">
       <article v-for="metric in metrics" :key="metric.label" class="rounded-2xl border border-[#D7E0DD] bg-white p-4 shadow-sm">
         <p class="text-xs text-slate-600">{{ metric.label }}</p>
-        <p class="mt-1 break-words text-base font-bold text-slate-900 sm:text-lg">Rp {{ money(metric.value) }}</p>
+        <p class="mt-1 break-words text-base font-bold text-slate-900 sm:text-lg">Rp{{ money(metric.value) }}</p>
       </article>
     </section>
 
@@ -23,7 +23,7 @@
           <p class="text-xs text-slate-600">Hitung saran harga jual berdasarkan HPP per unit dan target untung Anda.</p>
         </div>
         <span class="rounded-full bg-emerald-50 border border-emerald-200 px-3 py-1 text-xs font-bold text-emerald-900">
-          HPP: Rp {{ money(cashbookSummary.hppPerUnit) }} / unit
+          HPP: Rp{{ money(cashbookSummary.hppPerUnit) }} / unit
         </span>
       </div>
       <div v-if="cashbookSummary.hppPerUnit > 0" class="grid gap-3 md:grid-cols-2 items-center">
@@ -38,7 +38,7 @@
                 'min-h-[44px] min-w-[44px] rounded-xl px-3.5 text-xs font-bold transition',
                 targetMarginPct === preset
                   ? 'bg-[#065F46] text-white'
-                  : 'border border-slate-300 bg-slate-50 text-slate-800 hover:bg-slate-100'
+                  : 'border border-slate-300 bg-white text-slate-800 hover:bg-slate-100'
               ]"
             >
               Untung {{ preset }}%
@@ -59,11 +59,11 @@
         <div class="grid grid-cols-2 gap-3">
           <div class="rounded-xl border border-emerald-200 bg-emerald-50 p-3">
             <p class="text-xs font-semibold text-emerald-900">Saran Harga Jual / Unit</p>
-            <p class="mt-1 text-base sm:text-lg font-extrabold text-emerald-950">Rp {{ money(suggestedSellPrice) }}</p>
+            <p class="mt-1 text-base sm:text-lg font-extrabold text-emerald-950">Rp{{ money(suggestedSellPrice) }}</p>
           </div>
           <div class="rounded-xl border border-slate-200 bg-slate-50 p-3">
             <p class="text-xs font-semibold text-slate-600">Estimasi Untung / Unit</p>
-            <p class="mt-1 text-base sm:text-lg font-extrabold text-slate-900">Rp {{ money(estimatedProfitPerUnit) }}</p>
+            <p class="mt-1 text-base sm:text-lg font-extrabold text-slate-900">Rp{{ money(estimatedProfitPerUnit) }}</p>
           </div>
         </div>
       </div>
@@ -95,7 +95,7 @@
       <label class="text-xs font-semibold text-slate-700">Tanggal
         <input v-model="form.entry_date" required type="date" class="mt-1 min-h-11 w-full rounded-xl border border-slate-300 px-3 text-sm">
       </label>
-      <button :disabled="isSaving" class="min-h-11 rounded-xl bg-[#065F46] px-4 text-sm font-bold text-white hover:bg-[#064E3B] disabled:opacity-50 lg:col-span-6">
+      <button :disabled="isSaving" class="min-h-11 rounded-xl bg-[#065F46] px-4 text-sm font-bold text-white hover:bg-[#044E3B] disabled:opacity-50 lg:col-span-6">
         {{ isSaving ? 'Menyimpan...' : 'Simpan Transaksi' }}
       </button>
     </form>
@@ -130,7 +130,7 @@
             <p class="text-xs text-slate-500">{{ dateText(entry.entry_date) }} · {{ entry.entry_type }}<span v-if="entry.units_produced > 0"> · {{ entry.units_produced }} unit</span></p>
           </div>
           <div class="flex flex-wrap items-center gap-2">
-            <strong :class="entry.entry_type === 'pemasukan' ? 'text-emerald-800' : 'text-slate-800'">Rp {{ money(entry.amount) }}</strong>
+            <strong :class="entry.entry_type === 'pemasukan' ? 'text-emerald-800' : 'text-slate-800'">Rp{{ money(entry.amount) }}</strong>
             <button v-if="user" type="button" @click="startEdit(entry)" class="min-h-[44px] min-w-[44px] rounded-lg border border-slate-300 px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50">Edit</button>
             <button v-if="user" type="button" :aria-label="`Hapus catatan ${entry.title}`" @click="removeEntry(entry.id)" class="min-h-[44px] min-w-[44px] rounded-lg border border-slate-300 px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50">Hapus</button>
           </div>
@@ -138,7 +138,7 @@
       </div>
       <p v-else class="p-8 text-center text-sm text-slate-600">{{ isLoading ? 'Memuat catatan...' : 'Belum ada transaksi. Tambahkan pemasukan atau pengeluaran pertama Anda.' }}</p>
     </section>
-    <div v-if="editingEntry" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-3 backdrop-blur-[1px] sm:p-4" @click.self="editingEntry = null">
+    <div v-if="editingEntry" class="fixed inset-0 z-50 flex items-center justify-center bg-[#0F2A24]/40 p-3 sm:p-4" @click.self="editingEntry = null">
       <form role="dialog" aria-modal="true" aria-labelledby="cashbook-edit-title" class="flex max-h-[88dvh] w-full max-w-lg flex-col overflow-hidden rounded-2xl border border-[#D7E0DD] bg-white shadow-xl" @submit.prevent="saveEdit">
         <div class="flex shrink-0 items-center justify-between gap-2 border-b border-slate-200 px-4 py-3.5 sm:px-5">
           <h2 id="cashbook-edit-title" class="text-lg font-extrabold text-slate-900">Ubah transaksi</h2>

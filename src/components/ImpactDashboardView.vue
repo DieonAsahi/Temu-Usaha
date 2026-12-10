@@ -6,9 +6,9 @@
       <p class="mt-1.5 max-w-2xl text-sm text-slate-600">Pantau pertumbuhan jejaring, katalog, dan pesanan bersama antar pelaku usaha.</p>
       <div class="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <article v-for="metric in metrics" :key="metric.label" class="rounded-xl border border-[#D7E0DD] bg-[#F7FAF9] p-3.5">
-          <p class="text-[11px] font-semibold uppercase tracking-wide text-slate-600">{{ metric.label }}</p>
+          <p class="text-xs font-semibold uppercase tracking-wide text-slate-600">{{ metric.label }}</p>
           <p class="mt-1 text-xl font-bold text-slate-900">{{ metric.value }}</p>
-          <p class="mt-1 text-[11px] text-slate-600">{{ metric.help }}</p>
+          <p class="mt-1 text-xs text-slate-600">{{ metric.help }}</p>
         </article>
       </div>
     </section>

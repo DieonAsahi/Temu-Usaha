@@ -10,7 +10,7 @@
       />
       <!-- Kategori Kreatif Badge -->
       <span
-        class="absolute top-2 left-2 bg-white/95 text-slate-800 border border-slate-200 text-[11px] font-bold px-2.5 py-1 rounded-full"
+        class="absolute top-2 left-2 bg-white/95 text-slate-800 border border-slate-200 text-xs font-bold px-2.5 py-1 rounded-full"
       >
         {{ product.kategori_kreatif }}
       </span>
@@ -18,7 +18,7 @@
       <!-- Status Habis jika ada -->
       <span
         v-if="product.status === 'habis'"
-        class="absolute top-2 right-2 bg-rose-600/90 text-white text-[11px] font-bold px-2.5 py-1 rounded-full shadow-sm"
+        class="absolute top-2 right-2 bg-white/95 border border-line text-ink-2 text-xs font-medium px-2.5 py-1 rounded-full"
       >
         Stok Habis
       </span>
@@ -31,7 +31,7 @@
         <div v-if="product.recommendation_badge" class="flex flex-wrap gap-1.5">
           <span
             :class="[
-              'inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-bold',
+              'inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-bold',
               product.recommendation_badge === 'Sering Dibeli'
                 ? 'border-emerald-300 bg-emerald-50 text-emerald-900'
                 : product.recommendation_badge === 'Sesuai Pencarian'
@@ -73,11 +73,11 @@
           <div>
             <span class="text-xs text-slate-600">Harga: </span>
             <span class="text-base font-extrabold text-emerald-800 font-heading">
-              Rp {{ (product.harga || 0).toLocaleString('id-ID') }}
+              Rp{{ (product.harga || 0).toLocaleString('id-ID') }}
             </span>
             <span class="text-xs font-medium text-slate-600"> / {{ product.satuan_jual }}</span>
           </div>
-          <span class="text-[11px] text-slate-600 bg-slate-100 px-2 py-0.5 rounded-md">
+          <span class="text-xs text-slate-600 bg-slate-100 px-2 py-0.5 rounded-md">
             Min. {{ product.min_order }} {{ product.satuan_jual }}
           </span>
         </div>
@@ -92,7 +92,7 @@
             >
               {{ product.owner_toko || product.owner_nama }}
             </button>
-            <p class="text-[11px] text-slate-600 flex items-center gap-1">
+            <p class="text-xs text-slate-600 flex items-center gap-1">
               <span>{{ product.owner_transaksi_selesai || 0 }} transaksi selesai</span>
             </p>
           </div>
@@ -101,7 +101,7 @@
             v-if="product.owner_slug"
             type="button"
             @click="$emit('view-store', product.owner_slug)"
-            class="text-[11px] font-bold text-emerald-800 hover:text-emerald-900 underline shrink-0 min-h-[44px] min-w-[44px] px-2 flex items-center justify-center"
+            class="text-xs font-bold text-emerald-800 hover:text-emerald-900 underline shrink-0 min-h-[44px] min-w-[44px] px-2 flex items-center justify-center"
           >
             Katalog
           </button>
@@ -129,17 +129,17 @@
         <button
           type="button"
           @click="$emit('contact-product', product)"
-          class="w-full bg-[#065F46] hover:bg-[#064E3B] text-white font-bold text-sm py-2.5 px-4 rounded-xl min-h-[44px] flex items-center justify-center gap-2 transition"
+          class="w-full bg-[#065F46] hover:bg-[#044E3B] text-white font-bold text-sm py-2.5 px-4 rounded-xl min-h-[44px] flex items-center justify-center gap-2 transition"
         >
           <span>Hubungi Penjual</span>
         </button>
 
-        <div class="flex items-center justify-between text-[11px] text-slate-600 px-1">
+        <div class="flex items-center justify-between text-xs text-slate-600 px-1">
           <span>Hubungi penjual lewat chat aplikasi</span>
           <button
             type="button"
             @click="$emit('report', product)"
-            class="min-h-[44px] px-2 hover:text-[#B91C1C] transition font-semibold"
+            class="min-h-[44px] px-2 hover:text-[#B42318] transition font-semibold"
           >
             Laporkan
           </button>

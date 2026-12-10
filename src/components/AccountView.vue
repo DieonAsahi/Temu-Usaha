@@ -12,7 +12,7 @@
               <h2 class="text-base sm:text-lg font-black text-slate-900 leading-tight">
                 {{ currentUser?.nama_tampilan }}
               </h2>
-              <span class="px-2 py-0.5 rounded-full text-[10px] font-black uppercase bg-emerald-100 text-emerald-800">
+              <span class="px-2 py-0.5 rounded-full text-xs font-black uppercase bg-emerald-100 text-emerald-800">
                 {{ currentUser?.peran_sistem }}
               </span>
             </div>
@@ -36,7 +36,7 @@
           <button
             type="button"
             @click="handleLogout"
-            class="min-h-[44px] px-3.5 py-2 bg-white hover:bg-rose-50 text-[#B91C1C] border border-rose-200 font-bold text-xs rounded-xl transition"
+            class="min-h-[44px] px-3.5 py-2 bg-white hover:bg-rose-50 text-[#B42318] border border-rose-200 font-bold text-xs rounded-xl transition"
           >
             Keluar
           </button>
@@ -46,21 +46,21 @@
       <!-- Tanda Kepercayaan & Dampak Pribadi -->
       <div class="grid grid-cols-2 sm:grid-cols-3 gap-2.5 pt-3 border-t border-slate-100 text-xs">
         <div class="p-3 bg-slate-50 rounded-xl border border-slate-200">
-          <span class="text-slate-600 block text-[10px] font-bold uppercase">Transaksi Selesai</span>
+          <span class="text-slate-600 block text-xs font-bold uppercase">Transaksi Selesai</span>
           <span class="text-base font-black text-emerald-700 mt-0.5 block">
             {{ currentUser?.jumlah_transaksi_selesai || 0 }} Transaksi
           </span>
         </div>
 
         <div class="p-3 bg-slate-50 rounded-xl border border-slate-200">
-          <span class="text-slate-600 block text-[10px] font-bold uppercase">Kolaborasi Usaha</span>
+          <span class="text-slate-600 block text-xs font-bold uppercase">Kolaborasi Usaha</span>
           <span class="text-base font-black text-brand-700 mt-0.5 block">
             {{ myPersonalImpact.total_kg }} kg
           </span>
         </div>
 
         <div class="p-3 bg-slate-50 rounded-xl border border-slate-200 col-span-2 sm:col-span-1">
-          <span class="text-slate-600 block text-[10px] font-bold uppercase">Bergabung Sejak</span>
+          <span class="text-slate-600 block text-xs font-bold uppercase">Bergabung Sejak</span>
           <span class="text-xs font-bold text-slate-700 mt-0.5 block">
             {{ formatDate(currentUser?.dibuat_pada) }}
           </span>
@@ -93,13 +93,13 @@
         >
           <div class="flex items-center justify-between text-xs font-bold">
             <span class="text-slate-700">Alamat {{ slotNum }}</span>
-            <span v-if="getSlot(slotNum)" class="text-emerald-800 font-extrabold text-[10px]">Aktif</span>
-            <span v-else class="text-slate-600 font-normal text-[10px]">Kosong</span>
+            <span v-if="getSlot(slotNum)" class="text-emerald-800 font-extrabold text-xs">Aktif</span>
+            <span v-else class="text-slate-600 font-normal text-xs">Kosong</span>
           </div>
           <div class="font-extrabold text-slate-800 text-xs truncate">
             {{ getSlot(slotNum)?.label || 'Belum diatur' }}
           </div>
-          <div class="text-[10px] text-slate-600">
+          <div class="text-xs text-slate-600">
             {{ getSlot(slotNum) ? 'Alamat tersimpan' : 'Kelola untuk menambahkan alamat' }}
           </div>
         </div>
@@ -140,7 +140,7 @@
               <div class="flex items-center gap-1.5">
                 <span
                   :class="[
-                    'text-[10px] font-black uppercase px-2 py-0.2 rounded-md',
+                    'text-xs font-black uppercase px-2 py-0.2 rounded-md',
                     item.status === 'aktif' ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-200 text-slate-700'
                   ]"
                 >
@@ -169,7 +169,7 @@
             <button
               v-if="item.status === 'aktif'"
               @click="handleCloseListing(item.id)"
-              class="min-h-[44px] min-w-[44px] px-3 py-1 text-xs font-bold text-[#B91C1C] hover:bg-red-50 rounded-lg border border-red-200 transition"
+              class="min-h-[44px] min-w-[44px] px-3 py-1 text-xs font-bold text-[#B42318] hover:bg-red-50 rounded-lg border border-red-200 transition"
             >
               Tutup
             </button>
