@@ -101,373 +101,204 @@
         </div>
       </div>
 
-      <!-- KATALOG TERPADU (BARANG & TOKO UMKM + PERINGKAT APRIORI) -->
-      <section v-if="currentTab === 'cari'">
-        <div class="min-w-0 lg:grid lg:grid-cols-12 lg:gap-6 items-start space-y-4 lg:space-y-0">
-          <!-- Kolom Kiri Desktop: Jangkauan Bebas Jarak & Privasi -->
-          <div class="min-w-0 lg:col-span-4 lg:sticky lg:top-20 space-y-3">
-            <RadiusSelector />
-            <div v-if="radiusKm === null || radiusKm > 50" class="rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-950">
-              Pencarian lintas wilayah atau di atas 50 km dapat menambah biaya kirim. Pastikan kesepakatan biaya angkut sebelum transaksi.
+      <!-- KATALOG UMKM sesuai Figma DESAIN FIKS (8:822 hasil, 8:1285 pencarian kosong) -->
+      <section v-if="currentTab === 'cari'" class="pt-4 lg:pt-12">
+        <!-- Header + toolbar pencarian -->
+        <header>
+          <div class="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+            <div class="min-w-0">
+              <h1 class="text-[28px] font-semibold leading-9 text-ink lg:text-[40px] lg:leading-[48px]">Temukan bahan dan toko di sekitarmu</h1>
+              <p class="mt-2 max-w-[526px] text-base text-ink-2">Cari bahan baku, kemasan, dan produk UMKM. Bandingkan harga satuan dengan harga grosir.</p>
             </div>
-
-            <!-- Filter Tambahan Toko (Tampil saat mode Semua atau Toko) -->
-            <div v-if="catalogViewMode === 'toko'" class="bg-white rounded-2xl p-4 border border-[#D7E0DD] shadow-sm space-y-3">
-              <div class="text-xs font-bold uppercase tracking-wider text-slate-500">Filter Direktori Toko</div>
-              <label class="block text-xs font-bold text-slate-600">
-                Jenis usaha
-                <select v-model="storeRoleFilter" class="mt-1 min-h-10 w-full rounded-xl border border-slate-300 bg-white px-3 text-xs font-semibold text-slate-900">
-                  <option value="semua">Semua peran</option>
-                  <option value="Penghasil">Penghasil</option>
-                  <option value="Pengolah/Kreatif">Pengolah/Kreatif</option>
-                  <option value="Keduanya">Keduanya</option>
-                </select>
-              </label>
-              <label class="block text-xs font-bold text-slate-600">
-                Area / kota
-                <select v-model="storeAreaFilter" class="mt-1 min-h-10 w-full rounded-xl border border-slate-300 bg-white px-3 text-xs font-semibold text-slate-900">
-                  <option value="semua">Semua area</option>
-                  <option v-for="area in storeAreas" :key="area" :value="area">{{ area }}</option>
-                </select>
-              </label>
-            </div>
-
-            <!-- Banner Privasi Geospasial Aman -->
-            <div class="hidden lg:block bg-white rounded-2xl p-4 border border-[#D7E0DD] text-xs text-slate-600 space-y-1.5 shadow-sm">
-              <div class="font-semibold text-slate-800 flex items-center justify-between">
-                <span>Privasi Lokasi & Kontak</span>
-                <button type="button" @click="isHelpOpen = true" class="text-[#065F46] hover:underline font-semibold">Rincian</button>
-              </div>
-              <p class="text-xs leading-relaxed">
-                Lokasi tepat dan nomor WhatsApp tidak dibuka di katalog publik. Komunikasi dilakukan aman lewat ruang chat.
-              </p>
-            </div>
+            <UiTabs
+              class="shrink-0"
+              :model-value="catalogViewMode"
+              :tabs="[{ value: 'semua', label: 'Semua' }, { value: 'barang', label: 'Barang' }, { value: 'toko', label: 'Toko' }]"
+              @update:model-value="(value) => setCatalogViewMode(value as 'semua' | 'barang' | 'toko')"
+            />
           </div>
+          <div class="relative mt-6 max-w-[760px]">
+            <svg class="pointer-events-none absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-ink-3" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.5" aria-hidden="true">
+              <circle cx="11" cy="11" r="7" /><path stroke-linecap="round" d="m20 20-4-4" />
+            </svg>
+            <input
+              v-model="searchQuery"
+              type="search"
+              aria-label="Cari barang atau toko"
+              placeholder="Cari tepung, kemasan, kopi, atau nama toko"
+              class="block h-11 w-full rounded-control border border-line bg-white pl-10 pr-10 text-sm text-ink placeholder:text-ink-3 focus:border-teal focus:outline-none focus:ring-2 focus:ring-teal [&::-webkit-search-cancel-button]:hidden"
+              @keydown.enter="commitSearchSignal"
+            />
+            <button
+              v-if="searchQuery"
+              type="button"
+              aria-label="Hapus kata kunci"
+              class="absolute right-2 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full text-ink-3 hover:text-ink"
+              @click="searchQuery = ''"
+            >
+              <svg class="h-[18px] w-[18px]" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.5" aria-hidden="true">
+                <circle cx="12" cy="12" r="9" /><path stroke-linecap="round" d="m9 9 6 6M15 9l-6 6" />
+              </svg>
+            </button>
+          </div>
+        </header>
 
-          <!-- Kolom Kanan Desktop: 1 Pencarian E-Commerce + Switch Tampilan + 5 Kategori + Daftar Terurut -->
-          <div class="min-w-0 lg:col-span-8 space-y-4">
-            <div class="min-w-0 bg-white rounded-2xl p-3 sm:p-4 border border-[#D7E0DD] shadow-sm space-y-3">
-              <div class="flex flex-col items-stretch justify-between gap-2 sm:flex-row sm:items-center">
-                <div class="min-w-0">
-                  <h2 class="text-lg sm:text-xl font-semibold text-slate-900 font-heading">Katalog UMKM</h2>
-                  <p class="text-xs text-slate-600">Cari barang, pasokan usaha, dan toko UMKM terpercaya dalam satu tempat.</p>
-                </div>
-                <button
-                  type="button"
-                  @click="handleOpenQuickPostWithTab"
-                  class="min-h-[44px] w-full rounded-xl bg-[#065F46] px-3.5 py-2 text-xs font-bold text-white hover:bg-[#044E3B] transition sm:w-auto"
-                >
-                  + Pajang Barang / Pasokan
-                </button>
-              </div>
+        <div class="mt-6 grid items-start gap-6 lg:grid-cols-[270px_minmax(0,1fr)]">
+          <CatalogFilterSidebar
+            class="lg:sticky lg:top-24"
+            :categories="unifiedCategoryOptions"
+            :category="selectedUnifiedCategory"
+            :price-min="catalogPriceMin"
+            :price-max="catalogPriceMax"
+            @update:category="(value) => selectUnifiedCategory(value as 'Semua' | UnifiedCatalogCategory)"
+            @update:price-min="(value) => (catalogPriceMin = value)"
+            @update:price-max="(value) => (catalogPriceMax = value)"
+            @reset="resetFilters"
+          />
 
-              <!-- 1 Kolom Pencarian Terpadu Bergaya E-Commerce -->
-              <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 min-w-0">
-                <div class="relative flex-1">
-                  <svg class="pointer-events-none absolute left-3.5 top-3.5 h-4 w-4 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.75" aria-hidden="true">
-                    <circle cx="11" cy="11" r="7" />
-                    <path stroke-linecap="round" d="m20 20-4-4" />
-                  </svg>
-                  <input
-                    v-model="searchQuery"
-                    type="search"
-                    @keydown.enter="commitSearchSignal"
-                    placeholder="Cari barang atau toko..."
-                    class="w-full bg-slate-50 border border-slate-200 rounded-xl pl-10 pr-9 py-2 text-sm font-medium text-slate-900 outline-none focus:ring-2 focus:ring-emerald-600 focus:bg-white min-h-[44px]"
-                  />
-                  <button
-                    v-if="searchQuery"
-                    type="button"
-                    aria-label="Bersihkan pencarian"
-                    @click="searchQuery = ''"
-                    class="absolute right-2.5 top-2.5 rounded-lg p-1.5 text-slate-400 hover:text-slate-700"
-                  >
-                    <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.75" aria-hidden="true">
-                      <path stroke-linecap="round" d="m6 6 12 12M18 6 6 18" />
-                    </svg>
-                  </button>
-                </div>
-
-                <div v-if="catalogViewMode !== 'toko'" class="grid grid-cols-2 gap-2 shrink-0 sm:block">
-                  <label class="text-xs text-slate-500 font-semibold sr-only" for="catalog-sort">Urutkan</label>
-                  <select
-                    id="catalog-sort"
-                    v-model="catalogSortBy"
-                    class="w-full truncate rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 pr-7 text-xs font-bold text-slate-800 outline-none min-h-[44px] sm:w-auto sm:text-sm"
-                  >
-                    <option value="relevan">Paling Relevan</option>
-                    <option value="jarak">Terdekat</option>
-                    <option value="terbaru">Terbaru Diposting</option>
-                    <option value="termurah">Harga Termurah</option>
-                    <option value="termahal">Harga Tertinggi</option>
-                  </select>
-                  <select
-                    v-model="selectedPriceType"
-                    aria-label="Filter skema harga"
-                    class="w-full truncate rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-2 pr-7 text-xs font-bold text-slate-700 outline-none min-h-[44px] sm:hidden sm:text-sm"
-                  >
-                    <option value="semua">Semua Harga</option>
-                    <option value="uang">Dijual Uang</option>
-                    <option value="gratis">Gratis</option>
-                    <option value="barter">Barter</option>
-                  </select>
-                </div>
-              </div>
-
-              <!-- Switch Tampilan: Semua / Barang / Toko UMKM -->
-              <div class="grid grid-cols-1 gap-2 sm:flex sm:flex-wrap sm:items-center sm:justify-between">
-                <div class="grid w-full grid-cols-3 rounded-xl bg-slate-100 p-1 border border-slate-200" role="tablist" aria-label="Tampilan Katalog">
-                  <button
-                    type="button"
-                    role="tab"
-                    :aria-selected="catalogViewMode === 'semua'"
-                    @click="setCatalogViewMode('semua')"
-                    :class="[
-                      'min-w-0 px-1 sm:px-3 py-1.5 rounded-lg text-xs sm:text-sm font-bold transition min-h-[44px] truncate',
-                      catalogViewMode === 'semua'
-                        ? 'bg-white text-emerald-900 shadow-sm'
-                        : 'text-slate-600 hover:text-slate-900'
-                    ]"
-                  >
-                    Semua
-                  </button>
-                  <button
-                    type="button"
-                    role="tab"
-                    :aria-selected="catalogViewMode === 'barang'"
-                    @click="setCatalogViewMode('barang')"
-                    :class="[
-                      'px-3 py-1.5 rounded-lg text-xs font-bold transition min-h-[44px]',
-                      catalogViewMode === 'barang'
-                        ? 'bg-white text-emerald-900 shadow-sm'
-                        : 'text-slate-600 hover:text-slate-900'
-                    ]"
-                  >
-                    <span class="truncate">Barang</span>
-                  </button>
-                  <button
-                    type="button"
-                    role="tab"
-                    :aria-selected="catalogViewMode === 'toko'"
-                    @click="setCatalogViewMode('toko')"
-                    :class="[
-                      'px-3 py-1.5 rounded-lg text-xs font-bold transition min-h-[44px]',
-                      catalogViewMode === 'toko'
-                        ? 'bg-white text-emerald-900 shadow-sm'
-                        : 'text-slate-600 hover:text-slate-900'
-                    ]"
-                  >
-                    <span class="truncate">Toko UMKM</span>
-                  </button>
-                </div>
-
-                <!-- Skema Harga saat melihat Barang -->
+          <div class="min-w-0 space-y-6">
+            <!-- Toolbar hasil -->
+            <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <p class="text-sm text-ink-2" aria-live="polite">
+                <template v-if="isCatalogEmpty && searchQuery.trim()">
+                  <span class="font-semibold text-ink">0 hasil</span> untuk '{{ searchQuery.trim() }}'{{ radiusKm === null ? '' : ` dalam ${radiusKm} km` }}
+                </template>
+                <template v-else-if="catalogViewMode === 'toko'">{{ filteredStores.length }} toko UMKM</template>
+                <template v-else>{{ catalogResultCount }} barang{{ radiusKm === null ? '' : ` dalam ${radiusKm} km` }}</template>
+              </p>
+              <label v-if="catalogViewMode !== 'toko'" class="relative block sm:w-[227px]">
+                <span class="sr-only">Urutkan</span>
                 <select
-                  v-if="catalogViewMode !== 'toko'"
-                  v-model="selectedPriceType"
-                  aria-label="Filter skema harga"
-                  class="hidden w-full truncate rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-1.5 pr-7 text-xs font-bold text-slate-700 outline-none min-h-[44px] sm:block sm:w-auto sm:text-sm"
+                  v-model="catalogSortBy"
+                  class="block h-11 w-full appearance-none rounded-control border border-line bg-white pl-3 pr-10 text-sm text-ink focus:border-teal focus:outline-none focus:ring-2 focus:ring-teal"
                 >
-                  <option value="semua">Semua Harga</option>
-                  <option value="uang">Dijual Uang</option>
-                  <option value="gratis">Gratis (Hibah)</option>
-                  <option value="barter">Barter</option>
+                  <option value="relevan">Urutkan: Paling relevan</option>
+                  <option value="jarak">Urutkan: Terdekat</option>
+                  <option value="terbaru">Urutkan: Terbaru</option>
+                  <option value="termurah">Urutkan: Harga terendah</option>
+                  <option value="termahal">Urutkan: Harga tertinggi</option>
                 </select>
-              </div>
+                <svg class="pointer-events-none absolute right-3 top-1/2 h-5 w-5 -translate-y-1/2 text-ink-3" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.5" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="m6 9 6 6 6-6" /></svg>
+              </label>
+            </div>
 
-              <!-- 5 Filter Kategori Terpadu -->
-              <div class="no-scrollbar flex items-center gap-1.5 overflow-x-auto pb-1 pt-0.5">
-                <button
-                  v-for="cat in unifiedCategoryOptions"
-                  :key="cat"
-                  type="button"
-                  @click="selectUnifiedCategory(cat)"
-                  :class="[
-                    'px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition min-h-[44px]',
-                    selectedUnifiedCategory === cat
-                      ? 'bg-[#065F46] text-white'
-                      : 'bg-slate-100 hover:bg-slate-200 text-slate-700'
-                  ]"
-                >
-                  {{ cat }}
-                </button>
+            <div
+              v-if="radiusKm === null || radiusKm > 50"
+              class="rounded-control bg-warning-bg px-4 py-3 text-sm text-warning"
+            >
+              Pencarian lintas wilayah dapat menambah ongkos kirim. Sepakati biaya angkut sebelum transaksi.
+            </div>
+
+            <!-- State kosong -->
+            <div v-if="isCatalogEmpty" class="rounded-card border border-line bg-white px-6 py-16 text-center">
+              <span class="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-mint-tint text-brand">
+                <svg class="h-7 w-7" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.5" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path stroke-linecap="round" d="m20 20-4-4" /></svg>
+              </span>
+              <h3 class="mt-5 text-xl font-semibold text-ink">Belum ada yang cocok</h3>
+              <p class="mx-auto mt-2 max-w-[420px] text-sm text-ink-2">
+                Coba kata kunci lain, perluas jangkauan jarak, atau ajak anggota komunitas patungan barang ini.
+              </p>
+              <div class="mt-6 flex flex-col justify-center gap-3 sm:flex-row">
+                <UiButton @click="resetFilters">Perluas pencarian</UiButton>
+                <UiButton variant="secondary" @click="currentTab = 'patungan'">Tanya komunitas</UiButton>
               </div>
             </div>
 
-            <!-- Ringkasan Status Pencarian -->
-            <div class="flex flex-wrap items-center justify-between gap-2 text-xs font-bold text-slate-500 px-1">
-              <span>
-                <template v-if="catalogViewMode === 'toko'">
-                  Menampilkan {{ filteredStores.length }} toko UMKM
-                </template>
-                <template v-else-if="catalogViewMode === 'barang'">
-                  Menampilkan {{ rankedCatalogItems.length }} barang
-                </template>
-                <template v-else>
-                  Menampilkan {{ rankedCatalogItems.length }} barang & {{ filteredStores.length }} toko UMKM
-                </template>
-              </span>
-              <span class="text-slate-600">
-                Jangkauan: {{ radiusKm === null ? 'Semua Jarak (Lintas Wilayah)' : `${radiusKm} km` }}
-              </span>
-            </div>
-
-            <!-- BAGIAN BARANG (Semua atau Barang) -->
-            <div v-if="catalogViewMode === 'semua' || catalogViewMode === 'barang'" class="space-y-3">
-              <div v-if="catalogViewMode === 'semua' && rankedCatalogItems.length > 0" class="flex items-center justify-between px-1">
-                <h3 class="text-sm font-extrabold text-slate-900 font-heading">Barang & Pasokan</h3>
-                <span class="text-xs font-semibold text-slate-500">Diurutkan sesuai riwayat & keterkaitan produk</span>
-              </div>
-
-              <div v-if="displayedCatalogItems.length > 0" class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div v-for="entry in displayedCatalogItems" :key="`${entry.kind}-${entry.id}`" class="space-y-2">
-                  <ListingCard
-                    v-if="entry.kind === 'listing' && entry.listing"
-                    :listing="entry.listing"
-                    @click-detail="openListingDetail"
-                  />
-                  <template v-else-if="entry.kind === 'product' && entry.product">
-                    <ShowcaseCard
-                      :product="entry.product"
-                      :current-user-id="currentUser?.id || null"
-                      @view-store="handleViewStore"
-                      @contact-product="handleProductChat"
-                      @share-product="openProductShare"
-                      @edit-product="handleEditShowcaseProduct"
-                      @report="handleReportProduct"
-                    />
-                    <div v-if="entry.product.owner_id === currentUser?.id" class="flex gap-2">
-                      <button
-                        v-if="entry.product.status !== 'disembunyikan'"
-                        type="button"
-                        @click="handleShowcaseStatusChange(entry.product.id, entry.product.status === 'aktif' ? 'habis' : 'aktif')"
-                        class="min-h-[44px] flex-1 rounded-xl border border-emerald-200 bg-emerald-50 px-3 text-xs font-bold text-emerald-900 hover:bg-emerald-100"
-                      >
-                        {{ entry.product.status === 'aktif' ? 'Tandai Habis' : 'Aktifkan Kembali' }}
-                      </button>
-                      <span v-else class="flex-1 self-center text-xs font-semibold text-slate-600">Disembunyikan admin</span>
-                      <button
-                        type="button"
-                        @click="pendingDeleteProduct = entry.product"
-                        class="min-h-[44px] min-w-[44px] rounded-xl border border-rose-200 bg-rose-50 px-3 text-xs font-bold text-[#B42318] hover:bg-rose-100"
-                      >
-                        Hapus
-                      </button>
-                    </div>
-                  </template>
-                </div>
-              </div>
-
-              <!-- Paginasi Muat Lebih Banyak -->
-              <div v-if="hasMoreCatalogItems" class="flex justify-center pt-1 pb-2">
-                <button
-                  type="button"
-                  @click="loadMoreListings"
-                  class="px-6 py-3 bg-emerald-700 hover:bg-emerald-800 active:scale-95 text-white text-xs font-bold rounded-xl shadow-sm transition min-h-[44px]"
-                >
-                  Muat Lebih Banyak ({{ rankedCatalogItems.length - displayLimit }} tersisa)
-                </button>
-              </div>
-
-              <!-- State Kosong Barang -->
+            <!-- Grid barang -->
+            <div
+              v-if="catalogViewMode !== 'toko' && displayedCatalogItems.length > 0"
+              class="grid grid-cols-1 gap-6 sm:grid-cols-2 xl:grid-cols-3"
+            >
               <div
-                v-if="rankedCatalogItems.length === 0 && catalogViewMode === 'barang'"
-                class="bg-white rounded-3xl p-8 text-center border border-slate-200 text-slate-500 space-y-2 shadow-sm"
+                v-for="(entry, index) in displayedCatalogItems"
+                :key="`${entry.kind}-${entry.id}`"
+                :class="['flex flex-col gap-2', index === 0 && entry.kind === 'product' && !searchQuery.trim() ? 'sm:col-span-2' : '']"
               >
-                <div class="text-sm font-extrabold text-slate-800 font-heading">
-                  Tidak ada barang ditemukan
-                </div>
-                <p class="text-xs text-slate-500 max-w-sm mx-auto">
-                  Coba ubah kata kunci pencarian, pilih Semua Kategori, atau pilih Semua Jarak (Lintas Wilayah).
-                </p>
-                <button
-                  type="button"
-                  @click="resetFilters"
-                  class="px-4 py-2 bg-[#065F46] hover:bg-[#044E3B] text-white text-xs font-bold rounded-xl mt-2 transition min-h-[44px]"
-                >
-                  Reset Filter & Semua Jarak
-                </button>
+                <ListingCard
+                  v-if="entry.kind === 'listing' && entry.listing"
+                  :listing="entry.listing"
+                  @click-detail="openListingDetail"
+                />
+                <template v-else-if="entry.kind === 'product' && entry.product">
+                  <ShowcaseCard
+                    class="flex-1"
+                    :product="entry.product"
+                    :featured="index === 0 && !searchQuery.trim()"
+                    :current-user-id="currentUser?.id || null"
+                    @view-store="handleViewStore"
+                    @contact-product="handleProductChat"
+                    @share-product="openProductShare"
+                    @edit-product="handleEditShowcaseProduct"
+                    @report="handleReportProduct"
+                  />
+                  <div v-if="entry.product.owner_id === currentUser?.id" class="flex gap-2">
+                    <button
+                      v-if="entry.product.status !== 'disembunyikan'"
+                      type="button"
+                      class="h-9 flex-1 rounded-control border border-line bg-white px-3 text-sm font-medium text-ink hover:bg-surface-soft"
+                      @click="handleShowcaseStatusChange(entry.product.id, entry.product.status === 'aktif' ? 'habis' : 'aktif')"
+                    >
+                      {{ entry.product.status === 'aktif' ? 'Tandai Habis' : 'Aktifkan Kembali' }}
+                    </button>
+                    <span v-else class="flex-1 self-center text-xs text-ink-2">Disembunyikan admin</span>
+                    <button
+                      type="button"
+                      class="h-9 rounded-control border border-danger bg-white px-3 text-sm font-medium text-danger hover:bg-danger-bg"
+                      @click="pendingDeleteProduct = entry.product"
+                    >
+                      Hapus
+                    </button>
+                  </div>
+                </template>
               </div>
             </div>
 
-            <!-- BAGIAN TOKO UMKM (Semua atau Toko UMKM) -->
-            <div v-if="catalogViewMode === 'semua' || catalogViewMode === 'toko'" class="space-y-3">
-              <div v-if="catalogViewMode === 'semua'" class="flex items-center justify-between pt-2 border-t border-slate-200 px-1">
-                <h3 class="text-sm font-extrabold text-slate-900 font-heading">Toko UMKM</h3>
+            <!-- Toko di sekitarmu -->
+            <section v-if="(catalogViewMode === 'semua' || catalogViewMode === 'toko') && displayedStores.length > 0" class="pt-6">
+              <div class="flex items-center justify-between gap-3">
+                <h2 class="text-[28px] font-semibold leading-9 text-ink">{{ catalogViewMode === 'toko' ? 'Toko UMKM' : 'Toko di sekitarmu' }}</h2>
                 <button
-                  v-if="filteredStores.length > 4"
+                  v-if="catalogViewMode === 'semua' && filteredStores.length > displayedStores.length"
                   type="button"
+                  class="text-sm font-medium text-brand hover:underline"
                   @click="setCatalogViewMode('toko')"
-                  class="min-h-[44px] px-2 text-xs font-bold text-emerald-800 hover:underline"
                 >
                   Lihat semua ({{ filteredStores.length }})
                 </button>
               </div>
-
-              <div v-if="displayedStores.length > 0" class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <article
-                  v-for="entry in displayedStores"
-                  :key="entry.profile.id"
-                  class="space-y-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm hover:shadow-md transition"
-                >
-                  <div class="flex items-start gap-3">
-                    <img
-                      v-if="entry.profile.foto"
-                      :src="entry.profile.foto"
-                      :alt="entry.storeName"
-                      class="h-14 w-14 rounded-xl object-cover shrink-0 border border-slate-200"
-                    />
-                    <div
-                      v-else
-                      class="h-14 w-14 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-900 font-extrabold text-lg flex items-center justify-center shrink-0"
-                    >
-                      {{ entry.storeName.charAt(0).toUpperCase() }}
-                    </div>
-                    <div class="min-w-0 flex-1">
-                      <h4 class="truncate font-extrabold text-slate-900">{{ entry.storeName }}</h4>
-                      <p class="text-xs text-slate-500 truncate">{{ entry.profile.nama_tampilan }}</p>
-                      <p class="mt-1 text-xs font-bold text-slate-700">{{ entry.role }}</p>
-                    </div>
-                  </div>
-                  <p class="text-xs text-slate-600">Area: {{ entry.profile.area_kota || 'Belum dibagikan' }}</p>
-                  <div class="grid grid-cols-2 gap-2 text-xs">
-                    <div class="rounded-lg bg-slate-50 p-2">Pasokan: <strong>{{ entry.listingCount }}</strong></div>
-                    <div class="rounded-lg bg-slate-50 p-2">Produk: <strong>{{ entry.productCount }}</strong></div>
-                  </div>
-                  <div class="flex flex-wrap gap-1.5 text-xs font-bold">
-                    <span :class="storeBadgeClass(Boolean(entry.profile.email_terverifikasi))">
-                      {{ entry.profile.email_terverifikasi ? 'Email terverifikasi' : 'Email belum terverifikasi' }}
-                    </span>
-                    <span :class="storeBadgeClass(Boolean(entry.profile.lokasi_terverifikasi))">
-                      {{ entry.profile.lokasi_terverifikasi ? 'Lokasi terverifikasi' : 'Lokasi belum terverifikasi' }}
-                    </span>
-                    <span :class="storeBadgeClass(entry.profile.jumlah_transaksi_selesai > 0)">
-                      {{ entry.profile.jumlah_transaksi_selesai > 0 ? `${entry.profile.jumlah_transaksi_selesai} transaksi` : 'Belum ada transaksi' }}
-                    </span>
+              <ul class="mt-6 divide-y divide-line overflow-hidden rounded-card border border-line bg-white">
+                <li v-for="entry in displayedStores" :key="entry.profile.id" class="flex items-center gap-4 px-6 py-4">
+                  <img
+                    v-if="entry.profile.foto"
+                    :src="entry.profile.foto"
+                    :alt="entry.storeName"
+                    class="h-12 w-12 shrink-0 rounded-full border border-line object-cover"
+                  />
+                  <span v-else class="flex h-12 w-12 shrink-0 items-center justify-center rounded-full border border-line bg-mint-tint text-base font-semibold text-brand">
+                    {{ entry.storeName.charAt(0).toUpperCase() }}
+                  </span>
+                  <div class="min-w-0 flex-1">
+                    <h3 class="truncate text-xl font-semibold leading-7 text-ink">{{ entry.storeName }}</h3>
+                    <p class="truncate text-sm text-ink-2">
+                      {{ entry.profile.area_kota || 'Area belum dibagikan' }} · {{ entry.listingCount + entry.productCount }} barang
+                      <template v-if="entry.profile.jumlah_transaksi_selesai > 0"> · {{ entry.profile.jumlah_transaksi_selesai }} transaksi</template>
+                    </p>
                   </div>
                   <button
                     type="button"
+                    class="inline-flex h-9 shrink-0 items-center rounded-control border border-line bg-white px-4 text-sm font-medium text-brand hover:bg-surface-soft"
                     @click="handleViewStore(entry.profile.slug_toko || entry.profile.id)"
-                    class="min-h-11 w-full rounded-xl bg-[#065F46] px-4 text-sm font-bold text-white hover:bg-[#044E3B] transition"
                   >
-                    Lihat Toko & QR
+                    Lihat Toko
                   </button>
-                </article>
-              </div>
+                </li>
+              </ul>
+            </section>
 
-              <div
-                v-else-if="catalogViewMode === 'toko' || rankedCatalogItems.length === 0"
-                class="rounded-2xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500 space-y-2"
-              >
-                <p class="font-bold text-slate-800">Tidak ada toko UMKM yang sesuai dengan pencarian.</p>
-                <button
-                  type="button"
-                  @click="resetFilters"
-                  class="px-4 py-2 bg-[#065F46] hover:bg-[#044E3B] text-white text-xs font-bold rounded-xl transition min-h-[44px]"
-                >
-                  Reset Filter Katalog
-                </button>
-              </div>
+            <!-- Paginasi -->
+            <div v-if="catalogViewMode !== 'toko' && displayedCatalogItems.length > 0" class="flex flex-col items-center gap-3 pt-6">
+              <p class="text-sm text-ink-2">Menampilkan {{ displayedCatalogItems.length }} dari {{ catalogResultCount }} barang</p>
+              <UiButton v-if="hasMoreCatalogItems" variant="secondary" @click="loadMoreListings">Muat lebih banyak</UiButton>
             </div>
           </div>
         </div>
@@ -690,9 +521,11 @@ import { useModalDismiss } from './composables/useModalDismiss';
 import AppHeader from './components/AppHeader.vue';
 import AppBottomNav from './components/AppBottomNav.vue';
 import SanctionBanner from './components/SanctionBanner.vue';
-import RadiusSelector from './components/RadiusSelector.vue';
+import UiTabs from './components/ui/UiTabs.vue';
+import UiButton from './components/ui/UiButton.vue';
 import ListingCard from './components/ListingCard.vue';
 import ShowcaseCard from './components/ShowcaseCard.vue';
+import CatalogFilterSidebar from './components/CatalogFilterSidebar.vue';
 import AppToast from './components/AppToast.vue';
 
 const AdminDashboard = defineAsyncComponent(() => import('./components/admin/AdminDashboard.vue'));
@@ -779,6 +612,9 @@ const storeAreaFilter = ref('semua');
 const pendingDeleteProduct = ref<ShowcaseProduct | null>(null);
 const isDeleteProductModalOpen = computed(() => pendingDeleteProduct.value !== null);
 useModalDismiss(isDeleteProductModalOpen, () => { pendingDeleteProduct.value = null; });
+
+const catalogPriceMin = ref<number | null>(null);
+const catalogPriceMax = ref<number | null>(null);
 
 const unifiedCategoryOptions: Array<'Semua' | UnifiedCatalogCategory> = [
   'Semua',
@@ -953,9 +789,10 @@ const catalogBaskets = computed(() =>
 );
 
 const rankedCatalogItems = computed<UnifiedCatalogDisplayItem[]>(() => {
-  const filtered = allCatalogPool.value.filter(
-    (entry) => selectedUnifiedCategory.value === 'Semua' || entry.unifiedCategory === selectedUnifiedCategory.value
-  );
+  const filtered = allCatalogPool.value
+    .filter((entry) => selectedUnifiedCategory.value === 'Semua' || entry.unifiedCategory === selectedUnifiedCategory.value)
+    .filter((entry) => catalogPriceMin.value === null || entry.priceValue >= catalogPriceMin.value)
+    .filter((entry) => catalogPriceMax.value === null || entry.priceValue <= catalogPriceMax.value);
 
   const ranked = rankCatalogItems(filtered, catalogSignals.value, catalogBaskets.value);
 
@@ -1041,14 +878,16 @@ const filteredStores = computed(() => {
 });
 
 const displayedStores = computed(() =>
-  catalogViewMode.value === 'semua' ? filteredStores.value.slice(0, 4) : filteredStores.value
+  catalogViewMode.value === 'semua' ? filteredStores.value.slice(0, 3) : filteredStores.value
 );
 
-function storeBadgeClass(active: boolean) {
-  return active
-    ? 'rounded-full bg-emerald-50 px-2 py-1 text-emerald-900 border border-emerald-200'
-    : 'rounded-full bg-amber-50 px-2 py-1 text-amber-900 border border-amber-200';
-}
+const catalogResultCount = computed(() => rankedCatalogItems.value.length);
+const isCatalogEmpty = computed(() => {
+  if (catalogViewMode.value === 'toko') return filteredStores.value.length === 0;
+  if (catalogViewMode.value === 'barang') return rankedCatalogItems.value.length === 0;
+  return rankedCatalogItems.value.length === 0 && filteredStores.value.length === 0;
+});
+
 
 const isPwaBannerDismissed = ref(false);
 const { canInstall, promptInstall } = usePwaInstall();
@@ -1105,6 +944,8 @@ function resetFilters() {
   selectedPriceType.value = 'semua';
   storeRoleFilter.value = 'semua';
   storeAreaFilter.value = 'semua';
+  catalogPriceMin.value = null;
+  catalogPriceMax.value = null;
 }
 
 async function handleLeavePickup(pickupId: string) {
