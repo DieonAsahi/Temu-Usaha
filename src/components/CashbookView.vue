@@ -332,7 +332,7 @@ import { useTemuFeatures } from '../composables/useTemuFeatures';
 import { useWasteApp } from '../composables/useWasteApp';
 import { useModalDismiss } from '../composables/useModalDismiss';
 import { COST_SCOPE_LABEL, cashbookTotals, latestBatch, roundUpPrice, scopeOf, sellingPriceForMargin, isValidMargin } from '../lib/cashbook';
-import { loadRecipe, removeRecipe, saveRecipe, type StoredRecipe } from '../lib/recipeStore';
+import { loadRecipe, removeRecipe, saveRecipe, syncRecipes, type StoredRecipe } from '../lib/recipeStore';
 import { formatRupiah } from '../lib/format';
 import CashbookEntryModal, { type CashbookEntryPayload } from './cashbook/CashbookEntryModal.vue';
 import PricingAdvisorPanel from './cashbook/PricingAdvisorPanel.vue';
@@ -505,10 +505,10 @@ async function saveEntry(payload: CashbookEntryPayload) {
   try {
     if (editing.value) {
       await updateCashbookEntry(props.user, editing.value.id, data);
-      if (recipe) saveRecipe(editing.value.id, recipe);
+      if (recipe) await saveRecipe(props.user.id, editing.value.id, recipe, data.units_produced || 1);
     } else {
       const saved = await addCashbookEntry(props.user, data);
-      if (recipe && saved?.id) saveRecipe(saved.id, recipe);
+      if (recipe && saved?.id) await saveRecipe(props.user.id, saved.id, recipe, data.units_produced || 1);
       if (modalDraft.value && pendingCashbookDraft.value && modalDraft.value.title === pendingCashbookDraft.value.title) {
         consumePendingCashbookDraft();
       }
@@ -528,8 +528,8 @@ async function confirmDelete() {
   error.value = '';
   const target = pendingDelete.value;
   try {
+    if (scopeOf(target) === 'pemakaian_batch') await removeRecipe(props.user.id, target.id);
     await deleteCashbookEntry(props.user, target.id);
-    removeRecipe(target.id);
     pendingDelete.value = null;
   } catch (cause) {
     error.value = cause instanceof Error ? cause.message : 'Catatan gagal dihapus.';
@@ -548,7 +548,7 @@ async function refresh() {
   error.value = '';
   try {
     await loadCashbook(props.user);
-    await Promise.allSettled([loadDailySalesLogs(props.user), loadPricingProposals(props.user)]);
+    await Promise.allSettled([loadDailySalesLogs(props.user), loadPricingProposals(props.user), syncRecipes(props.user.id)]);
   } catch (cause) {
     error.value = cause instanceof Error ? cause.message : 'Buku kas gagal dimuat.';
   } finally {

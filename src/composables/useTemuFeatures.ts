@@ -653,6 +653,8 @@ export function useTemuFeatures() {
         status_category: payload.status_category || 'normal',
         suggested_price: finiteNumber(payload.suggested_price),
         recommendation_text: payload.recommendation_text?.trim() || '',
+        // Zona Untung Sehat mengusulkan harga promo; zona lain mengubah harga jual (Migrasi 15).
+        ...(payload.product_id ? { proposal_kind: payload.status_category === 'sehat' ? 'promo' : 'price_adjust' } : {}),
         status: 'pending'
       })
       .select('*')
@@ -664,30 +666,30 @@ export function useTemuFeatures() {
 
   async function approvePricingProposal(user: UserProfile, proposalId: string) {
     if (!isSupabaseConfigured || !supabase) throw new Error('Layanan usulan harga belum tersedia.');
-    const decidedAt = new Date().toISOString();
-    const { data: updated, error } = await supabase
-      .from('pricing_proposals')
-      .update({ status: 'approved', decided_at: decidedAt })
-      .eq('id', proposalId)
-      .eq('user_id', user.id)
-      .select('*')
-      .single();
-    if (error) throw new Error(mapSafeErrorMessage(error, 'Usulan harga belum dapat disetujui.'));
+    const proposal = pricingProposals.value.find((p) => p.id === proposalId);
+    let updated: PricingProposal | null = null;
 
-    if (updated?.product_id) {
-      // Zona Untung Sehat memasang harga promo (promo_price), zona lain mengubah harga jual.
-      const isPromo = updated.status_category === 'sehat';
-      const { error: prodErr } = await supabase
-        .from('showcase_products')
-        .update(isPromo ? { promo_price: updated.suggested_price } : { harga: updated.suggested_price })
-        .eq('id', updated.product_id)
-        .eq('owner_id', user.id);
-      if (prodErr) throw new Error(mapSafeErrorMessage(prodErr, 'Usulan disetujui, namun harga katalog belum diperbarui.'));
+    if (proposal?.product_id) {
+      // Terapkan harga/promo ke katalog dan tandai usulan 'applied' dalam satu transaksi (RPC atomik Migrasi 15).
+      const { data, error } = await supabase.rpc('apply_pricing_proposal', { p_proposal_id: proposalId });
+      if (error) throw new Error(error.message || mapSafeErrorMessage(error, 'Usulan harga belum dapat diterapkan.'));
+      updated = data as PricingProposal;
+    } else {
+      // Produk di luar katalog: cukup tandai disetujui sebagai catatan.
+      const { data, error } = await supabase
+        .from('pricing_proposals')
+        .update({ status: 'approved', decided_at: new Date().toISOString() })
+        .eq('id', proposalId)
+        .eq('user_id', user.id)
+        .select('*')
+        .single();
+      if (error) throw new Error(mapSafeErrorMessage(error, 'Usulan harga belum dapat disetujui.'));
+      updated = data as PricingProposal;
     }
 
     const idx = pricingProposals.value.findIndex((p) => p.id === proposalId);
-    if (idx !== -1) pricingProposals.value[idx] = updated as PricingProposal;
-    return updated as PricingProposal;
+    if (idx !== -1 && updated) pricingProposals.value[idx] = updated;
+    return updated;
   }
 
   async function dismissPricingProposal(user: UserProfile, proposalId: string) {
