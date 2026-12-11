@@ -12,7 +12,7 @@
       @navigate-home="handleGoHome"
       @logged-out="handleLoggedOut"
       @open-upload="handleOpenQuickPost"
-      @open-settings="isSettingsOpen = true"
+      @open-settings="openStoreSettings"
       @open-help="isHelpOpen = true"
       @navigate-login="navigateTo('/login')"
       @navigate-register="navigateTo('/register')"
@@ -348,8 +348,18 @@
 
       <!-- 8. TAB: AKUN SAYA (PROFIL, 3 SLOT LOKASI, POSTINGAN SAYA) -->
       <section v-else-if="currentTab === 'akun'">
+        <StoreSettingsView
+          v-if="akunView === 'toko'"
+          @open-profile="akunView = 'profil'"
+          @view-store="(slug) => navigateToStore(slug)"
+          @add-product="handleOpenQuickPostWithTab"
+          @edit-product="handleEditShowcaseProduct"
+          @delete-product="(p) => (pendingDeleteProduct = p)"
+          @profile-updated="handleProfileUpdated"
+        />
         <ProfileView
-          @open-store-settings="isSettingsOpen = true"
+          v-else
+          @open-store-settings="akunView = 'toko'"
           @logged-out="handleLoggedOut"
         />
       </section>
@@ -527,6 +537,7 @@ const CashbookView = defineAsyncComponent(() => import('./components/CashbookVie
 const ActivityView = defineAsyncComponent(() => import('./components/ActivityView.vue'));
 const ImpactDashboardView = defineAsyncComponent(() => import('./components/ImpactDashboardView.vue'));
 const ProfileView = defineAsyncComponent(() => import('./components/ProfileView.vue'));
+const StoreSettingsView = defineAsyncComponent(() => import('./components/store/StoreSettingsView.vue'));
 const ProductDetailView = defineAsyncComponent(() => import('./components/ProductDetailView.vue'));
 const LandingView = defineAsyncComponent(() => import('./components/LandingView.vue'));
 const ListingDetailModal = defineAsyncComponent(() => import('./components/ListingDetailModal.vue'));
@@ -954,6 +965,15 @@ const reportTargetId = ref<string>('');
 const reportTargetTitle = ref<string>('');
 const isHelpOpen = ref(false);
 const isSettingsOpen = ref(false);
+const akunView = ref<'profil' | 'toko'>('profil');
+function openStoreSettings() {
+  if (!requireAuth('mengatur halaman toko')) return;
+  detailProductRef.value = null;
+  if (currentPath.value.startsWith('/toko/')) navigateTo('/');
+  akunView.value = 'toko';
+  currentTab.value = 'akun';
+  if (typeof window !== 'undefined') window.scrollTo({ top: 0 });
+}
 
 const currentStoreProfile = computed(() => {
   if (!currentStoreSlug.value) return null;
@@ -1001,6 +1021,7 @@ function dismissPwaBanner() {
 
 function handleTabClick(tab: string) {
   if (tab === 'cari') detailProductRef.value = null;
+  if (tab === 'akun') akunView.value = 'profil';
   if (!isAuthenticated.value) {
     if (tab === 'cari') handleGoCatalog();
     else navigateTo('/login');
