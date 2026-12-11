@@ -14,20 +14,20 @@
       <!-- Badge Jumlah Foto -->
       <span
         v-if="listing.foto_urls && listing.foto_urls.length > 1"
-        class="absolute bottom-2 left-2 bg-slate-900/80 backdrop-blur text-white text-[10px] font-bold px-2 py-0.5 rounded-full flex items-center gap-1"
+        class="absolute bottom-2 left-2 bg-slate-900/80 backdrop-blur text-white text-xs font-bold px-2 py-0.5 rounded-full flex items-center gap-1"
       >
         <span>{{ listing.foto_urls.length }} foto</span>
       </span>
       <span
         v-if="!listing.lokasi_terverifikasi"
-        class="absolute top-10 left-2 bg-amber-100/95 text-amber-950 border border-amber-300 text-[10px] font-extrabold px-2 py-0.5 rounded-full"
+        class="absolute top-10 left-2 bg-amber-100/95 text-amber-950 border border-amber-300 text-xs font-extrabold px-2 py-0.5 rounded-full"
       >
         Lokasi belum terverifikasi
       </span>
 
       <!-- Badge Jarak Perkiraan Aman (S2) -->
       <span
-        class="absolute top-2 left-2 bg-white/95 text-slate-800 border border-slate-200 text-[10px] font-extrabold px-2 py-0.5 rounded-full flex items-center gap-1"
+        class="absolute top-2 left-2 bg-white/95 text-slate-800 border border-slate-200 text-xs font-extrabold px-2 py-0.5 rounded-full flex items-center gap-1"
       >
         <span>{{ listing.jarak_teks || 'Dekat Anda' }}</span>
       </span>
@@ -40,7 +40,7 @@
         <div v-if="listing.recommendation_badge" class="mb-1.5">
           <span
             :class="[
-              'inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-bold',
+              'inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-bold',
               listing.recommendation_badge === 'Sering Dibeli'
                 ? 'border-emerald-300 bg-emerald-50 text-emerald-900'
                 : listing.recommendation_badge === 'Sesuai Pencarian'
@@ -63,28 +63,28 @@
 
         <!-- Kategori & Jenis Harga -->
         <div class="flex items-center justify-between gap-2 mb-1">
-          <span class="text-[11px] font-bold text-slate-500 bg-slate-100 px-2 py-0.5 rounded-md flex items-center gap-1">
+          <span class="text-xs font-bold text-slate-500 bg-slate-100 px-2 py-0.5 rounded-md flex items-center gap-1">
             <span>{{ listing.category_nama || 'Pasokan Usaha' }}</span>
           </span>
 
           <!-- Tag Harga / Barter / Gratis -->
           <span
             v-if="listing.jenis_harga === 'gratis'"
-            class="text-[11px] font-extrabold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800"
+            class="text-xs font-extrabold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800"
           >
             Gratis (Hibah)
           </span>
           <span
             v-else-if="listing.jenis_harga === 'barter'"
-            class="text-[11px] font-extrabold px-2 py-0.5 rounded-full bg-amber-100 text-amber-900"
+            class="text-xs font-extrabold px-2 py-0.5 rounded-full bg-amber-100 text-amber-900"
           >
             Barter
           </span>
           <span
             v-else
-            class="text-[11px] font-extrabold px-2 py-0.5 rounded-full bg-brand-100 text-brand-900"
+            class="text-xs font-extrabold px-2 py-0.5 rounded-full bg-brand-100 text-brand-900"
           >
-            Rp {{ (listing.nominal_harga || 0).toLocaleString('id-ID') }} / {{ listing.satuan }}
+            Rp{{ (listing.nominal_harga || 0).toLocaleString('id-ID') }} / {{ listing.satuan }}
           </span>
         </div>
 
@@ -106,7 +106,7 @@
               (~{{ listing.berat_per_satuan_kg }} kg/{{ listing.satuan }})
             </span>
           </span>
-          <span class="text-[11px] text-slate-600 font-medium">
+          <span class="text-xs text-slate-600 font-medium">
             Pengambilan mandiri
           </span>
         </div>
@@ -125,7 +125,7 @@
                 ({{ listing.nama_toko_profesi }})
               </span>
             </div>
-            <div class="text-[10px] text-emerald-800 font-semibold flex items-center gap-1">
+            <div class="text-xs text-emerald-800 font-semibold flex items-center gap-1">
               <span>{{ listing.transaksi_selesai || 0 }} transaksi selesai</span>
             </div>
           </div>

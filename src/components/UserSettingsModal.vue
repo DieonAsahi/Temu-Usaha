@@ -1,5 +1,5 @@
 <template>
-  <div class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-3 backdrop-blur-[1px] sm:p-4" @click.self="emit('close')">
+  <div class="fixed inset-0 z-50 flex items-center justify-center bg-[#0F2A24]/40 p-3 sm:p-4" @click.self="emit('close')">
     <div
       class="flex max-h-[88dvh] w-full max-w-lg flex-col overflow-hidden rounded-2xl border border-[#D7E0DD] bg-white shadow-xl"
     >
@@ -9,7 +9,7 @@
           <h2 class="text-base sm:text-lg font-black text-slate-900">
             {{ onboarding ? 'Lengkapi Profil Usaha' : 'Pengaturan Akun & Lokasi' }}
           </h2>
-          <p class="text-[11px] text-slate-600 font-medium">
+          <p class="text-xs text-slate-600 font-medium">
             Kelola profil, alamat usaha, dan privasi akun Anda
           </p>
         </div>
@@ -54,7 +54,7 @@
           :class="[
             'min-h-[44px] rounded-lg px-2 transition whitespace-nowrap',
             activeSubTab === 'privasi'
-              ? 'border-red-700 text-[#B91C1C] font-extrabold'
+              ? 'border-red-700 text-[#B42318] font-extrabold'
               : 'border-transparent text-slate-600 hover:text-slate-900'
           ]"
         >
@@ -70,7 +70,7 @@
             <p class="text-xs font-semibold text-[#065F46]">
               {{ currentUser?.slug_toko ? 'Edit Toko Saya' : 'Buka Toko UMKM Saya' }}
             </p>
-            <p class="mt-0.5 text-[11px] text-slate-600">
+            <p class="mt-0.5 text-xs text-slate-600">
               {{
                 currentUser?.slug_toko
                   ? 'Perbarui nama toko, slug tautan publik, deskripsi, tema warna, banner, dan visibilitas WhatsApp.'
@@ -93,7 +93,7 @@
             <p class="text-xs font-semibold text-[#065F46]">
               {{ currentUser?.slug_toko ? 'Edit Toko Saya' : 'Buka Toko UMKM Saya' }}
             </p>
-            <p class="mt-0.5 text-[11px] text-slate-600">
+            <p class="mt-0.5 text-xs text-slate-600">
               {{
                 currentUser?.slug_toko
                   ? 'Perbarui nama toko, slug tautan publik, deskripsi, tema warna, banner, dan visibilitas WhatsApp.'
@@ -116,7 +116,7 @@
           </div>
           <div v-if="!onboarding">
             <label class="text-xs font-bold text-slate-700">Slug Toko (tautan publik)</label>
-            <div class="mt-1 flex items-center rounded-xl border border-slate-300 bg-slate-50 px-3 text-xs text-slate-500">
+            <div class="mt-1 flex items-center rounded-xl border border-slate-300 bg-white px-3 text-xs text-slate-500">
               <span class="shrink-0">/toko/</span>
               <input
                 v-model="profileForm.slug_toko"
@@ -126,7 +126,7 @@
                 class="w-full bg-transparent py-2 font-medium text-slate-900 outline-none"
               />
             </div>
-            <p class="mt-1 text-[11px] text-slate-600">Gunakan huruf kecil, angka, dan tanda hubung.</p>
+            <p class="mt-1 text-xs text-slate-600">Gunakan huruf kecil, angka, dan tanda hubung.</p>
           </div>
           <div v-if="!onboarding">
             <label class="text-xs font-bold text-slate-700">Bio Toko</label>
@@ -135,7 +135,7 @@
               rows="3"
               maxlength="500"
               placeholder="Ceritakan produk atau layanan usaha Anda."
-              class="mt-1 w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2 text-xs font-medium text-slate-900 outline-none"
+              class="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-900 outline-none"
             />
           </div>
           <div v-if="!onboarding" class="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -145,47 +145,53 @@
                 v-model.trim="profileForm.store_banner_url"
                 type="url"
                 placeholder="https://..."
-                class="mt-1 w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2 text-xs font-medium text-slate-900 outline-none"
+                class="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-900 outline-none"
               />
             </label>
-            <label class="text-xs font-bold text-slate-700">
+            <div class="text-xs font-bold text-slate-700">
               Tema Warna Toko
-              <div class="mt-1 flex items-center gap-2">
+              <div class="mt-1.5 flex flex-wrap items-center gap-2" role="radiogroup" aria-label="Preset tema warna toko">
+                <button
+                  v-for="preset in STORE_THEME_PRESETS"
+                  :key="preset.hex"
+                  type="button"
+                  role="radio"
+                  :aria-checked="normalizeHex(profileForm.store_theme_color) === preset.hex"
+                  :title="preset.name"
+                  :aria-label="preset.name"
+                  :class="['h-8 w-8 rounded-full ring-offset-2 transition', normalizeHex(profileForm.store_theme_color) === preset.hex ? 'ring-2 ring-teal' : 'ring-1 ring-line']"
+                  :style="{ backgroundColor: preset.hex }"
+                  @click="profileForm.store_theme_color = preset.hex"
+                />
                 <input
                   v-model="profileForm.store_theme_color"
                   type="color"
-                  class="h-9 w-12 cursor-pointer rounded-lg border border-slate-300 bg-white p-0.5"
-                />
-                <input
-                  v-model.trim="profileForm.store_theme_color"
-                  type="text"
-                  maxlength="20"
-                  placeholder="#065F46"
-                  class="w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2 text-xs font-medium text-slate-900 outline-none"
+                  aria-label="Pilih warna bebas"
+                  class="h-8 w-10 cursor-pointer rounded-lg border border-slate-300 bg-white p-0.5"
                 />
               </div>
-            </label>
+              <span
+                class="mt-2 inline-flex min-h-[36px] items-center rounded-control px-3 text-xs font-semibold"
+                :style="{ backgroundColor: normalizeHex(profileForm.store_theme_color), color: onAccentText(normalizeHex(profileForm.store_theme_color)) }"
+              >Pratinjau tombol toko</span>
+            </div>
           </div>
-          <label v-if="!onboarding" class="flex cursor-pointer items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5">
+          <div v-if="!onboarding" class="flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5">
             <div>
               <span class="block text-xs font-bold text-slate-800">Tampilkan WhatsApp di Halaman Toko Publik</span>
-              <span class="block text-[11px] text-slate-600">Jika nonaktif, nomor WA tetap tersembunyi dari publik.</span>
+              <span class="block text-xs text-slate-600">Jika nonaktif, nomor WA tetap tersembunyi dari publik.</span>
             </div>
-            <input
-              v-model="profileForm.show_wa_public"
-              type="checkbox"
-              class="h-4 w-4 rounded border-slate-300 text-[#065F46] focus:ring-[#065F46]"
-            />
-          </label>
+            <UiToggle v-model="profileForm.show_wa_public" label="Tampilkan WhatsApp di halaman toko publik" />
+          </div>
           <div v-if="!onboarding" class="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <label class="text-xs font-bold text-slate-700">
               Area / Kota
               <input v-model="profileForm.area_kota" type="text" placeholder="Kecamatan, Kota"
-                class="mt-1 w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2 text-xs font-medium text-slate-900">
+                class="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-900">
             </label>
             <label class="text-xs font-bold text-slate-700">
               Jenis Usaha
-              <select v-model="profileForm.jenis_usaha" class="mt-1 w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2 text-xs font-medium text-slate-900">
+              <select v-model="profileForm.jenis_usaha" class="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-900">
                 <option>Penghasil</option>
                 <option>Pengolah/Kreatif</option>
                 <option>Keduanya</option>
@@ -197,7 +203,7 @@
             <p class="text-xs font-semibold text-[#065F46]">
               {{ currentUser?.slug_toko ? 'Edit Toko Saya' : 'Buka Toko UMKM Saya' }}
             </p>
-            <p class="mt-0.5 text-[11px] text-slate-600">
+            <p class="mt-0.5 text-xs text-slate-600">
               {{
                 currentUser?.slug_toko
                   ? 'Perbarui nama toko, slug tautan publik, deskripsi, tema warna, banner, dan visibilitas WhatsApp.'
@@ -215,7 +221,7 @@
               placeholder="628xxxxxxxxxx"
               class="w-full mt-1 bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-xs font-bold text-slate-900 outline-none"
             />
-            <p class="text-[11px] text-slate-600 mt-1">
+            <p class="text-xs text-slate-600 mt-1">
               Dipakai saat mitra menghubungi Anda melalui ruang chat dan kesepakatan transaksi.
             </p>
           </div>
@@ -246,7 +252,7 @@
             <div class="font-extrabold flex items-center gap-1.5">
               <span>Perlindungan Privasi Lokasi</span>
             </div>
-            <p class="text-[11px] leading-relaxed text-emerald-900 font-medium">
+            <p class="text-xs leading-relaxed text-emerald-900 font-medium">
               Untuk menjaga privasi, lokasi yang ditampilkan hanya perkiraan dan tidak menunjukkan alamat tepat Anda.
             </p>
           </div>
@@ -260,22 +266,22 @@
             >
               <div class="flex items-center justify-between">
                 <span class="text-xs font-black uppercase text-slate-700 flex items-center gap-1.5">
-                  <span class="w-5 h-5 rounded-full bg-brand-600 text-white text-[11px] flex items-center justify-center">
+                  <span class="w-5 h-5 rounded-full bg-brand-600 text-white text-xs flex items-center justify-center">
                     {{ slotNum }}
                   </span>
                   <span>Alamat Usaha {{ slotNum }}</span>
                 </span>
-                <span v-if="getSlot(slotNum)" class="text-[10px] font-extrabold text-emerald-800 bg-emerald-100 px-2 py-0.5 rounded-full">
+                <span v-if="getSlot(slotNum)" class="text-xs font-extrabold text-emerald-800 bg-emerald-100 px-2 py-0.5 rounded-full">
                   Tersimpan (Titik Perkiraan Aktif)
                 </span>
-                <span v-else class="text-[10px] text-slate-600 font-medium">
+                <span v-else class="text-xs text-slate-600 font-medium">
                   Belum disetel
                 </span>
               </div>
 
               <!-- Input Label Alamat -->
               <div>
-                <label class="text-[11px] font-bold text-slate-600">Nama Tempat (Label):</label>
+                <label class="text-xs font-bold text-slate-600">Nama Tempat (Label):</label>
                 <input
                   type="text"
                   v-model="slotLabels[slotNum]"
@@ -305,10 +311,10 @@
             <h4 class="font-extrabold text-slate-900 flex items-center gap-1.5 text-sm">
               Ketentuan Privasi
             </h4>
-            <p class="text-[11px] leading-relaxed text-slate-600">
+            <p class="text-xs leading-relaxed text-slate-600">
               Platform TemuUsaha membatasi data pribadi seminimal mungkin:
             </p>
-            <ul class="list-disc list-inside space-y-1 text-[11px] text-slate-600 pl-1 font-medium">
+            <ul class="list-disc list-inside space-y-1 text-xs text-slate-600 pl-1 font-medium">
               <li>Koordinat presisi dan alamat jalan <strong>tidak pernah disimpan</strong> di server mana pun.</li>
               <li>Pencari hanya melihat perkiraan jarak antar titik acak (maksimal 1 km pergeseran tetap).</li>
               <li>Komunikasi dilakukan langsung antar-pengguna via WhatsApp tanpa perantara.</li>
@@ -320,12 +326,12 @@
             <div class="text-xs font-black text-red-950 flex items-center gap-1">
               <span>Zona Bahaya: Hapus Akun Permanen</span>
             </div>
-            <p class="text-[11px] text-red-900 leading-relaxed font-medium">
+            <p class="text-xs text-red-900 leading-relaxed font-medium">
               Tindakan ini akan menghapus akun, seluruh postingan aktif, alamat usaha, dan riwayat transaksi Anda secara permanen sesuai ketentuan UU Perlindungan Data Pribadi (UU PDP).
             </p>
             <button
               @click="showDeleteConfirm = true"
-              class="min-h-[44px] py-2.5 px-4 bg-[#B91C1C] hover:bg-red-800 active:scale-95 text-white font-black text-xs rounded-xl shadow transition"
+              class="min-h-[44px] py-2.5 px-4 bg-white border border-[#B42318] text-[#B42318] hover:bg-rose-50 font-black text-xs rounded-xl shadow transition"
             >
               Hapus Akun & Data Pribadi Saya
             </button>
@@ -333,7 +339,7 @@
               <p>Hapus akun dan data profil secara permanen? Tindakan ini tidak dapat dibatalkan.</p>
               <div class="mt-2 flex justify-end gap-2">
                 <button type="button" @click="showDeleteConfirm = false" class="min-h-[44px] rounded-lg bg-slate-100 px-3 py-2 font-bold text-slate-700">Batal</button>
-                <button type="button" @click="handleDeleteAccount" class="min-h-[44px] rounded-lg bg-[#B91C1C] px-3 py-2 font-bold text-white">Hapus Permanen</button>
+                <button type="button" @click="handleDeleteAccount" class="min-h-[44px] rounded-lg bg-[#B42318] px-3 py-2 font-bold text-white">Hapus Permanen</button>
               </div>
             </div>
           </div>
@@ -351,6 +357,8 @@ import { normalizeWhatsAppNumber } from '../lib/whatsapp';
 import { normalizeStoreSlug } from '../lib/slug';
 import { useModalDismiss } from '../composables/useModalDismiss';
 import { mapSafeErrorMessage } from '../lib/safeError';
+import UiToggle from './ui/UiToggle.vue';
+import { STORE_THEME_PRESETS, normalizeHex, onAccentText } from '../lib/storeTheme';
 
 const props = withDefaults(defineProps<{ onboarding?: boolean }>(), { onboarding: false });
 const onboarding = props.onboarding;

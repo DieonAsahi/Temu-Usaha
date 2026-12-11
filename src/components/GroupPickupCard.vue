@@ -9,7 +9,7 @@
 
         <span
           :class="[
-            'text-[11px] font-extrabold px-2.5 py-0.5 rounded-full',
+            'text-xs font-extrabold px-2.5 py-0.5 rounded-full',
             pickup.status === 'terbuka'
               ? 'bg-emerald-100 text-emerald-800'
               : pickup.status === 'penuh'
@@ -49,11 +49,11 @@
         ></div>
       </div>
 
-      <div class="flex items-center justify-between text-[11px] text-slate-500 pt-1">
+      <div class="flex items-center justify-between text-xs text-slate-500 pt-1">
         <span>Sisa kuota: <strong>{{ remainingVolume }} {{ pickup.satuan }}</strong></span>
         <span>{{ (pickup.members || []).length }} UMKM bergabung</span>
       </div>
-      <ul v-if="pickup.members?.length" class="space-y-1 border-t border-slate-200 pt-2 text-[11px] text-slate-600">
+      <ul v-if="pickup.members?.length" class="space-y-1 border-t border-slate-200 pt-2 text-xs text-slate-600">
         <li v-for="member in pickup.members" :key="member.id" class="flex justify-between gap-2">
           <span class="truncate">{{ member.user_nama || 'Anggota UMKM' }}</span>
           <strong class="shrink-0">{{ member.volume_diambil }} {{ pickup.satuan }}</strong>
@@ -64,16 +64,16 @@
     <!-- Detail Rencana & Biaya -->
     <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
       <div class="bg-slate-50 rounded-xl p-2.5 border border-slate-100">
-        <p class="text-[11px] text-slate-600">Rencana Pengambilan:</p>
+        <p class="text-xs text-slate-600">Rencana Pengambilan:</p>
         <p class="font-bold text-slate-800 flex items-center gap-1 mt-0.5">
           <span>{{ formatDate(pickup.tanggal_rencana) }}</span>
         </p>
       </div>
 
       <div class="bg-slate-50 rounded-xl p-2.5 border border-slate-100">
-        <p class="text-[11px] text-slate-600">Estimasi Patungan:</p>
+        <p class="text-xs text-slate-600">Estimasi Patungan:</p>
         <p class="font-extrabold text-slate-800 flex items-center gap-1 mt-0.5 font-heading">
-          <span>Rp {{ (pickup.estimasi_patungan_per_orang || 0).toLocaleString('id-ID') }} / orang</span>
+          <span>Rp{{ (pickup.estimasi_patungan_per_orang || 0).toLocaleString('id-ID') }} / orang</span>
         </p>
       </div>
     </div>
@@ -122,7 +122,7 @@
         <button
           type="button"
           @click="$emit('join-kloter', pickup)"
-          class="w-full bg-[#065F46] hover:bg-[#064E3B] text-white font-bold text-xs sm:text-sm py-2.5 px-4 rounded-xl min-h-[44px] flex items-center justify-center gap-2 transition"
+          class="w-full bg-[#065F46] hover:bg-[#044E3B] text-white font-bold text-xs sm:text-sm py-2.5 px-4 rounded-xl min-h-[44px] flex items-center justify-center gap-2 transition"
         >
           <span>Gabung Kloter Patungan</span>
         </button>

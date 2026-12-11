@@ -31,7 +31,7 @@
       class="inline-flex items-center gap-1 rounded-full bg-slate-50 px-2 py-0.5 text-slate-500 border border-slate-200 font-normal"
       :title="`Tanggal bergabung: ${formatDate(tanggalBergabung)}`"
     >
-      <span class="text-[11px]">Gabung {{ formatMonthYear(tanggalBergabung) }}</span>
+      <span class="text-xs">Gabung {{ formatMonthYear(tanggalBergabung) }}</span>
     </span>
   </div>
 </template>

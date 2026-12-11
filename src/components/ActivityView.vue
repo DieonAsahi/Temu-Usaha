@@ -21,7 +21,7 @@
           ]"
         >
           <span class="sm:hidden truncate">Berjalan</span><span class="hidden sm:inline">Transaksi Berjalan</span>
-          <span v-if="myActiveDeals.length > 0" class="px-1.5 py-0.2 bg-brand-100 text-brand-800 rounded-full text-[10px]">
+          <span v-if="myActiveDeals.length > 0" class="px-1.5 py-0.2 bg-brand-100 text-brand-800 rounded-full text-xs">
             {{ myActiveDeals.length }}
           </span>
         </button>
@@ -34,7 +34,7 @@
           ]"
         >
           <span>Notifikasi</span>
-          <span v-if="unreadNotificationsCount > 0" class="px-1.5 py-0.2 bg-red-600 text-white rounded-full text-[10px]">
+          <span v-if="unreadNotificationsCount > 0" class="px-1.5 py-0.2 bg-brand text-white rounded-full text-xs">
             {{ unreadNotificationsCount }}
           </span>
         </button>
@@ -62,19 +62,19 @@
           <div class="flex flex-wrap items-center justify-between gap-2">
             <span
               v-if="deal.status === 'menunggu_otomatis'"
-              class="px-2.5 py-0.5 rounded-full text-[11px] font-black bg-amber-100 text-amber-900 flex items-center gap-1"
+              class="px-2.5 py-0.5 rounded-full text-xs font-black bg-amber-100 text-amber-900 flex items-center gap-1"
             >
               <span>Menunggu Konfirmasi Pihak Kedua (Batas 3 Hari)</span>
             </span>
             <span
               v-else-if="deal.status === 'dalam_aduan'"
-              class="px-2.5 py-0.5 rounded-full text-[11px] font-black bg-red-100 text-red-900 flex items-center gap-1"
+              class="px-2.5 py-0.5 rounded-full text-xs font-black bg-red-100 text-red-900 flex items-center gap-1"
             >
               <span>Dalam Aduan Admin</span>
             </span>
             <span
               v-else
-              class="px-2.5 py-0.5 rounded-full text-[11px] font-black bg-emerald-50 text-emerald-900 border border-emerald-200 flex items-center gap-1"
+              class="px-2.5 py-0.5 rounded-full text-xs font-black bg-emerald-50 text-emerald-900 border border-emerald-200 flex items-center gap-1"
             >
               <span>Transaksi Berjalan</span>
             </span>
@@ -155,7 +155,7 @@
           <div class="flex-1 min-w-0">
             <div class="flex items-center justify-between gap-2">
               <h4 class="text-xs font-black text-slate-900">{{ notif.judul }}</h4>
-              <span class="text-[10px] text-slate-600">{{ formatDate(notif.dibuat_pada) }}</span>
+              <span class="text-xs text-slate-600">{{ formatDate(notif.dibuat_pada) }}</span>
             </div>
             <p class="text-xs text-slate-600 mt-0.5 leading-relaxed">
               {{ notif.isi }}
@@ -179,7 +179,7 @@
           class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-2"
         >
           <div>
-            <div class="flex items-center gap-1.5 text-[11px] font-black" :class="deal.status === 'selesai' ? 'text-emerald-800' : 'text-slate-500'">
+            <div class="flex items-center gap-1.5 text-xs font-black" :class="deal.status === 'selesai' ? 'text-emerald-800' : 'text-slate-500'">
               <span v-if="deal.status === 'selesai'">TRANSAKSI SELESAI</span>
               <span v-else>DIBATALKAN</span>
               <span>•</span>
@@ -194,7 +194,7 @@
           </div>
 
           <div class="text-xs text-slate-600">
-            ID: <span class="font-mono text-[10px]">{{ deal.id.substring(0, 8) }}</span>
+            ID: <span class="font-mono text-xs">{{ deal.id.substring(0, 8) }}</span>
           </div>
         </div>
       </div>

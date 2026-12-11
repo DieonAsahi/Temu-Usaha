@@ -1238,6 +1238,7 @@ export function useWasteApp() {
       options: {
         data: {
           nama_tampilan: cleanName,
+          username: payload.username?.trim() || null,
           is_umkm_store: isUmkm,
           store_name: isUmkm ? cleanStoreName : null,
           nama_toko_profesi: isUmkm ? cleanStoreName : null
@@ -1249,6 +1250,25 @@ export function useWasteApp() {
       await syncUserProfile(data.user.id, data.user.email || cleanEmail);
     }
     return { success: true, needsEmailVerification: !data?.session };
+  }
+
+  async function completeOnboardingProfile(payload: { storeName?: string; areaKota?: string }) {
+    if (!currentUser.value || !isSupabaseConfigured || !supabase) return false;
+    const storeName = payload.storeName?.trim() || '';
+    const areaKota = payload.areaKota?.trim() || '';
+    const update: Record<string, string | null> = { diperbarui_pada: new Date().toISOString() };
+    if (areaKota) update.area_kota = areaKota;
+    if (storeName) {
+      update.nama_toko_profesi = storeName;
+      if (!currentUser.value.slug_toko) {
+        const base = normalizeStoreSlug(storeName) || 'umkm';
+        update.slug_toko = `${base.slice(0, 49).replace(/-+$/g, '')}-${currentUser.value.id.replace(/-/g, '').slice(0, 12)}`;
+      }
+    }
+    const { error } = await supabase.from('profiles').update(update).eq('id', currentUser.value.id);
+    if (error) throw new Error(mapSafeErrorMessage(error, 'Profil usaha belum dapat disimpan.'));
+    await syncUserProfile(currentUser.value.id, currentUser.value.email);
+    return true;
   }
 
   async function verifyEmailOtp(email: string, code: string) {
@@ -3544,7 +3564,7 @@ export function useWasteApp() {
         ? 'Gratis'
         : listing.jenis_harga === 'barter'
         ? `Barter (${listing.keterangan_barter || ''})`
-        : `Rp ${listing.nominal_harga.toLocaleString('id-ID')}/${listing.satuan}`;
+        : `Rp${listing.nominal_harga.toLocaleString('id-ID')}/${listing.satuan}`;
 
     const text = `Halo *${listing.nama_tampilan}*, saya tertarik memesan pasokan di TemuUsaha:
 *${listing.judul}*
@@ -8591,6 +8611,7 @@ Apakah masih tersedia untuk saya ambil? Terima kasih.`;
     continueWithGoogle,
     loginWithPassword,
     registerWithPassword,
+    completeOnboardingProfile,
     checkStoreAvailability,
     logout,
     updateProfile,

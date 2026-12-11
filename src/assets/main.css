@@ -8,24 +8,56 @@
     font-family: 'Poppins', sans-serif;
     overflow-x: clip;
   }
-  
+
   body {
     touch-action: manipulation;
     font-size: 14px;
-    color: #0F172A;
+    line-height: 22px;
+    color: #0F2A24;
     background-color: #EEF2F1;
+  }
+
+  /* DS v2: Body 16/26 di desktop. Mobile memakai Small 14/22. */
+  @media (min-width: 1024px) {
+    body {
+      font-size: 16px;
+      line-height: 26px;
+    }
   }
 
   h1, h2, h3, h4, h5, h6 {
     font-family: 'Poppins', sans-serif;
+    font-weight: 600;
   }
 
   button, a, input, select, textarea {
     touch-action: manipulation;
   }
+
+  input::placeholder,
+  textarea::placeholder {
+    color: #7A8C86;
+  }
+
+  /* DS v2: fokus = ring teal 2px dengan offset. */
+  :focus-visible {
+    outline: 2px solid #42A08A;
+    outline-offset: 2px;
+  }
 }
 
-/* Custom mobile card touch ripple & scroll styles */
+@layer components {
+  /* Micro-label: 12/16 w500, kapital, +4%, Text Muted. */
+  .micro-label {
+    @apply text-micro font-medium uppercase text-ink-3;
+  }
+
+  /* Angka data: 28 sampai 40, w600. */
+  .data-number {
+    @apply text-h2 font-semibold text-ink lg:text-h1;
+  }
+}
+
 .hide-scrollbar::-webkit-scrollbar {
   display: none;
 }
@@ -36,4 +68,3 @@
 
 .no-scrollbar::-webkit-scrollbar { display: none; }
 .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
-

@@ -1,5 +1,5 @@
 <template>
-  <div class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-3 backdrop-blur-[1px] sm:p-4" @click.self="emit('close')">
+  <div class="fixed inset-0 z-50 flex items-center justify-center bg-[#0F2A24]/40 p-3 sm:p-4" @click.self="emit('close')">
     <div
       class="flex max-h-[88dvh] w-full max-w-lg flex-col overflow-hidden rounded-2xl border border-[#D7E0DD] bg-white shadow-xl"
     >
@@ -9,7 +9,7 @@
           <h2 class="text-base sm:text-lg font-black text-slate-900">
             Laporkan Pelanggaran
           </h2>
-          <p class="text-[11px] text-slate-500 font-medium">
+          <p class="text-xs text-slate-500 font-medium">
             Laporan pengaduan wajib menyertakan foto bukti fisik
           </p>
         </div>
@@ -30,11 +30,11 @@
         <div class="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain px-4 py-4 sm:px-5">
         <!-- Rincian Target yang Dilaporkan -->
         <div class="p-3 bg-red-50/70 border border-red-200 rounded-2xl text-xs space-y-1">
-          <div class="text-red-800 font-bold uppercase text-[10px]">Target Pengaduan</div>
+          <div class="text-red-800 font-bold uppercase text-xs">Target Pengaduan</div>
           <div class="font-black text-slate-900">
             {{ targetTitle }}
           </div>
-          <div v-if="terlaporNama" class="text-slate-600 font-medium text-[11px]">
+          <div v-if="terlaporNama" class="text-slate-600 font-medium text-xs">
             Pengguna terlapor: <strong class="text-slate-900">{{ terlaporNama }}</strong>
           </div>
         </div>
@@ -78,7 +78,7 @@
             <label class="text-xs font-bold text-slate-800">
               Foto Bukti Fisik <strong class="text-red-500">* (Wajib)</strong>
             </label>
-            <span class="text-[10px] text-red-600 font-extrabold uppercase">Wajib Dilampirkan</span>
+            <span class="text-xs text-red-600 font-extrabold uppercase">Wajib Dilampirkan</span>
           </div>
 
           <!-- Preview Foto Bukti -->
@@ -88,7 +88,7 @@
               type="button"
               aria-label="Hapus foto bukti"
               @click="fotoBukti = ''"
-              class="absolute top-1 right-1 min-h-[44px] min-w-[44px] bg-[#B91C1C] text-white rounded-full flex items-center justify-center text-xs font-bold shadow"
+              class="absolute top-1 right-1 min-h-[44px] min-w-[44px] bg-[#B42318] text-white rounded-full flex items-center justify-center text-xs font-bold shadow"
             >
               <svg class="h-3 w-3" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.75" aria-hidden="true">
                 <path stroke-linecap="round" d="m6 6 12 12M18 6 6 18" />
@@ -113,7 +113,7 @@
                 + Foto Bahan Terlarang
               </button>
             </div>
-            <p class="text-[11px] text-slate-500 leading-relaxed">
+            <p class="text-xs text-slate-500 leading-relaxed">
               Laporan tanpa foto bukti fisik tidak akan diproses oleh tim pengawas platform.
             </p>
           </div>
@@ -125,7 +125,7 @@
           <button
             type="submit"
             :disabled="!fotoBukti || isSubmitting"
-            class="w-full py-3.5 px-4 bg-red-600 hover:bg-red-700 active:scale-95 text-white font-black text-xs sm:text-sm rounded-2xl shadow-lg shadow-red-600/30 transition disabled:opacity-50 flex items-center justify-center gap-2"
+            class="w-full py-3.5 px-4 bg-white border border-[#B42318] text-[#B42318] hover:bg-rose-50 font-black text-xs sm:text-sm rounded-2xl shadow-lg shadow-red-600/30 transition disabled:opacity-50 flex items-center justify-center gap-2"
           >
             <span>Kirim Laporan Pengaduan</span>
           </button>

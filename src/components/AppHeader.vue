@@ -1,216 +1,118 @@
 <template>
-  <header class="sticky top-0 z-40 w-full bg-[#F7FAF9]/95 backdrop-blur border-b border-[#D7E0DD] shadow-sm">
-    <div class="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-2.5 flex items-center justify-between gap-2 min-w-0">
-      <!-- 1. Logo & Branding -->
-      <div class="flex items-center gap-2.5 cursor-pointer shrink-0" @click="$emit('navigate-home')">
-        <div class="w-10 h-10 rounded-xl bg-[#065F46] flex items-center justify-center text-white">
-          <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.75" aria-hidden="true">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
-          </svg>
-        </div>
-        <div>
-          <div class="flex items-center gap-1.5">
-            <h1 class="text-base sm:text-lg font-black text-slate-900 leading-tight font-heading">
-              TemuUsaha
-            </h1>
-          </div>
-          <p class="text-[11px] text-slate-500 font-medium leading-none mt-0.5 hidden sm:block lg:hidden">
-            {{ isCurrentAdminRoute ? 'Panel Pengawas /admin' : 'Katalog & Kolaborasi UMKM' }}
-          </p>
-        </div>
-      </div>
+  <!-- Navbar kapsul DS v2 (4.1): sticky 16px dari atas, maks. 1200px, tinggi 64px, bulat penuh, border 1px, tanpa bayangan. -->
+  <header class="sticky top-2 z-40 w-full px-3 pt-2 sm:px-6 lg:top-4 lg:pt-4">
+    <div class="mx-auto flex h-16 w-full max-w-content min-w-0 items-center justify-between gap-2 rounded-full border border-line bg-white pl-3 pr-2 sm:pl-5">
+      <!-- Logo -->
+      <button type="button" class="flex shrink-0 items-center gap-2.5" aria-label="TemuUsaha, ke beranda" @click="$emit('navigate-home')">
+        <span class="flex h-9 w-9 items-center justify-center rounded-full bg-brand text-white">
+          <UiIcon name="shopping-basket" :size="18" />
+        </span>
+        <span class="text-base font-semibold text-ink">TemuUsaha</span>
+        <span v-if="variant === 'admin'" class="rounded-full bg-mint-tint px-2.5 py-0.5 text-xs font-medium text-brand">Admin</span>
+      </button>
 
-      <!-- 2. Navigasi Horizontal Desktop (hidden lg:flex) -->
-      <nav v-if="!isAuthRoute" class="hidden lg:flex items-center gap-0.5 bg-slate-100/90 p-1 rounded-2xl border border-slate-200">
-        <!-- Katalog terpadu (Barang & Toko UMKM) -->
+      <!-- Menu kapsul desktop -->
+      <nav class="hidden min-w-0 items-center gap-1 lg:flex" aria-label="Menu utama">
         <button
+          v-for="item in menuItems"
+          :key="item.key"
           type="button"
-          @click="handleTabClick('cari')"
+          :aria-current="item.active ? 'page' : undefined"
           :class="[
-            'px-2.5 py-1.5 rounded-xl text-[11px] xl:text-xs 2xl:text-[13px] font-bold transition flex items-center gap-1 min-h-[36px] whitespace-nowrap',
-            isKatalogActive
-              ? 'bg-white text-emerald-800 shadow-sm font-extrabold'
-              : 'text-slate-600 hover:text-slate-900 hover:bg-white/60'
+            'inline-flex h-10 items-center gap-2 whitespace-nowrap rounded-full px-4 text-sm transition',
+            item.active ? 'bg-mint-tint font-semibold text-brand' : 'font-medium text-ink-2 hover:bg-surface-soft hover:text-ink'
           ]"
+          @click="item.onClick()"
         >
-          <span>Katalog</span>
-        </button>
-
-        <!-- 3. Pesan -->
-        <button
-          @click="handleTabClick('pesan')"
-          :class="[
-            'px-1 py-1.5 rounded-xl text-[11px] xl:text-xs 2xl:text-[13px] font-bold transition flex items-center gap-1 min-h-[36px] whitespace-nowrap',
-            currentTab === 'pesan'
-              ? 'bg-white text-emerald-800 shadow-sm font-extrabold'
-              : 'text-slate-600 hover:text-slate-900 hover:bg-white/60'
-          ]"
-        >
-          <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.75" aria-hidden="true">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M4 5.75A2.75 2.75 0 0 1 6.75 3h10.5A2.75 2.75 0 0 1 20 5.75v8.5A2.75 2.75 0 0 1 17.25 17H9l-5 4V5.75Z" />
-            <path stroke-linecap="round" d="M8 8h8M8 12h5" />
-          </svg>
-          <span>Pesan</span>
-        </button>
-
-        <!-- 4. Patungan Angkut -->
-        <button
-          @click="handleTabClick('patungan')"
-          :class="[
-            'px-1 py-1.5 rounded-xl text-[11px] xl:text-xs 2xl:text-[13px] font-bold transition flex items-center gap-1 min-h-[36px] whitespace-nowrap',
-            currentTab === 'patungan'
-              ? 'bg-white text-emerald-800 shadow-sm font-extrabold'
-              : 'text-slate-600 hover:text-slate-900 hover:bg-white/60'
-          ]"
-        >
-          <span>Komunitas</span>
-        </button>
-
-        <!-- 4. Buku Kas & HPP -->
-        <button
-          @click="handleTabClick('kalkulator-kamus')"
-          :class="[
-            'px-1 py-1.5 rounded-xl text-[11px] xl:text-xs 2xl:text-[13px] font-bold transition flex items-center gap-1 min-h-[36px] whitespace-nowrap',
-            currentTab === 'kalkulator-kamus'
-              ? 'bg-white text-emerald-800 shadow-sm font-extrabold'
-              : 'text-slate-600 hover:text-slate-900 hover:bg-white/60'
-          ]"
-        >
-          <span>Buku Kas & HPP</span>
-        </button>
-
-        <!-- 5. Aktivitas (jika login) -->
-        <button
-          v-if="isAuthenticated"
-          @click="handleTabClick('aktivitas')"
-          aria-label="Aktivitas"
-          title="Aktivitas"
-          :class="[
-            'px-1 py-1.5 rounded-xl text-[11px] xl:text-xs 2xl:text-[13px] font-bold transition flex items-center gap-1 relative min-h-[36px] whitespace-nowrap',
-            currentTab === 'aktivitas'
-              ? 'bg-white text-emerald-800 shadow-sm font-extrabold'
-              : 'text-slate-600 hover:text-slate-900 hover:bg-white/60'
-          ]"
-        >
-          <span class="hidden 2xl:inline">Aktivitas</span>
-          <span
-            v-if="unreadNotificationsCount > 0"
-            class="w-4 h-4 rounded-full bg-red-600 text-white text-[9px] font-black flex items-center justify-center ml-0.5"
-          >
-            {{ unreadNotificationsCount }}
-          </span>
-        </button>
-
-        <!-- 6. Dampak Lingkungan -->
-        <button
-          @click="handleTabClick('dampak')"
-          :class="[
-            'px-1 py-1.5 rounded-xl text-[11px] xl:text-xs 2xl:text-[13px] font-bold transition flex items-center gap-1 min-h-[36px] whitespace-nowrap',
-            currentTab === 'dampak'
-              ? 'bg-white text-emerald-800 shadow-sm font-extrabold'
-              : 'text-slate-600 hover:text-slate-900 hover:bg-white/60'
-          ]"
-        >
-          <span>Dampak</span>
-        </button>
-
-        <!-- 8. Akun (jika login) -->
-        <button
-          v-if="isAuthenticated"
-          @click="handleTabClick('akun')"
-          aria-label="Akun"
-          title="Akun"
-          :class="[
-            'px-1 py-1.5 rounded-xl text-[11px] xl:text-xs 2xl:text-[13px] font-bold transition flex items-center gap-1 min-h-[36px] whitespace-nowrap',
-            currentTab === 'akun'
-              ? 'bg-white text-emerald-800 shadow-sm font-extrabold'
-              : 'text-slate-600 hover:text-slate-900 hover:bg-white/60'
-          ]"
-        >
-          <span class="hidden 2xl:inline">Akun</span>
+          <UiIcon :name="item.icon" />
+          <span>{{ item.label }}</span>
+          <UiCountBadge v-if="item.count" :count="item.count" />
         </button>
       </nav>
 
-      <!-- 3. Tombol Aksi Kanan -->
-      <div class="flex items-center gap-1 shrink-0">
-        <button
-          v-if="isAuthenticated && !isAuthRoute"
-          type="button"
-          @click="handleTabClick('aktivitas')"
-          aria-label="Aktivitas"
-          class="relative inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl p-2 text-slate-600 hover:bg-slate-100 lg:hidden"
-        >
-          <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9ZM10 21h4" /></svg>
-          <span v-if="unreadNotificationsCount" class="absolute right-1 top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-red-600 px-1 text-[9px] font-bold text-white">{{ unreadNotificationsCount }}</span>
-        </button>
-        <!-- Tombol Syarat & Bantuan -->
-        <button
-          @click="$emit('open-help')"
-          class="min-h-[44px] min-w-[44px] flex items-center justify-center p-2 text-slate-600 hover:text-brand-700 hover:bg-slate-100 rounded-xl transition"
-          title="Aturan Platform, Barang Terlarang & Panduan Keselamatan"
-        >
-          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8.228 9c.549-1.165 2.03-2 3.772-2 2.21 0 4 1.343 4 3 0 1.4-1.278 2.575-3.006 2.907-.542.104-.994.54-.994 1.093m0 3h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-          </svg>
-        </button>
+      <!-- Aksi kanan -->
+      <div class="flex shrink-0 items-center gap-1">
+        <template v-if="variant === 'guest'">
+          <button type="button" class="hidden h-10 items-center rounded-full px-4 text-sm font-semibold text-brand hover:bg-surface-soft sm:inline-flex" @click="$emit('navigate-login')">Masuk</button>
+          <button type="button" class="inline-flex h-10 items-center rounded-full bg-brand px-4 text-sm font-semibold text-white hover:bg-brand-hover" @click="$emit('navigate-register')">Daftar Gratis</button>
+        </template>
 
-        <!-- Tombol Menuju /admin -->
-        <button
-          v-if="isAdmin && !isCurrentAdminRoute"
-          @click="$emit('navigate-admin')"
-          class="hidden lg:flex min-h-[44px] px-2.5 py-1.5 text-xs font-black bg-slate-900 hover:bg-slate-800 text-white rounded-xl shadow-sm items-center gap-1 transition"
-          title="Panel Pengawas & Moderasi /admin"
-        >
-          <span>/admin</span>
-        </button>
-
-        <!-- Tombol Masuk jika Tamu di rute non-auth -->
-        <button
-          v-if="!isAuthenticated && !isAuthRoute"
-          @click="$emit('navigate-login')"
-          class="hidden lg:inline-flex min-h-[44px] items-center gap-1.5 px-3.5 py-2 text-xs font-bold text-white bg-brand-600 hover:bg-brand-700 active:scale-95 rounded-xl shadow-sm transition"
-        >
-          <span>Masuk</span>
-        </button>
-
-        <!-- Profil & Tombol Keluar HANYA saat sudah masuk -->
-        <div v-else-if="isAuthenticated" class="flex items-center gap-1.5">
+        <template v-else>
           <button
-            @click="$emit('open-settings')"
-            class="hidden lg:flex min-h-[44px] items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 border border-slate-200 text-slate-800 text-xs font-bold transition"
-            title="Pengaturan Akun & Alamat Usaha"
+            v-if="variant === 'login'"
+            type="button"
+            aria-label="Notifikasi dan aktivitas"
+            :class="['relative inline-flex h-10 w-10 items-center justify-center rounded-full transition', currentTab === 'aktivitas' ? 'bg-mint-tint text-brand' : 'text-ink-2 hover:bg-surface-soft']"
+            @click="handleTabClick('aktivitas')"
           >
-            <span class="max-w-[56px] sm:max-w-[72px] truncate">
-              {{ currentUser?.nama_tampilan || 'Profil' }}
-            </span>
+            <UiIcon name="bell" />
+            <span class="absolute -right-0.5 -top-0.5"><UiCountBadge :count="unreadNotificationsCount" ring /></span>
+          </button>
+          <button type="button" aria-label="Bantuan dan aturan platform" class="inline-flex h-10 w-10 items-center justify-center rounded-full text-ink-2 hover:bg-surface-soft" @click="$emit('open-help')">
+            <UiIcon name="help-circle" />
+          </button>
+          <button
+            v-if="variant === 'login'"
+            type="button"
+            class="hidden h-10 items-center gap-1.5 rounded-full bg-brand pl-3 pr-4 text-sm font-semibold text-white hover:bg-brand-hover md:inline-flex"
+            @click="$emit('open-upload')"
+          >
+            <UiIcon name="plus" :size="18" />
+            Pajang Barang
           </button>
 
-          <button
-            @click="handleLogout"
-            class="hidden lg:inline-flex min-h-[44px] items-center gap-1 px-3 py-1.5 text-xs font-bold text-slate-700 hover:text-[#B91C1C] hover:bg-slate-100 rounded-xl transition"
-            title="Keluar Akun"
-          >
-            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
-            </svg>
-            <span>Keluar</span>
-          </button>
-        </div>
+          <!-- Avatar + menu akun -->
+          <div class="relative" @keydown.escape="isMenuOpen = false">
+            <button
+              type="button"
+              :aria-expanded="isMenuOpen"
+              aria-haspopup="menu"
+              aria-label="Menu akun"
+              :class="['inline-flex h-10 items-center gap-1 rounded-full pl-1 pr-2 transition', isMenuOpen || currentTab === 'akun' ? 'bg-mint-tint' : 'hover:bg-surface-soft']"
+              @click="isMenuOpen = !isMenuOpen"
+            >
+              <span class="flex h-8 w-8 items-center justify-center rounded-full bg-mint-tint text-xs font-semibold text-brand ring-1 ring-line">{{ initials }}</span>
+              <UiIcon name="chevron-down" :size="16" class="text-ink-2" />
+            </button>
+            <div v-if="isMenuOpen" class="fixed inset-0 z-40" aria-hidden="true" @click="isMenuOpen = false" />
+            <div v-if="isMenuOpen" role="menu" class="absolute right-0 top-12 z-50 w-60 rounded-card border border-line bg-white p-2 shadow-overlay">
+              <p class="truncate px-3 pb-2 pt-1 text-sm font-semibold text-ink">{{ currentUser?.nama_tampilan || 'Akun' }}</p>
+              <button type="button" role="menuitem" class="flex w-full items-center gap-2 rounded-control px-3 py-2 text-left text-sm text-ink-2 hover:bg-surface-soft" @click="pick(() => handleTabClick('akun'))">
+                <UiIcon name="user" :size="18" /> Profil Saya
+              </button>
+              <button type="button" role="menuitem" class="flex w-full items-center gap-2 rounded-control px-3 py-2 text-left text-sm text-ink-2 hover:bg-surface-soft" @click="pick(() => $emit('open-settings'))">
+                <UiIcon name="store" :size="18" /> {{ currentUser?.slug_toko ? 'Toko Saya' : 'Buka Toko' }}
+              </button>
+              <button v-if="variant === 'login'" type="button" role="menuitem" class="flex w-full items-center gap-2 rounded-control px-3 py-2 text-left text-sm text-ink-2 hover:bg-surface-soft md:hidden" @click="pick(() => $emit('open-upload'))">
+                <UiIcon name="plus" :size="18" /> Pajang Barang
+              </button>
+              <button v-if="isAdmin && variant !== 'admin'" type="button" role="menuitem" class="flex w-full items-center gap-2 rounded-control px-3 py-2 text-left text-sm text-ink-2 hover:bg-surface-soft" @click="pick(() => $emit('navigate-admin'))">
+                <UiIcon name="shield" :size="18" /> Panel Admin
+              </button>
+              <div class="my-1 border-t border-line" />
+              <button type="button" role="menuitem" class="flex w-full items-center gap-2 rounded-control px-3 py-2 text-left text-sm text-ink-2 hover:bg-surface-soft" @click="pick(handleLogout)">
+                <UiIcon name="log-out" :size="18" /> Keluar
+              </button>
+            </div>
+          </div>
+        </template>
       </div>
     </div>
-
   </header>
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, ref } from 'vue';
 import { useWasteApp } from '../composables/useWasteApp';
+import UiIcon from './ui/UiIcon.vue';
+import UiCountBadge from './ui/UiCountBadge.vue';
 
 const props = defineProps<{
   isCurrentAdminRoute?: boolean;
   isAuthRoute?: boolean;
   currentTab?: string;
   currentPath: string;
+  unreadMessages?: number;
 }>();
 
 const emit = defineEmits([
@@ -221,20 +123,69 @@ const emit = defineEmits([
   'open-upload',
   'open-settings',
   'open-help',
-  'navigate-login'
+  'navigate-login',
+  'navigate-register',
+  'navigate-catalog'
 ]);
 
-const {
-  currentUser,
-  isAuthenticated,
-  isAdmin,
-  unreadNotificationsCount,
-  logout
-} = useWasteApp();
+const { currentUser, isAuthenticated, isAdmin, unreadNotificationsCount, logout } = useWasteApp();
+const isMenuOpen = ref(false);
 
-const isKatalogActive = computed(
-  () => props.currentTab === 'cari' && (props.currentPath === '/' || props.currentPath === '/umkm')
-);
+/** Tiga varian navbar DS v2: Tamu, Login, Admin. Toko publik memakai varian Tamu. */
+const variant = computed<'guest' | 'login' | 'admin'>(() => {
+  if (props.isCurrentAdminRoute && isAdmin.value) return 'admin';
+  if (!isAuthenticated.value || props.currentPath.startsWith('/toko/')) return 'guest';
+  return 'login';
+});
+
+const onHome = computed(() => ['/', '/umkm', '/katalog'].includes(props.currentPath));
+
+const menuItems = computed(() => {
+  if (variant.value === 'admin') {
+    return [{ key: 'dasbor', label: 'Dasbor', icon: 'layout-grid', active: true, count: 0, onClick: () => undefined }];
+  }
+  if (variant.value === 'guest') {
+    // Varian Tamu (Landing): Fitur, Cara Kerja, Katalog.
+    return [
+      { key: 'fitur', label: 'Fitur', icon: 'sparkles', active: false, count: 0, onClick: () => goLandingSection('fitur') },
+      { key: 'cara-kerja', label: 'Cara Kerja', icon: 'list-checks', active: false, count: 0, onClick: () => goLandingSection('cara-kerja') },
+      { key: 'katalog', label: 'Katalog', icon: 'layout-grid', active: props.currentPath === '/katalog' || props.currentPath === '/umkm', count: 0, onClick: () => emit('navigate-catalog') }
+    ];
+  }
+  // Varian Login: Katalog, Komunitas, Pesan, Buku Kas, Dampak. Aktivitas/Profil/Toko tidak mengaktifkan menu.
+  const tab = (key: string) => onHome.value && props.currentTab === key;
+  return [
+    { key: 'cari', label: 'Katalog', icon: 'layout-grid', active: tab('cari'), count: 0, onClick: () => handleTabClick('cari') },
+    { key: 'patungan', label: 'Komunitas', icon: 'users', active: tab('patungan'), count: 0, onClick: () => handleTabClick('patungan') },
+    { key: 'pesan', label: 'Pesan', icon: 'message-square', active: tab('pesan'), count: props.unreadMessages || 0, onClick: () => handleTabClick('pesan') },
+    { key: 'kalkulator-kamus', label: 'Buku Kas', icon: 'book-open', active: tab('kalkulator-kamus'), count: 0, onClick: () => handleTabClick('kalkulator-kamus') },
+    { key: 'dampak', label: 'Dampak', icon: 'bar-chart', active: tab('dampak'), count: 0, onClick: () => handleTabClick('dampak') }
+  ];
+});
+
+const initials = computed(() => {
+  const name = (currentUser.value?.nama_tampilan || '').trim();
+  if (!name) return 'TU';
+  const parts = name.split(/\s+/);
+  return ((parts[0]?.[0] || '') + (parts[1]?.[0] || parts[0]?.[1] || '')).toUpperCase();
+});
+
+function pick(action: () => void) {
+  isMenuOpen.value = false;
+  action();
+}
+
+/** Gulir ke bagian Landing; bila sedang di halaman lain, kembali ke Landing dulu. */
+function goLandingSection(id: string) {
+  if (props.currentPath !== '/') emit('navigate-home');
+  let tries = 0;
+  const scroll = () => {
+    const el = document.getElementById(id);
+    if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    else if (tries++ < 20) window.setTimeout(scroll, 50);
+  };
+  scroll();
+}
 
 function handleTabClick(tab: string) {
   if (props.currentPath !== '/') emit('navigate-home');
@@ -245,5 +196,4 @@ async function handleLogout() {
   const ok = await logout();
   if (ok) emit('logged-out');
 }
-
 </script>
