@@ -1,5 +1,5 @@
 // Service Worker - TemuUsaha PWA
-const CACHE_NAME = 'temuusaha-cache-v2';
+const CACHE_NAME = 'temuusaha-cache-v3';
 const STATIC_ASSETS = [
   '/',
   '/index.html',
@@ -40,6 +40,11 @@ self.addEventListener('fetch', (event) => {
 
   // Skip non-GET requests and cross-origin external API calls
   if (req.method !== 'GET' || url.origin !== self.location.origin) {
+    return;
+  }
+
+  // Bypass Service Worker cache/SPA fallback for public store routes & API
+  if (url.pathname.startsWith('/toko/') || url.pathname.startsWith('/api/')) {
     return;
   }
 
