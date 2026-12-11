@@ -121,6 +121,7 @@
               :featured="index === 0 && showFeatured"
               :current-user-id="currentUserId"
               @view-store="() => {}"
+              @open-detail="(p) => $emit('open-product', p)"
               @contact-product="(product) => $emit('contact-product', product)"
               @report="(p) => $emit('report-target', 'product', p.id, p.judul_produk)"
             />
@@ -207,6 +208,7 @@ defineEmits<{
   (e: 'back-home'): void;
   (e: 'click-listing', listing: WasteListing): void;
   (e: 'contact-product', product: ShowcaseProduct): void;
+  (e: 'open-product', product: ShowcaseProduct): void;
   (e: 'report-target', type: 'product' | 'profile' | 'listing', id: string, name: string): void;
 }>();
 

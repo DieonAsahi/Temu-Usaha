@@ -67,6 +67,7 @@
         :current-user-id="currentUser?.id || null"
         @back-home="handleGoHome"
         @click-listing="openListingDetail"
+        @open-product="openProductDetail"
         @contact-product="handleProductChat"
         @report-target="handleReportTarget"
       />
@@ -74,8 +75,24 @@
 
     <!-- RUTE 3: / dan /umkm (Katalog Terpadu TemuUsaha & Tab Navigasi) -->
     <main v-else class="flex-1 min-w-0 max-w-content mx-auto w-full px-3 sm:px-6 lg:px-8 py-4 pb-24 md:pb-8 space-y-4">
+      <!-- DETAIL BARANG sesuai Figma DESAIN FIKS (8:1445, stok habis 8:1747) -->
+      <ProductDetailView
+        v-if="currentTab === 'cari' && detailProduct"
+        :product="detailProduct"
+        :all-products="showcaseProducts"
+        :seller="publicProfiles.find((p) => p.id === detailProduct?.owner_id) || null"
+        :current-user-id="currentUser?.id || null"
+        @back="closeProductDetail"
+        @open="openProductDetail"
+        @contact="handleProductChat"
+        @share="openProductShare"
+        @edit="handleEditShowcaseProduct"
+        @report="handleReportProduct"
+        @view-store="handleViewStore"
+      />
+
       <!-- KATALOG UMKM sesuai Figma DESAIN FIKS (8:822 hasil, 8:1285 pencarian kosong) -->
-      <section v-if="currentTab === 'cari'" class="pt-4 lg:pt-12">
+      <section v-else-if="currentTab === 'cari'" class="pt-4 lg:pt-12">
         <!-- Header + toolbar pencarian -->
         <header>
           <div class="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
@@ -199,6 +216,7 @@
                     :featured="index === 0 && !searchQuery.trim()"
                     :current-user-id="currentUser?.id || null"
                     @view-store="handleViewStore"
+                    @open-detail="openProductDetail"
                     @contact-product="handleProductChat"
                     @share-product="openProductShare"
                     @edit-product="handleEditShowcaseProduct"
@@ -512,6 +530,7 @@ const CashbookView = defineAsyncComponent(() => import('./components/CashbookVie
 const ActivityView = defineAsyncComponent(() => import('./components/ActivityView.vue'));
 const ImpactDashboardView = defineAsyncComponent(() => import('./components/ImpactDashboardView.vue'));
 const ProfileView = defineAsyncComponent(() => import('./components/ProfileView.vue'));
+const ProductDetailView = defineAsyncComponent(() => import('./components/ProductDetailView.vue'));
 const LandingView = defineAsyncComponent(() => import('./components/LandingView.vue'));
 const ListingDetailModal = defineAsyncComponent(() => import('./components/ListingDetailModal.vue'));
 const QuickPostModal = defineAsyncComponent(() => import('./components/QuickPostModal.vue'));
@@ -984,6 +1003,7 @@ function dismissPwaBanner() {
 }
 
 function handleTabClick(tab: string) {
+  if (tab === 'cari') detailProductRef.value = null;
   if (!isAuthenticated.value) {
     if (tab === 'cari') handleGoCatalog();
     else navigateTo('/login');
@@ -1001,11 +1021,13 @@ function handleGoAdmin() {
 }
 
 function handleGoHome() {
+  detailProductRef.value = null;
   navigateTo('/');
   currentTab.value = 'cari';
 }
 
 function handleGoCatalog() {
+  detailProductRef.value = null;
   currentTab.value = 'cari';
   navigateTo(isAuthenticated.value ? '/' : '/katalog');
 }
@@ -1087,6 +1109,25 @@ function handleListingChat(payload: { listing: WasteListing; quantity: number })
     payload.listing.nama_toko_profesi || payload.listing.nama_tampilan,
     `Saya ingin bertanya mengenai ${payload.listing.judul}. Apakah ${payload.quantity} ${payload.listing.satuan} masih tersedia?`
   );
+}
+
+const detailProductRef = ref<ShowcaseProduct | null>(null);
+/** Selalu ambil versi terbaru dari katalog supaya perubahan (edit/stok) langsung terlihat. */
+const detailProduct = computed(() =>
+  detailProductRef.value ? showcaseProducts.value.find((p) => p.id === detailProductRef.value?.id) || detailProductRef.value : null
+);
+watch(currentTab, (tab) => { if (tab !== 'cari') detailProductRef.value = null; });
+
+function openProductDetail(product: ShowcaseProduct) {
+  detailProductRef.value = product;
+  if (currentPath.value.startsWith('/toko/')) navigateTo(isAuthenticated.value ? '/' : '/katalog');
+  currentTab.value = 'cari';
+  void recordCatalogSignal({ signal_type: 'view', item_id: product.id, keyword: product.judul_produk, category: product.kategori_kreatif });
+  if (typeof window !== 'undefined') window.scrollTo({ top: 0 });
+}
+
+function closeProductDetail() {
+  detailProductRef.value = null;
 }
 
 function handleProductChat(product: ShowcaseProduct) {

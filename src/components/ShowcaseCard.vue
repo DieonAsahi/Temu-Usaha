@@ -7,9 +7,12 @@
     ]"
   >
     <!-- Foto -->
-    <div
+    <button
+      type="button"
+      :aria-label="`Lihat detail ${product.judul_produk}`"
+      @click="$emit('open-detail', product)"
       :class="[
-        'relative shrink-0 overflow-hidden bg-surface-soft',
+        'relative block shrink-0 overflow-hidden bg-surface-soft text-left',
         featured ? 'aspect-square w-full self-start rounded-control sm:w-[200px]' : 'aspect-[4/3] w-full'
       ]"
     >
@@ -28,7 +31,7 @@
       >
         Stok Habis
       </span>
-    </div>
+    </button>
 
     <!-- Isi -->
     <div :class="['flex min-w-0 flex-1 flex-col', featured ? '' : 'p-5']">
@@ -46,7 +49,7 @@
       </span>
 
       <h3 :class="['line-clamp-2 font-semibold text-ink', featured ? 'text-[28px] leading-9' : 'text-xl leading-7']">
-        {{ product.judul_produk }}
+        <button type="button" class="text-left hover:text-brand" @click="$emit('open-detail', product)">{{ product.judul_produk }}</button>
       </h3>
 
       <p class="mt-2 text-xl font-semibold leading-7 text-ink">
@@ -133,5 +136,6 @@ defineEmits<{
   (e: 'report', product: ShowcaseProduct): void;
   (e: 'contact-product', product: ShowcaseProduct): void;
   (e: 'share-product', product: ShowcaseProduct): void;
+  (e: 'open-detail', product: ShowcaseProduct): void;
 }>();
 </script>
