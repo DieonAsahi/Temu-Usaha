@@ -457,6 +457,9 @@
       :target-type="reportTargetType"
       :target-id="reportTargetId"
       :target-title="reportTargetTitle"
+      :target-subtitle="reportTargetExtra.subtitle"
+      :target-image="reportTargetExtra.image"
+      :terlapor-id="reportTargetExtra.terlaporId"
       @close="isReportOpen = false"
     />
 
@@ -969,6 +972,7 @@ const reportTargetListing = ref<WasteListing | null>(null);
 const reportTargetType = ref<TargetLaporan>('listing');
 const reportTargetId = ref<string>('');
 const reportTargetTitle = ref<string>('');
+const reportTargetExtra = ref<{ subtitle?: string; image?: string; terlaporId?: string }>({});
 const isHelpOpen = ref(false);
 const isSettingsOpen = ref(false);
 const akunView = ref<'profil' | 'toko'>('profil');
@@ -1235,6 +1239,7 @@ function openProfileReport(payload: { id: string; name: string }) {
   reportTargetType.value = 'profile';
   reportTargetId.value = payload.id;
   reportTargetTitle.value = payload.name;
+  reportTargetExtra.value = { subtitle: 'Lawan bicara di Pesan', terlaporId: payload.id };
   isReportOpen.value = true;
 }
 
@@ -1264,6 +1269,7 @@ function openReportModal(listing: WasteListing) {
   reportTargetType.value = 'listing';
   reportTargetId.value = listing.id;
   reportTargetTitle.value = listing.judul;
+  reportTargetExtra.value = {};
   isReportOpen.value = true;
 }
 
@@ -1276,6 +1282,7 @@ function handleReportProduct(prod: ShowcaseProduct) {
   reportTargetType.value = 'product';
   reportTargetId.value = prod.id;
   reportTargetTitle.value = prod.judul_produk;
+  reportTargetExtra.value = { subtitle: prod.owner_toko || prod.owner_nama, image: prod.foto_produk, terlaporId: prod.owner_id };
   isReportOpen.value = true;
 }
 
@@ -1285,6 +1292,7 @@ function handleReportTarget(type: TargetLaporan, id: string, title: string) {
   reportTargetType.value = type;
   reportTargetId.value = id;
   reportTargetTitle.value = title;
+  reportTargetExtra.value = {};
   isReportOpen.value = true;
 }
 
