@@ -104,6 +104,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
 import { useWasteApp } from '../composables/useWasteApp';
+import { useAdminNav } from '../composables/useAdminNav';
 import UiIcon from './ui/UiIcon.vue';
 import UiCountBadge from './ui/UiCountBadge.vue';
 
@@ -129,6 +130,7 @@ const emit = defineEmits([
 ]);
 
 const { currentUser, isAuthenticated, isAdmin, unreadNotificationsCount, logout } = useWasteApp();
+const { adminTab, adminPendingCount } = useAdminNav();
 const isMenuOpen = ref(false);
 
 /** Tiga varian navbar DS v2: Tamu, Login, Admin. Toko publik memakai varian Tamu. */
@@ -142,7 +144,11 @@ const onHome = computed(() => ['/', '/umkm', '/katalog'].includes(props.currentP
 
 const menuItems = computed(() => {
   if (variant.value === 'admin') {
-    return [{ key: 'dasbor', label: 'Dasbor', icon: 'layout-grid', active: true, count: 0, onClick: () => undefined }];
+    return [
+      { key: 'dasbor', label: 'Dasbor', icon: 'layout-grid', active: adminTab.value === 'dasbor', count: 0, onClick: () => (adminTab.value = 'dasbor') },
+      { key: 'laporan', label: 'Laporan', icon: 'flag', active: adminTab.value === 'laporan', count: adminPendingCount.value, onClick: () => (adminTab.value = 'laporan') },
+      { key: 'audit', label: 'Log Audit', icon: 'file-text', active: adminTab.value === 'audit', count: 0, onClick: () => (adminTab.value = 'audit') }
+    ];
   }
   if (variant.value === 'guest') {
     // Varian Tamu (Landing): Fitur, Cara Kerja, Katalog.
