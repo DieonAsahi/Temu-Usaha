@@ -317,7 +317,7 @@
           :user="currentUser"
           :profiles="publicProfiles"
           :products="showcaseProducts"
-          :focus-community-id="focusCommunityId"
+          :focus="communityFocus"
           @open-product="openProductDetail"
           @record-cashbook="currentTab = 'kalkulator-kamus'"
           @go-impact="currentTab = 'dampak'"
@@ -338,7 +338,13 @@
 
       <!-- 6. TAB: AKTIVITAS (DEALS BERJALAN & NOTIFIKASI REALTIME) -->
       <section v-else-if="currentTab === 'aktivitas'">
-        <ActivityView @open-confirm="openConfirmDealModal" />
+        <ActivityView
+          @open-confirm="openConfirmDealModal"
+          @open-buy="(communityId, buyId) => openCommunityFromInbox(communityId, 'paket', buyId)"
+          @open-community="(communityId, tab) => openCommunityFromInbox(communityId, tab)"
+          @go-community="currentTab = 'patungan'"
+          @go-impact="currentTab = 'dampak'"
+        />
       </section>
 
       <!-- 7. TAB: DAMPAK -->
@@ -1213,12 +1219,14 @@ function closeShareCommunity() {
 
 const inboxFocusRoom = ref<ChatRoom | null>(null);
 const inboxInitialMessage = ref('');
-const focusCommunityId = ref('');
+const communityFocus = ref<{ communityId: string; buyId?: string; tab?: 'obrolan' | 'paket' | 'anggota'; nonce: number } | null>(null);
 
-function openCommunityFromInbox(communityId: string) {
-  focusCommunityId.value = '';
+function openCommunityFromInbox(communityId: string, tab?: 'obrolan' | 'paket' | 'anggota', buyId?: string) {
+  detailProductRef.value = null;
+  if (currentPath.value.startsWith('/toko/')) navigateTo('/');
   currentTab.value = 'patungan';
-  void nextTick(() => { focusCommunityId.value = communityId; });
+  communityFocus.value = { communityId, tab, buyId, nonce: Date.now() };
+  if (typeof window !== 'undefined') window.scrollTo({ top: 0 });
 }
 
 function openProfileReport(payload: { id: string; name: string }) {
