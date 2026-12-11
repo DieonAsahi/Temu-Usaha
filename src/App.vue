@@ -311,21 +311,12 @@
         <CommunityView
           :user="currentUser"
           :profiles="publicProfiles"
-          @open-chat="openCommunityChat"
-          @contact-seller="handleFinalizedSellerOrder"
+          :products="showcaseProducts"
+          @open-product="openProductDetail"
           @record-cashbook="currentTab = 'kalkulator-kamus'"
+          @go-impact="currentTab = 'dampak'"
+          @go-catalog="handleTabClick('cari')"
         />
-        <details class="rounded-2xl border border-[#D7E0DD] bg-white p-4 shadow-sm">
-          <summary class="cursor-pointer text-sm font-semibold text-slate-800">Pengambilan dan angkutan bersama</summary>
-          <GroupPickupsView
-            class="mt-4"
-            :pickups="groupPickups"
-            :active-listings="filteredListings"
-            @join-pickup="handleJoinPickup"
-            @leave-pickup="handleLeavePickup"
-            @create-kloter="handleCreateKloter"
-          />
-        </details>
       </section>
 
       <!-- 5. TAB: BUKU KAS & HPP -->

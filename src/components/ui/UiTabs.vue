@@ -12,6 +12,7 @@
       ]"
       @click="emit('update:modelValue', tab.value)"
     >
+      <UiIcon v-if="tab.icon" :name="tab.icon" :size="16" />
       {{ tab.label }}
       <span v-if="tab.count" class="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-brand px-1.5 text-xs font-semibold text-white">
         {{ tab.count > 99 ? '99+' : tab.count }}
@@ -22,6 +23,8 @@
 
 <script setup lang="ts">
 /** Tab & switch DS v2 (4.4): lintasan Surface Soft bulat penuh, tab aktif Mint Tint teks hijau tua w600. */
-defineProps<{ modelValue: string; tabs: Array<{ value: string; label: string; count?: number }> }>();
+import UiIcon from './UiIcon.vue';
+
+defineProps<{ modelValue: string; tabs: Array<{ value: string; label: string; count?: number; icon?: string }> }>();
 const emit = defineEmits<{ (event: 'update:modelValue', value: string): void }>();
 </script>

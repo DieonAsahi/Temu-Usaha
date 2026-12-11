@@ -267,8 +267,10 @@ export function useTemuFeatures() {
   async function setGroupBuyQuantity(user: UserProfile, groupBuy: CommunityGroupBuy, quantity: number) {
     if (!Number.isFinite(quantity) || quantity <= 0) throw new Error('Jumlah patungan harus lebih dari nol.');
     if (!isSupabaseConfigured || !supabase) throw new Error('Supabase belum dikonfigurasi untuk alokasi pembelian.');
+    // Mengubah porsi membatalkan persetujuan "Setuju & Siap Bayar" sebelumnya.
     const { error } = await supabase.from('community_group_buy_items').upsert({
-      group_buy_id: groupBuy.id, user_id: user.id, quantity
+      group_buy_id: groupBuy.id, user_id: user.id, quantity,
+      is_committed: false, committed_at: null, committed_total_amount: null
     }, { onConflict: 'group_buy_id,user_id' });
     if (error) throw new Error(mapSafeErrorMessage(error, 'Alokasi belum dapat disimpan.'));
     void recordCatalogSignal({
@@ -277,6 +279,24 @@ export function useTemuFeatures() {
       keyword: groupBuy.product_name || groupBuy.title,
       category: 'Bahan Baku Usaha'
     });
+    await loadCommunities(user);
+  }
+
+  async function removeGroupBuyItem(user: UserProfile, groupBuy: CommunityGroupBuy) {
+    if (!isSupabaseConfigured || !supabase) throw new Error('Supabase belum dikonfigurasi untuk alokasi pembelian.');
+    const { error } = await supabase.from('community_group_buy_items').delete()
+      .eq('group_buy_id', groupBuy.id).eq('user_id', user.id);
+    if (error) throw new Error(mapSafeErrorMessage(error, 'Porsi belum dapat dibatalkan.'));
+    await loadCommunities(user);
+  }
+
+  async function leaveCommunity(user: UserProfile, communityId: string) {
+    const community = groups.value.find((item) => item.id === communityId);
+    if (community?.leader_id === user.id) throw new Error('Ketua tidak dapat keluar dari komunitasnya sendiri.');
+    if (!isSupabaseConfigured || !supabase) throw new Error('Supabase belum dikonfigurasi untuk komunitas.');
+    const { error } = await supabase.from('community_members').delete()
+      .eq('community_id', communityId).eq('user_id', user.id);
+    if (error) throw new Error(mapSafeErrorMessage(error, 'Belum dapat keluar dari komunitas.'));
     await loadCommunities(user);
   }
 
@@ -708,6 +728,7 @@ export function useTemuFeatures() {
   }
 
   return {
+    removeGroupBuyItem, leaveCommunity,
     groups, members, groupBuys, groupBuyItems, cashbookEntries, dailySalesLogs, pricingProposals,
     chatMessages, directRooms,
     pendingCashbookDraft, setPendingCashbookDraft, consumePendingCashbookDraft,
