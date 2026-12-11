@@ -302,7 +302,12 @@
           :profiles="publicProfiles"
           :products="showcaseProducts"
           :listings="allListings"
-          @open-chat="openCommunityChat"
+          :focus-room="inboxFocusRoom"
+          :initial-message="inboxInitialMessage"
+          @open-product="openProductDetail"
+          @open-community="openCommunityFromInbox"
+          @view-store="(slug) => navigateTo(`/toko/${slug}`)"
+          @report-profile="openProfileReport"
         />
       </section>
 
@@ -312,6 +317,7 @@
           :user="currentUser"
           :profiles="publicProfiles"
           :products="showcaseProducts"
+          :focus-community-id="focusCommunityId"
           @open-product="openProductDetail"
           @record-cashbook="currentTab = 'kalkulator-kamus'"
           @go-impact="currentTab = 'dampak'"
@@ -475,7 +481,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, defineAsyncComponent, onMounted, watch } from 'vue';
+import { ref, computed, defineAsyncComponent, onMounted, watch, nextTick } from 'vue';
 import { mapSafeErrorMessage } from './lib/safeError';
 import {
   WasteListing,
@@ -1077,10 +1083,13 @@ async function openDirectChat(otherUserId: string, context: { listingId?: string
       await loadRoomMessages(room.id);
       await sendChatMessage(currentUser.value, room, initialMessage);
     }
-    activeChatRoom.value = room;
-    activeChatName.value = name;
-    activeChatSellerId.value = otherUserId;
-    activeChatInitialMessage.value = sendImmediately ? '' : initialMessage;
+    void name;
+    inboxInitialMessage.value = sendImmediately ? '' : initialMessage;
+    inboxFocusRoom.value = room;
+    detailProductRef.value = null;
+    if (currentPath.value.startsWith('/toko/')) navigateTo('/');
+    currentTab.value = 'pesan';
+    if (typeof window !== 'undefined') window.scrollTo({ top: 0 });
   } catch (error) {
     showToast(mapSafeErrorMessage(error, 'Ruang chat belum dapat dibuka.'), 'error');
   }
@@ -1179,6 +1188,25 @@ function closeShareCommunity() {
   isShareCommunityOpen.value = false;
   shareListing.value = null;
   shareProduct.value = null;
+}
+
+const inboxFocusRoom = ref<ChatRoom | null>(null);
+const inboxInitialMessage = ref('');
+const focusCommunityId = ref('');
+
+function openCommunityFromInbox(communityId: string) {
+  focusCommunityId.value = '';
+  currentTab.value = 'patungan';
+  void nextTick(() => { focusCommunityId.value = communityId; });
+}
+
+function openProfileReport(payload: { id: string; name: string }) {
+  if (!requireAuth('melaporkan pengguna')) return;
+  reportTargetListing.value = null;
+  reportTargetType.value = 'profile';
+  reportTargetId.value = payload.id;
+  reportTargetTitle.value = payload.name;
+  isReportOpen.value = true;
 }
 
 function closeChat() {

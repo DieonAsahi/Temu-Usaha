@@ -63,7 +63,7 @@ import GroupBuyView from './community/GroupBuyView.vue';
 import CreateCommunityModal from './community/CreateCommunityModal.vue';
 
 type DetailTab = 'obrolan' | 'paket' | 'anggota';
-const props = defineProps<{ user: UserProfile | null; profiles: UserProfile[]; products: ShowcaseProduct[] }>();
+const props = defineProps<{ user: UserProfile | null; profiles: UserProfile[]; products: ShowcaseProduct[]; focusCommunityId?: string }>();
 defineEmits<{
   (e: 'open-product', product: ShowcaseProduct): void;
   (e: 'record-cashbook'): void;
@@ -89,6 +89,7 @@ onMounted(() => {
 });
 onUnmounted(() => stopOrderUpdates?.());
 watch(() => props.user?.id, () => { void refresh(); });
+watch(() => props.focusCommunityId, (id) => { if (id) openCommunity(id); }, { immediate: true });
 watch([communityId, buyId], () => window.scrollTo({ top: 0, behavior: 'smooth' }));
 
 async function refresh(silent = false) {
