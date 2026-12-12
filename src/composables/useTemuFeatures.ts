@@ -692,7 +692,7 @@ export function useTemuFeatures() {
     if (proposal?.product_id) {
       // Terapkan harga/promo ke katalog dan tandai usulan 'applied' dalam satu transaksi (RPC atomik Migrasi 15).
       const { data, error } = await supabase.rpc('apply_pricing_proposal', { p_proposal_id: proposalId });
-      if (error) throw new Error(error.message || mapSafeErrorMessage(error, 'Usulan harga belum dapat diterapkan.'));
+      if (error) throw new Error(mapSafeErrorMessage(error, 'Usulan harga belum dapat diterapkan.'));
       updated = data as PricingProposal;
     } else {
       // Produk di luar katalog: cukup tandai disetujui sebagai catatan.

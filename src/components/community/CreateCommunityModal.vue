@@ -2,7 +2,7 @@
   <!-- Modal Buat Komunitas sesuai Figma DESAIN FIKS 8:6851 -->
   <Teleport to="body">
     <div class="fixed inset-0 z-[60] flex items-center justify-center bg-ink/40 p-4" @click.self="$emit('close')">
-      <form role="dialog" aria-modal="true" aria-labelledby="create-community-title" class="flex max-h-[792px] w-full max-w-[640px] flex-col overflow-hidden rounded-modal border border-line bg-white shadow-overlay" @submit.prevent="submit">
+      <form role="dialog" aria-modal="true" aria-labelledby="create-community-title" class="flex max-h-[88dvh] w-full max-w-[640px] flex-col overflow-hidden rounded-modal border border-line bg-white shadow-overlay" style="max-height: min(792px, 88dvh)" @submit.prevent="submit">
         <header class="flex items-start justify-between gap-3 border-b border-line px-8 py-4">
           <div>
             <h2 id="create-community-title" class="text-xl font-semibold text-ink">Buat Komunitas</h2>

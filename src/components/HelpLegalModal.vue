@@ -2,7 +2,7 @@
   <!-- Modal Bantuan & Privasi sesuai Figma DESAIN FIKS 21:1638 -->
   <Teleport to="body">
     <div v-if="isOpen" class="fixed inset-0 z-[60] flex items-center justify-center bg-ink/40 p-4" @click.self="$emit('close')">
-      <section role="dialog" aria-modal="true" aria-labelledby="help-title" class="flex max-h-[792px] w-full max-w-[720px] flex-col overflow-hidden rounded-modal border border-line bg-white shadow-overlay" style="max-height: min(792px, 92dvh)">
+      <section role="dialog" aria-modal="true" aria-labelledby="help-title" class="flex max-h-[88dvh] w-full max-w-[720px] flex-col overflow-hidden rounded-modal border border-line bg-white shadow-overlay" style="max-height: min(792px, 88dvh)">
         <header class="flex items-start justify-between gap-3 border-b border-line px-8 py-5">
           <div>
             <h2 id="help-title" class="text-xl font-semibold text-ink">Bantuan &amp; Privasi</h2>

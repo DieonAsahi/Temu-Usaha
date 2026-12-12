@@ -1,7 +1,7 @@
 <template>
   <!-- Modal Laporkan Konten sesuai Figma DESAIN FIKS 21:1798 -->
   <div class="fixed inset-0 z-[60] flex items-center justify-center bg-ink/40 p-4" @click.self="emit('close')">
-    <form role="dialog" aria-modal="true" aria-labelledby="report-title" class="flex max-h-[92dvh] w-full max-w-[640px] flex-col overflow-hidden rounded-modal border border-line bg-white shadow-overlay" @submit.prevent="handleSubmit">
+    <form role="dialog" aria-modal="true" aria-labelledby="report-title" class="flex max-h-[88dvh] w-full max-w-[640px] flex-col overflow-hidden rounded-modal border border-line bg-white shadow-overlay" @submit.prevent="handleSubmit">
       <header class="flex items-start justify-between gap-3 border-b border-line px-8 py-5">
         <div>
           <h2 id="report-title" class="text-xl font-semibold text-ink">Laporkan Konten</h2>

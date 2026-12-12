@@ -7,7 +7,7 @@
         aria-modal="true"
         aria-labelledby="qp-title"
         novalidate
-        class="flex max-h-[92dvh] w-full max-w-[1040px] flex-col overflow-hidden rounded-modal border border-line bg-white shadow-overlay"
+        class="flex max-h-[88dvh] w-full max-w-[1040px] flex-col overflow-hidden rounded-modal border border-line bg-white shadow-overlay"
         @submit.prevent="submit"
       >
         <header class="flex shrink-0 items-start justify-between gap-3 border-b border-line px-6 py-4 sm:px-8">
@@ -159,6 +159,7 @@ import { useWasteApp } from '../composables/useWasteApp';
 import { useModalDismiss } from '../composables/useModalDismiss';
 import { showToast } from '../composables/useToast';
 import { isSupabaseConfigured, supabase } from '../lib/supabase';
+import { mapSafeErrorMessage } from '../lib/safeError';
 import { formatRupiah } from '../lib/format';
 import UiButton from './ui/UiButton.vue';
 import UiField from './ui/UiField.vue';
@@ -270,21 +271,35 @@ function validate() {
 }
 
 /** Simpan harga grosir (kolom group_price & min_group_qty dari Migrasi v2.3) setelah barang tersimpan. */
-async function saveGroupPricing(productId: string) {
+async function saveGroupPricing(productId: string): Promise<boolean> {
   const group = Number(form.value.group_price) > 0 ? Number(form.value.group_price) : null;
   const qty = group ? Number(form.value.min_group_qty) : null;
   const local = showcaseProducts.value.find((p) => p.id === productId);
-  if (local) {
-    local.group_price = group;
-    local.min_group_qty = qty;
+  if (!isSupabaseConfigured || !supabase) {
+    if (local) {
+      local.group_price = group;
+      local.min_group_qty = qty;
+    }
+    return true;
   }
-  if (!isSupabaseConfigured || !supabase || !currentUser.value) return;
+  if (!currentUser.value) {
+    showToast('Masuk untuk menyimpan harga grosir.', 'error');
+    return false;
+  }
   const { error } = await supabase
     .from('showcase_products')
     .update({ group_price: group, min_group_qty: qty })
     .eq('id', productId)
     .eq('owner_id', currentUser.value.id);
-  if (error) showToast('Barang tersimpan, tetapi harga grosir belum tersimpan.', 'error');
+  if (error) {
+    showToast(mapSafeErrorMessage(error, 'Barang tersimpan, tetapi harga grosir belum tersimpan.'), 'error');
+    return false;
+  }
+  if (local) {
+    local.group_price = group;
+    local.min_group_qty = qty;
+  }
+  return true;
 }
 
 async function submit() {
@@ -302,7 +317,7 @@ async function submit() {
       if (!result.success) return showToast(result.message, 'error');
       productId = result.product?.id || '';
     }
-    if (productId) await saveGroupPricing(productId);
+    if (productId && !(await saveGroupPricing(productId))) return;
     showToast(props.editProduct ? 'Perubahan barang disimpan.' : 'Barang tampil di Katalog.', 'success');
     emit('created');
     emit('close');
