@@ -1,629 +1,194 @@
 <template>
-  <div class="min-h-screen bg-[#EEF2F1] font-sans text-slate-900">
-    <!-- Guard: Non-Admin langsung diarahkan ke / -->
-    <div
-      v-if="!isAdmin"
-      class="mx-auto my-12 max-w-md rounded-2xl border border-[#D7E0DD] bg-white p-8 text-center shadow-sm"
-    >
-      <p class="text-xs font-semibold uppercase tracking-wider text-slate-500">Akses Dibatasi</p>
-      <h2 class="mt-2 text-lg font-semibold text-slate-900">Halaman Khusus Admin</h2>
-      <p class="mt-2 text-xs text-slate-600">
-        Anda tidak memiliki izin untuk mengakses Panel Admin. Mengalihkan ke beranda...
-      </p>
-      <button
-        type="button"
-        @click="$emit('navigate-home')"
-        class="mt-5 min-h-[44px] w-full rounded-xl bg-[#065F46] px-4 text-xs font-semibold text-white transition hover:bg-[#044735]"
-      >
-        Kembali ke Beranda
-      </button>
+  <!-- Panel Admin sesuai Figma DESAIN FIKS: Dasbor 8:12495, Tinjau Laporan 8:12791, Log Audit 8:13058 -->
+  <div class="pb-16">
+    <div v-if="!isAdmin" class="mx-auto my-12 max-w-md rounded-card border border-line bg-white p-8 text-center">
+      <p class="micro-label text-ink-3">Akses dibatasi</p>
+      <h2 class="mt-2 text-xl font-semibold text-ink">Halaman khusus admin</h2>
+      <p class="mt-2 text-sm text-ink-2">Akunmu tidak memiliki izin untuk membuka Panel Admin.</p>
+      <UiButton class="mt-5" block @click="$emit('navigate-home')">Kembali ke Beranda</UiButton>
     </div>
 
-    <!-- Panel Admin 3-Tab -->
-    <div v-else class="mx-auto max-w-7xl px-4 py-4 sm:px-6">
-      <!-- Header & Navigasi Admin -->
-      <header class="rounded-2xl border border-[#D7E0DD] bg-[#F7FAF9] px-4 py-3 shadow-sm sm:px-6">
-        <div class="flex flex-wrap items-center justify-between gap-3">
-          <!-- Kiri: Logo + Badge ADMIN -->
-          <div class="flex items-center gap-2.5">
-            <button
-              type="button"
-              @click="$emit('navigate-home')"
-              class="flex items-center gap-2 text-left"
-              title="Kembali ke Beranda"
-            >
-              <span class="flex h-8 w-8 items-center justify-center rounded-lg bg-[#065F46] text-xs font-bold text-white">
-                TU
-              </span>
-              <span class="text-base font-bold tracking-tight text-slate-900">TemuUsaha</span>
-            </button>
-            <span class="rounded-md bg-[#065F46]/10 px-2 py-0.5 text-[11px] font-bold tracking-wider text-[#065F46]">
-              ADMIN
-            </span>
-          </div>
+    <template v-else>
+      <div class="flex items-center justify-between pt-2 text-sm">
+        <nav aria-label="Breadcrumb" class="flex items-center gap-1.5 text-ink-2">
+          <span>Admin</span><UiIcon name="chevron-right" :size="14" />
+          <template v-if="activeTab === 'laporan' && selectedReport"><button type="button" class="hover:text-brand" @click="selectedReport = null">Laporan</button><UiIcon name="chevron-right" :size="14" /><span class="font-medium text-ink">{{ reportCode(selectedReport) }}</span></template>
+          <span v-else class="font-medium text-ink">{{ activeTab === 'dasbor' ? 'Dasbor' : activeTab === 'laporan' ? 'Laporan' : 'Log Audit' }}</span>
+        </nav>
+        <span class="flex items-center gap-1.5 text-ink-2"><UiIcon name="shield" :size="14" />Sesi admin aktif</span>
+      </div>
 
-          <!-- Tengah: 3 Tab Navigasi -->
-          <nav class="flex items-center gap-1 rounded-xl border border-[#D7E0DD] bg-white p-1" aria-label="Navigasi Admin">
-            <button
-              type="button"
-              @click="activeTab = 'dasbor'"
-              :class="[
-                'min-h-[38px] rounded-lg px-3.5 text-xs font-semibold transition',
-                activeTab === 'dasbor'
-                  ? 'bg-[#065F46] text-white'
-                  : 'text-slate-600 hover:bg-[#EEF2F1] hover:text-slate-900'
-              ]"
-            >
-              Dasbor
-            </button>
-            <button
-              type="button"
-              @click="activeTab = 'laporan'"
-              :class="[
-                'inline-flex min-h-[38px] items-center gap-1.5 rounded-lg px-3.5 text-xs font-semibold transition',
-                activeTab === 'laporan'
-                  ? 'bg-[#065F46] text-white'
-                  : 'text-slate-600 hover:bg-[#EEF2F1] hover:text-slate-900'
-              ]"
-            >
-              <span>Laporan</span>
-              <span
-                v-if="waitingReports.length > 0"
-                :class="[
-                  'rounded-full px-1.5 py-0.5 text-[10px] font-bold',
-                  activeTab === 'laporan' ? 'bg-white/20 text-white' : 'bg-amber-100 text-amber-800'
-                ]"
-              >
-                {{ waitingReports.length }}
-              </span>
-            </button>
-            <button
-              type="button"
-              @click="activeTab = 'audit'"
-              :class="[
-                'min-h-[38px] rounded-lg px-3.5 text-xs font-semibold transition',
-                activeTab === 'audit'
-                  ? 'bg-[#065F46] text-white'
-                  : 'text-slate-600 hover:bg-[#EEF2F1] hover:text-slate-900'
-              ]"
-            >
-              Log Audit
-            </button>
-          </nav>
-
-          <!-- Kanan: Bantuan (?) & Avatar Admin -->
-          <div class="flex items-center gap-2">
-            <button
-              type="button"
-              @click="showHelpModal = true"
-              aria-label="Bantuan Panel Admin"
-              class="flex h-9 w-9 items-center justify-center rounded-full border border-[#D7E0DD] bg-white text-xs font-bold text-slate-700 transition hover:bg-[#EEF2F1]"
-            >
-              ?
-            </button>
-            <div
-              class="flex items-center gap-2 rounded-full border border-[#D7E0DD] bg-white py-1 pl-1 pr-3"
-              :title="currentUser?.email || 'Admin'"
-            >
-              <span class="flex h-7 w-7 items-center justify-center rounded-full bg-[#065F46] text-xs font-bold text-white">
-                {{ (currentUser?.nama_tampilan || 'A').charAt(0).toUpperCase() }}
-              </span>
-              <span class="hidden text-xs font-semibold text-slate-800 sm:inline">
-                {{ currentUser?.nama_tampilan || 'Admin' }}
-              </span>
-            </div>
-          </div>
+      <!-- DASBOR -->
+      <template v-if="activeTab === 'dasbor'">
+        <header class="mt-6">
+          <h1 class="text-[32px] font-semibold leading-10 text-ink lg:text-[40px] lg:leading-[48px]">Jaga komunitas tetap aman</h1>
+          <p class="mt-2 max-w-[560px] text-base text-ink-2">Pantau laporan, tinjau konten yang ditandai, dan pastikan UMKM bertransaksi dengan tenang.</p>
+        </header>
+        <div class="mt-8 grid gap-6 lg:grid-cols-12">
+          <section class="flex flex-col rounded-card bg-brand p-8 text-white lg:col-span-5">
+            <p class="micro-label text-white/80">Laporan menunggu tinjauan</p>
+            <p class="mt-3 text-[40px] font-semibold leading-[48px]">{{ waitingReports.length }}</p>
+            <p class="mt-3 text-sm text-white/90">{{ waitingBreakdown }}</p>
+            <button type="button" class="mt-auto inline-flex items-center gap-1.5 pt-8 text-sm font-semibold hover:underline" @click="openReportsTab">Buka antrean laporan<UiIcon name="arrow-right" :size="14" /></button>
+          </section>
+          <section class="rounded-card border border-line bg-white p-8 lg:col-span-7">
+            <div class="flex items-center justify-between"><p class="micro-label text-ink-3">Ringkasan platform</p><span class="text-sm text-ink-2">per {{ todayLabel }}</span></div>
+            <dl class="mt-6 grid grid-cols-2 gap-y-6 sm:grid-cols-4 sm:divide-x sm:divide-line">
+              <div v-for="(metric, index) in metrics" :key="metric.label" :class="index ? 'sm:pl-4' : ''"><dt class="micro-label text-ink-3">{{ metric.label }}</dt><dd class="mt-2 text-[28px] font-semibold leading-9 text-ink">{{ metric.value.toLocaleString('id-ID') }}</dd></div>
+            </dl>
+            <p class="mt-6 flex items-center gap-2 border-t border-line pt-5 text-sm text-ink-2"><UiIcon name="shield" :size="16" class="text-brand" />{{ summary.tindakan30Hari }} tindakan admin dalam 30 hari terakhir, semuanya tercatat di Log Audit.</p>
+          </section>
         </div>
 
-        <!-- Baris Sub-header: Breadcrumb + Sesi Admin Aktif -->
-        <div class="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-[#D7E0DD] pt-2.5 text-xs">
-          <div class="font-medium text-slate-600">
-            <span v-if="activeTab === 'dasbor'">Admin &gt; <strong class="text-slate-900">Dasbor</strong></span>
-            <span v-else-if="activeTab === 'laporan'">
-              Admin &gt; Laporan
-              <template v-if="selectedReport"> &gt; <strong class="text-slate-900">{{ selectedReport.id.slice(0, 8) }}</strong></template>
-            </span>
-            <span v-else>Admin &gt; <strong class="text-slate-900">Log Audit</strong></span>
-          </div>
-          <div class="inline-flex items-center gap-1.5 font-medium text-[#065F46]">
-            <span class="h-2 w-2 rounded-full bg-[#065F46]"></span>
-            <span>Sesi admin aktif</span>
-          </div>
-        </div>
-      </header>
-
-      <!-- TAB 1: DASBOR MODERASI -->
-      <section v-if="activeTab === 'dasbor'" class="mt-5 space-y-5">
-        <div>
-          <h1 class="text-xl font-semibold text-slate-900">Jaga komunitas tetap aman</h1>
-          <p class="mt-0.5 text-xs text-slate-600">
-            Pantau antrean laporan konten, statistik platform, dan tindak lanjut moderasi UMKM.
-          </p>
-        </div>
-
-        <!-- 2 Kartu Ringkasan Sejajar -->
-        <div class="grid gap-4 lg:grid-cols-12">
-          <!-- Kiri: Kartu Hijau #065F46 -->
-          <div class="flex flex-col justify-between rounded-2xl bg-[#065F46] p-5 text-white shadow-sm lg:col-span-5">
-            <div>
-              <p class="text-[11px] font-semibold uppercase tracking-wider text-emerald-100">
-                LAPORAN MENUNGGU TINJAUAN
-              </p>
-              <div class="mt-2 text-3xl font-bold">{{ waitingReports.length }}</div>
-              <div class="mt-3 grid grid-cols-2 gap-2 text-xs text-emerald-50">
-                <div class="rounded-xl bg-white/10 px-3 py-2">
-                  <span class="block text-[10px] text-emerald-100">Barang</span>
-                  <span class="font-semibold">{{ countByType('barang') }}</span>
-                </div>
-                <div class="rounded-xl bg-white/10 px-3 py-2">
-                  <span class="block text-[10px] text-emerald-100">Komunitas</span>
-                  <span class="font-semibold">{{ countByType('komunitas') }}</span>
-                </div>
-                <div class="rounded-xl bg-white/10 px-3 py-2">
-                  <span class="block text-[10px] text-emerald-100">Toko</span>
-                  <span class="font-semibold">{{ countByType('toko') }}</span>
-                </div>
-                <div class="rounded-xl bg-white/10 px-3 py-2">
-                  <span class="block text-[10px] text-emerald-100">Permintaan Beli</span>
-                  <span class="font-semibold">{{ countByType('permintaan_beli') }}</span>
-                </div>
+        <section class="mt-16">
+          <div class="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+            <h2 class="text-[28px] font-semibold leading-9 text-ink">Konten yang perlu ditinjau</h2>
+            <div class="flex flex-col gap-3 sm:flex-row sm:items-center">
+              <div class="relative sm:w-[204px]">
+                <UiIcon name="search" :size="16" class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink-3" />
+                <input v-model="dashboardSearch" type="search" placeholder="Cari konten atau toko" aria-label="Cari konten atau toko" :class="[inputClass, 'pl-9']" />
               </div>
+              <UiTabs v-model="dashboardTypeFilter" :tabs="reportTypeFilters" />
             </div>
-
-            <button
-              type="button"
-              @click="openReportsTab()"
-              class="mt-4 inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-white px-4 text-xs font-semibold text-[#065F46] transition hover:bg-emerald-50"
-            >
-              <span>Buka antrean laporan</span>
-              <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M13 7l5 5m0 0l-5 5m5-5H6" />
-              </svg>
-            </button>
           </div>
-
-          <!-- Kanan: Kartu Putih RINGKASAN PLATFORM -->
-          <div class="flex flex-col justify-between rounded-2xl border border-[#D7E0DD] bg-white p-5 shadow-sm lg:col-span-7">
-            <div>
-              <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-                RINGKASAN PLATFORM
-              </p>
-              <div class="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
-                <div class="rounded-xl border border-[#D7E0DD] bg-[#F7FAF9] p-3">
-                  <span class="block text-[10px] font-semibold text-slate-500">PENGGUNA</span>
-                  <span class="mt-1 block text-xl font-bold text-slate-900">{{ summary.pengguna }}</span>
-                </div>
-                <div class="rounded-xl border border-[#D7E0DD] bg-[#F7FAF9] p-3">
-                  <span class="block text-[10px] font-semibold text-slate-500">KOMUNITAS AKTIF</span>
-                  <span class="mt-1 block text-xl font-bold text-slate-900">{{ summary.komunitasAktif }}</span>
-                </div>
-                <div class="rounded-xl border border-[#D7E0DD] bg-[#F7FAF9] p-3">
-                  <span class="block text-[10px] font-semibold text-slate-500">ITEM KATALOG</span>
-                  <span class="mt-1 block text-xl font-bold text-slate-900">{{ summary.itemKatalog }}</span>
-                </div>
-                <div class="rounded-xl border border-[#D7E0DD] bg-[#F7FAF9] p-3">
-                  <span class="block text-[10px] font-semibold text-slate-500">TOKO AKTIF</span>
-                  <span class="mt-1 block text-xl font-bold text-slate-900">{{ summary.tokoAktif }}</span>
-                </div>
-              </div>
-            </div>
-            <p class="mt-4 border-t border-[#D7E0DD] pt-3 text-xs text-slate-600">
-              Tercatat <strong class="text-slate-900">{{ summary.tindakan30Hari }}</strong> tindakan moderasi admin dalam 30 hari terakhir.
-            </p>
-          </div>
-        </div>
-
-        <!-- Tabel Konten yang perlu ditinjau -->
-        <div class="rounded-2xl border border-[#D7E0DD] bg-white p-5 shadow-sm">
-          <div class="flex flex-wrap items-center justify-between gap-3">
-            <h2 class="text-base font-semibold text-slate-900">Konten yang perlu ditinjau</h2>
-            <input
-              v-model.trim="dashboardSearch"
-              type="search"
-              placeholder="Cari konten atau toko"
-              class="min-h-[40px] w-full rounded-xl border border-[#D7E0DD] bg-[#F7FAF9] px-3 text-xs text-slate-900 outline-none focus:bg-white focus:ring-2 focus:ring-[#065F46] sm:w-64"
-            />
-          </div>
-
-          <!-- Filter Tab -->
-          <div class="mt-3 flex flex-wrap gap-1.5">
-            <button
-              v-for="ft in reportTypeFilters"
-              :key="ft.value"
-              type="button"
-              @click="dashboardTypeFilter = ft.value"
-              :class="[
-                'min-h-[36px] rounded-lg px-3 text-xs font-medium transition',
-                dashboardTypeFilter === ft.value
-                  ? 'bg-[#065F46] text-white'
-                  : 'border border-[#D7E0DD] bg-[#F7FAF9] text-slate-700 hover:bg-[#EEF2F1]'
-              ]"
-            >
-              {{ ft.label }}
-            </button>
-          </div>
-
-          <!-- Tabel -->
-          <div class="mt-4 overflow-x-auto">
-            <table class="w-full min-w-[680px] text-left text-xs">
-              <thead>
-                <tr class="border-b border-[#D7E0DD] text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-                  <th class="py-2.5 pr-3">KONTEN</th>
-                  <th class="py-2.5 pr-3">JENIS</th>
-                  <th class="py-2.5 pr-3">ALASAN LAPORAN</th>
-                  <th class="py-2.5 pr-3">MASUK</th>
-                  <th class="py-2.5 pr-3">STATUS</th>
-                  <th class="py-2.5 text-right">AKSI</th>
+          <div class="mt-6 overflow-x-auto rounded-card border border-line bg-white">
+            <table class="w-full min-w-[820px] text-left text-sm">
+              <thead class="bg-surface-soft"><tr class="micro-label text-ink-3"><th class="px-6 py-3 font-medium">Konten</th><th class="px-4 py-3 font-medium">Jenis</th><th class="px-4 py-3 font-medium">Alasan laporan</th><th class="px-4 py-3 font-medium">Masuk</th><th class="px-4 py-3 font-medium">Status</th><th class="px-6 py-3" /></tr></thead>
+              <tbody>
+                <tr v-for="rep in visibleDashboardReports" :key="rep.id" class="border-t border-line">
+                  <td class="px-6 py-4"><p class="font-semibold text-ink">{{ rep.target_title }}</p><p class="text-ink-2">Pelapor: {{ rep.reporter_name }}</p></td>
+                  <td class="px-4 py-4"><span class="rounded-full border border-line px-3 py-1 text-ink">{{ typeLabel(rep.target_type) }}</span></td>
+                  <td class="px-4 py-4 text-ink-2">{{ rep.alasan }}</td>
+                  <td class="px-4 py-4 text-ink-2">{{ relative(rep.dibuat_pada) }}</td>
+                  <td class="px-4 py-4"><StatusChip :status="rep.status" /></td>
+                  <td class="px-6 py-4 text-right"><UiButton size="sm" variant="secondary" @click="inspectReport(rep)">Tinjau<UiIcon name="arrow-up-right" :size="14" /></UiButton></td>
                 </tr>
-              </thead>
-              <tbody class="divide-y divide-[#EEF2F1]">
-                <tr v-if="visibleDashboardReports.length === 0">
-                  <td colspan="6" class="py-8 text-center text-xs text-slate-500">
-                    Tidak ada laporan yang sesuai dengan filter saat ini.
-                  </td>
-                </tr>
-                <tr v-for="rep in visibleDashboardReports" :key="rep.id" class="hover:bg-[#F7FAF9]">
-                  <td class="py-3 pr-3 font-medium text-slate-900">{{ rep.target_title }}</td>
-                  <td class="py-3 pr-3 capitalize text-slate-600">{{ formatTargetType(rep.target_type) }}</td>
-                  <td class="py-3 pr-3 text-slate-700">{{ rep.alasan }}</td>
-                  <td class="py-3 pr-3 text-slate-600">{{ formatDate(rep.dibuat_pada) }}</td>
-                  <td class="py-3 pr-3">
-                    <span :class="statusBadgeClass(rep.status)">
-                      {{ formatStatus(rep.status) }}
-                    </span>
-                  </td>
-                  <td class="py-3 text-right">
-                    <button
-                      type="button"
-                      @click="inspectReport(rep)"
-                      class="min-h-[36px] rounded-lg border border-[#065F46] px-3 text-xs font-semibold text-[#065F46] transition hover:bg-[#065F46] hover:text-white"
-                    >
-                      Tinjau
-                    </button>
-                  </td>
-                </tr>
+                <tr v-if="!visibleDashboardReports.length"><td colspan="6" class="px-6 py-10 text-center text-ink-3">{{ isLoading ? 'Memuat laporan…' : 'Belum ada laporan yang cocok.' }}</td></tr>
               </tbody>
             </table>
+            <div v-if="filteredDashboardReports.length" class="flex items-center justify-between border-t border-line bg-surface-soft px-6 py-3 text-sm">
+              <span class="text-ink-2">Menampilkan {{ visibleDashboardReports.length }} dari {{ filteredDashboardReports.length }} konten</span>
+              <button v-if="visibleDashboardReports.length < filteredDashboardReports.length" type="button" class="inline-flex items-center gap-1 font-medium text-brand hover:underline" @click="dashboardLimit += 10">Muat lebih banyak<UiIcon name="chevron-down" :size="14" /></button>
+            </div>
           </div>
+        </section>
+      </template>
 
-          <div class="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-[#EEF2F1] pt-3 text-xs text-slate-600">
-            <span>Menampilkan {{ visibleDashboardReports.length }} dari {{ filteredDashboardReports.length }} konten</span>
-            <button
-              v-if="filteredDashboardReports.length > dashboardLimit"
-              type="button"
-              @click="dashboardLimit += 10"
-              class="min-h-[36px] rounded-xl border border-[#D7E0DD] bg-[#F7FAF9] px-4 text-xs font-semibold text-slate-700 transition hover:bg-[#EEF2F1]"
-            >
-              Muat lebih banyak
+      <!-- LAPORAN -->
+      <template v-else-if="activeTab === 'laporan'">
+        <header class="mt-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+          <div>
+            <h1 class="text-[32px] font-semibold leading-10 text-ink lg:text-[40px] lg:leading-[48px]">{{ selectedReport ? `Laporan ${reportCode(selectedReport)}` : 'Antrean laporan' }}</h1>
+            <p class="mt-2 max-w-[560px] text-base text-ink-2">Periksa konten dan bukti, lalu pilih tindakan. Semua keputusan tercatat di Log Audit.</p>
+          </div>
+          <button v-if="selectedReport" type="button" class="inline-flex items-center gap-1.5 text-sm font-medium text-ink-2 hover:text-brand" @click="selectedReport = null"><UiIcon name="arrow-left" :size="14" />Kembali ke antrean</button>
+        </header>
+        <div class="mt-8 grid items-start gap-6 lg:grid-cols-12">
+          <aside class="overflow-hidden rounded-card border border-line bg-white lg:col-span-4">
+            <div class="flex items-center justify-between border-b border-line px-6 py-4"><p class="micro-label text-ink-3">Antrean laporan</p><span class="text-sm text-ink-2">{{ waitingReports.length }} menunggu</span></div>
+            <button v-for="rep in queueReports" :key="rep.id" type="button" :class="['flex w-full items-start justify-between gap-3 border-b border-line px-6 py-4 text-left last:border-b-0', selectedReport?.id === rep.id ? 'bg-mint-tint' : 'hover:bg-surface-soft']" @click="selectReport(rep)">
+              <span class="min-w-0"><span class="block truncate text-sm font-semibold text-ink">{{ rep.target_title }}</span><span class="block truncate text-sm text-ink-2">{{ typeLabel(rep.target_type) }} · {{ rep.alasan }}</span></span>
+              <span class="shrink-0 text-xs text-ink-2">{{ relative(rep.dibuat_pada) }}</span>
             </button>
-          </div>
-        </div>
-      </section>
+            <p v-if="!queueReports.length" class="px-6 py-8 text-center text-sm text-ink-3">Antrean kosong. Semua laporan sudah ditinjau.</p>
+          </aside>
 
-      <!-- TAB 2: TINJAU LAPORAN -->
-      <section v-else-if="activeTab === 'laporan'" class="mt-5 grid gap-5 lg:grid-cols-12">
-        <!-- Kiri: Antrean Laporan -->
-        <aside class="rounded-2xl border border-[#D7E0DD] bg-white p-4 shadow-sm lg:col-span-4">
-          <div class="flex items-center justify-between border-b border-[#D7E0DD] pb-3">
-            <h2 class="text-xs font-semibold uppercase tracking-wider text-slate-700">ANTREAN LAPORAN</h2>
-            <span class="text-xs font-semibold text-[#065F46]">{{ waitingReports.length }} menunggu</span>
-          </div>
-
-          <div v-if="waitingReports.length === 0" class="py-8 text-center text-xs text-slate-500">
-            Semua laporan telah ditinjau.
-          </div>
-
-          <div v-else class="mt-3 space-y-2">
-            <button
-              v-for="rep in waitingReports"
-              :key="rep.id"
-              type="button"
-              @click="selectReport(rep)"
-              :class="[
-                'w-full rounded-xl border p-3 text-left transition',
-                selectedReport?.id === rep.id
-                  ? 'border-[#065F46] bg-[#065F46]/10'
-                  : 'border-[#D7E0DD] bg-[#F7FAF9] hover:bg-[#EEF2F1]'
-              ]"
-            >
-              <div class="flex items-center justify-between gap-2 text-[11px]">
-                <span class="font-semibold uppercase text-[#065F46]">{{ formatTargetType(rep.target_type) }}</span>
-                <span class="text-slate-500">{{ formatDate(rep.dibuat_pada) }}</span>
-              </div>
-              <p class="mt-1 truncate text-xs font-semibold text-slate-900">{{ rep.target_title }}</p>
-              <p class="mt-0.5 truncate text-[11px] text-slate-600">{{ rep.alasan }}</p>
-            </button>
-          </div>
-        </aside>
-
-        <!-- Kanan: 3 Kartu Detail -->
-        <div class="space-y-4 lg:col-span-8">
-          <button
-            type="button"
-            @click="activeTab = 'dasbor'"
-            class="inline-flex min-h-[36px] items-center gap-1.5 text-xs font-semibold text-[#065F46] hover:underline"
-          >
-            <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M11 17l-5-5m0 0l5-5m-5 5h12" />
-            </svg>
-            <span>Kembali ke antrean</span>
-          </button>
-
-          <div
-            v-if="!selectedReport"
-            class="rounded-2xl border border-[#D7E0DD] bg-white p-8 text-center text-xs text-slate-500 shadow-sm"
-          >
-            Pilih salah satu laporan dari antrean di sebelah kiri untuk meninjau detailnya.
-          </div>
-
-          <template v-else>
-            <!-- Kartu 1: Detail Laporan -->
-            <div class="rounded-2xl border border-[#D7E0DD] bg-white p-5 shadow-sm">
-              <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[#D7E0DD] pb-3">
-                <div>
-                  <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-500">ID Laporan</span>
-                  <h3 class="text-sm font-bold text-slate-900">{{ selectedReport.id }}</h3>
-                </div>
-                <span :class="statusBadgeClass(selectedReport.status)">
-                  {{ formatStatus(selectedReport.status) }}
-                </span>
-              </div>
-
-              <dl class="mt-4 grid grid-cols-1 gap-3 text-xs sm:grid-cols-2">
-                <div>
-                  <dt class="text-slate-500">Pelapor</dt>
-                  <dd class="font-semibold text-slate-900">{{ selectedReport.reporter_name }}</dd>
-                </div>
-                <div>
-                  <dt class="text-slate-500">Alasan</dt>
-                  <dd class="font-semibold text-slate-900">{{ selectedReport.alasan }}</dd>
-                </div>
-                <div>
-                  <dt class="text-slate-500">Masuk</dt>
-                  <dd class="font-semibold text-slate-900">{{ formatDate(selectedReport.dibuat_pada) }}</dd>
-                </div>
-                <div>
-                  <dt class="text-slate-500">Konten</dt>
-                  <dd class="font-semibold text-slate-900">
-                    {{ selectedReport.target_title }}
-                    <a
-                      :href="buildTargetUrl(selectedReport)"
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      class="ml-1.5 text-[#065F46] underline"
-                    >
-                      Buka halaman
-                    </a>
-                  </dd>
-                </div>
+          <div v-if="selectedReport" class="space-y-6 lg:col-span-8">
+            <section class="rounded-card border border-line bg-white p-6">
+              <div class="flex items-center justify-between"><p class="flex items-center gap-2"><span class="micro-label text-ink-3">Laporan</span><span class="text-sm font-semibold text-ink">{{ reportCode(selectedReport) }}</span></p><StatusChip :status="selectedReport.status" /></div>
+              <dl class="mt-4 divide-y divide-line border-y border-line text-sm">
+                <div class="grid grid-cols-[140px_1fr] gap-3 py-3"><dt class="text-ink-2">Pelapor</dt><dd class="font-medium text-ink">{{ selectedReport.reporter_name }}</dd></div>
+                <div class="grid grid-cols-[140px_1fr] gap-3 py-3"><dt class="text-ink-2">Alasan</dt><dd class="font-medium text-ink">{{ selectedReport.alasan }}</dd></div>
+                <div class="grid grid-cols-[140px_1fr] gap-3 py-3"><dt class="text-ink-2">Masuk</dt><dd class="font-medium text-ink">{{ formatDate(selectedReport.dibuat_pada) }}</dd></div>
+                <div class="grid grid-cols-[140px_1fr] gap-3 py-3"><dt class="text-ink-2">Konten</dt><dd class="font-medium text-ink">{{ selectedReport.target_title }} ({{ typeLabel(selectedReport.target_type) }})</dd></div>
               </dl>
+              <div v-if="selectedReport.keterangan && selectedReport.keterangan !== selectedReport.alasan" class="mt-4 rounded-control bg-surface-soft p-4"><p class="micro-label text-ink-3">Keterangan pelapor</p><p class="mt-1 text-sm text-ink">{{ selectedReport.keterangan }}</p></div>
+              <a :href="buildTargetUrl(selectedReport)" target="_blank" rel="noopener" class="mt-4 inline-flex items-center gap-1 text-sm font-medium text-brand hover:underline">Buka halaman {{ typeLabel(selectedReport.target_type).toLowerCase() }}<UiIcon name="arrow-up-right" :size="14" /></a>
+            </section>
 
-              <div class="mt-4 rounded-xl border border-[#D7E0DD] bg-[#F7FAF9] p-3">
-                <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-500">KETERANGAN PELAPOR</p>
-                <p class="mt-1 text-xs leading-relaxed text-slate-800">{{ selectedReport.keterangan || '-' }}</p>
+            <section class="rounded-card border border-line bg-white p-6">
+              <div class="flex items-center justify-between"><p class="flex items-center gap-2 micro-label text-ink-3"><UiIcon name="lock" :size="14" />Bukti privat</p><span class="text-sm text-ink-2">{{ selectedReport.foto_bukti ? '1 berkas' : 'Tidak ada berkas' }}</span></div>
+              <div v-if="selectedReport.foto_bukti" class="mt-4">
+                <div class="flex h-[104px] w-[104px] flex-col items-center justify-center gap-2 rounded-control border border-line bg-surface-soft text-ink-2"><UiIcon name="image" :size="20" /><span class="text-xs">bukti-1</span></div>
+                <button type="button" class="mt-2 inline-flex items-center gap-1 text-sm font-medium text-brand hover:underline" :disabled="openingEvidence" @click="handleOpenEvidence(selectedReport.foto_bukti)"><UiIcon name="eye" :size="14" />{{ openingEvidence ? 'Membuka…' : 'Buka' }}</button>
               </div>
-            </div>
+              <p class="mt-4 flex items-center gap-2 rounded-control bg-mint-tint px-4 py-3 text-sm text-brand"><UiIcon name="shield" :size="16" />Bukti disimpan di bucket privat. Hanya admin yang bisa melihat, dan tautan berlaku 5 menit.</p>
+            </section>
 
-            <!-- Kartu 2: Bukti Privat -->
-            <div class="rounded-2xl border border-[#D7E0DD] bg-white p-5 shadow-sm">
-              <div class="flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-700">BUKTI PRIVAT</h3>
-                  <p class="mt-0.5 text-[11px] text-slate-500">
-                    Berkas disimpan di bucket privat. Tautan akses sementara berlaku 5 menit.
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  :disabled="!selectedReport.foto_bukti || openingEvidence"
-                  @click="handleOpenEvidence(selectedReport.foto_bukti)"
-                  class="min-h-[40px] rounded-xl border border-[#065F46] px-4 text-xs font-semibold text-[#065F46] transition hover:bg-[#065F46] hover:text-white disabled:cursor-not-allowed disabled:opacity-50"
-                >
-                  {{ openingEvidence ? 'Membuka...' : 'Buka' }}
-                </button>
-              </div>
-              <p class="mt-2 truncate rounded-lg bg-[#F7FAF9] px-3 py-2 text-[11px] text-slate-600">
-                {{ selectedReport.foto_bukti || 'Tidak ada berkas bukti terlampir.' }}
-              </p>
-            </div>
-
-            <!-- Kartu 3: Tindakan -->
-            <div class="rounded-2xl border border-[#D7E0DD] bg-white p-5 shadow-sm">
-              <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-700">TINDAKAN</h3>
-              <div class="mt-3 grid gap-2.5 sm:grid-cols-2">
-                <label
-                  v-for="opt in actionOptions"
-                  :key="opt.value"
-                  :class="[
-                    'flex cursor-pointer items-start gap-2.5 rounded-xl border p-3 transition',
-                    decisionAction === opt.value
-                      ? 'border-[#065F46] bg-[#065F46]/10'
-                      : 'border-[#D7E0DD] bg-[#F7FAF9] hover:bg-[#EEF2F1]'
-                  ]"
-                >
-                  <input
-                    v-model="decisionAction"
-                    type="radio"
-                    :value="opt.value"
-                    class="mt-0.5 h-4 w-4 text-[#065F46] focus:ring-[#065F46]"
-                  />
-                  <div>
-                    <span class="block text-xs font-semibold text-slate-900">{{ opt.label }}</span>
-                    <span class="block text-[11px] text-slate-600">{{ opt.desc }}</span>
-                  </div>
+            <section class="rounded-card border border-line bg-white p-6">
+              <p class="micro-label text-ink-3">Tindakan</p>
+              <div class="mt-4 space-y-3" role="radiogroup" aria-label="Tindakan moderasi">
+                <label v-for="opt in actionOptions" :key="opt.value" :class="['flex cursor-pointer items-start gap-3 rounded-card border px-4 py-3', decisionAction === opt.value ? 'border-brand bg-mint-tint' : 'border-line hover:bg-surface-soft']">
+                  <input v-model="decisionAction" type="radio" name="decision" :value="opt.value" class="mt-1 h-4 w-4 accent-brand" />
+                  <span><span class="block text-sm font-semibold text-ink">{{ opt.label }}</span><span class="block text-sm text-ink-2">{{ opt.desc }}</span></span>
                 </label>
               </div>
-
-              <div class="mt-4">
-                <div class="flex items-center justify-between text-xs">
-                  <label for="admin-notes" class="font-semibold text-slate-700">Catatan Internal (Wajib)</label>
-                  <span class="text-[11px] text-slate-500">{{ decisionNotes.length }}/500</span>
-                </div>
-                <textarea
-                  id="admin-notes"
-                  v-model="decisionNotes"
-                  rows="3"
-                  maxlength="500"
-                  placeholder="Tuliskan dasar keputusan moderasi untuk log audit permanen..."
-                  class="mt-1.5 w-full rounded-xl border border-[#D7E0DD] bg-[#F7FAF9] p-3 text-xs text-slate-900 outline-none focus:bg-white focus:ring-2 focus:ring-[#065F46]"
-                />
+              <label for="decision-notes" class="mt-6 flex items-center gap-2 text-sm font-medium text-ink">Catatan Internal <span class="micro-label text-ink-3">Wajib</span></label>
+              <textarea id="decision-notes" v-model="decisionNotes" rows="3" maxlength="500" :class="[inputClass, 'mt-1.5 min-h-[88px] py-3']" placeholder="Tulis alasan keputusan untuk arsip." />
+              <div class="mt-1 flex justify-between text-xs text-ink-3"><span>Hanya terlihat oleh admin. Masuk ke Log Audit.</span><span>{{ decisionNotes.length }}/500</span></div>
+              <div class="mt-6 flex justify-end gap-3">
+                <UiButton variant="ghost" @click="resetDecision">Batal</UiButton>
+                <UiButton :loading="isSubmitting" :disabled="selectedReport.status === 'selesai'" @click="submitDecision"><template #icon><UiIcon name="check" :size="16" /></template>Terapkan Tindakan</UiButton>
               </div>
-
-              <div class="mt-4 flex flex-wrap justify-end gap-2">
-                <button
-                  type="button"
-                  @click="resetDecision"
-                  class="min-h-[44px] rounded-xl border border-[#D7E0DD] bg-white px-4 text-xs font-semibold text-slate-700 transition hover:bg-[#EEF2F1]"
-                >
-                  Batal
-                </button>
-                <button
-                  type="button"
-                  :disabled="isSubmitting"
-                  @click="submitDecision"
-                  class="min-h-[44px] rounded-xl bg-[#065F46] px-5 text-xs font-semibold text-white transition hover:bg-[#044735] disabled:cursor-not-allowed disabled:opacity-60"
-                >
-                  {{ isSubmitting ? 'Menyimpan...' : 'Terapkan Tindakan' }}
-                </button>
-              </div>
-            </div>
-          </template>
+            </section>
+          </div>
+          <div v-else class="rounded-card border border-line bg-white px-6 py-16 text-center lg:col-span-8">
+            <span class="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-mint-tint text-brand"><UiIcon name="flag" :size="22" /></span>
+            <p class="mt-4 font-semibold text-ink">Pilih laporan dari antrean</p>
+            <p class="mt-1 text-sm text-ink-2">Detail laporan, bukti privat, dan pilihan tindakan tampil di sini.</p>
+          </div>
         </div>
-      </section>
+      </template>
 
-      <!-- TAB 3: LOG AUDIT -->
-      <section v-else class="mt-5 space-y-4">
-        <div class="flex flex-wrap items-center justify-between gap-3">
+      <!-- LOG AUDIT -->
+      <template v-else>
+        <header class="mt-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
           <div>
-            <h1 class="text-xl font-semibold text-slate-900">Rekam jejak tindakan admin</h1>
-            <p class="mt-0.5 text-xs text-slate-600">
-              Seluruh tindakan tercatat secara permanen (append-only) dan tidak dapat diubah atau dihapus.
-            </p>
+            <h1 class="text-[32px] font-semibold leading-10 text-ink lg:text-[40px] lg:leading-[48px]">Rekam jejak tindakan admin</h1>
+            <p class="mt-2 max-w-[560px] text-base text-ink-2">Setiap tindakan tercatat permanen dan tidak bisa diubah. Ekspor untuk arsip atau pemeriksaan.</p>
           </div>
-          <div class="flex items-center gap-2">
-            <button
-              type="button"
-              @click="exportAuditCsv"
-              class="min-h-[40px] rounded-xl border border-[#D7E0DD] bg-white px-4 text-xs font-semibold text-slate-800 transition hover:bg-[#F7FAF9]"
-            >
-              Ekspor CSV
-            </button>
-            <button
-              type="button"
-              @click="printAuditPdf"
-              class="min-h-[40px] rounded-xl bg-[#065F46] px-4 text-xs font-semibold text-white transition hover:bg-[#044735]"
-            >
-              Ekspor PDF
-            </button>
+          <div class="relative">
+            <UiButton variant="secondary" @click="exportOpen = !exportOpen"><template #icon><UiIcon name="download" :size="16" /></template>Ekspor<UiIcon name="chevron-down" :size="14" :class="exportOpen ? 'rotate-180' : ''" /></UiButton>
+            <div v-if="exportOpen" class="absolute right-0 z-10 mt-2 w-44 rounded-card border border-line bg-white p-1 shadow-overlay">
+              <button type="button" class="flex w-full rounded-control px-3 py-2 text-left text-sm text-ink hover:bg-surface-soft" @click="exportOpen = false; exportAuditCsv()">Ekspor CSV</button>
+              <button type="button" class="flex w-full rounded-control px-3 py-2 text-left text-sm text-ink hover:bg-surface-soft" @click="exportOpen = false; printAuditPdf()">Cetak / PDF</button>
+            </div>
           </div>
+        </header>
+        <div class="mt-8 grid gap-3 md:grid-cols-[minmax(0,1fr)_220px_220px]">
+          <div class="relative">
+            <UiIcon name="search" :size="16" class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink-3" />
+            <input v-model="auditSearch" type="search" placeholder="Cari admin, target, atau catatan" aria-label="Cari log audit" :class="[inputClass, 'pl-9']" />
+          </div>
+          <select v-model="auditRange" aria-label="Rentang waktu" :class="inputClass"><option value="7d">7 hari terakhir</option><option value="30d">30 hari terakhir</option><option value="all">Semua waktu</option></select>
+          <select v-model="auditActionFilter" aria-label="Jenis tindakan" :class="inputClass"><option value="all">Semua tindakan</option><option v-for="act in uniqueAuditActions" :key="act" :value="act">{{ actionLabel(act) }}</option></select>
         </div>
-
-        <!-- Filter Bar -->
-        <div class="grid gap-3 rounded-2xl border border-[#D7E0DD] bg-white p-4 shadow-sm sm:grid-cols-12">
-          <input
-            v-model.trim="auditSearch"
-            type="search"
-            placeholder="Cari admin, target, atau catatan"
-            class="min-h-[40px] rounded-xl border border-[#D7E0DD] bg-[#F7FAF9] px-3 text-xs text-slate-900 outline-none focus:bg-white focus:ring-2 focus:ring-[#065F46] sm:col-span-6"
-          />
-          <select
-            v-model="auditRange"
-            class="min-h-[40px] rounded-xl border border-[#D7E0DD] bg-[#F7FAF9] px-3 text-xs text-slate-800 outline-none sm:col-span-3"
-          >
-            <option value="30d">30 hari terakhir</option>
-            <option value="7d">7 hari terakhir</option>
-            <option value="all">Semua waktu</option>
-          </select>
-          <select
-            v-model="auditActionFilter"
-            class="min-h-[40px] rounded-xl border border-[#D7E0DD] bg-[#F7FAF9] px-3 text-xs text-slate-800 outline-none sm:col-span-3"
-          >
-            <option value="all">Semua tindakan</option>
-            <option v-for="actName in uniqueAuditActions" :key="actName" :value="actName">
-              {{ actName }}
-            </option>
-          </select>
-        </div>
-
-        <!-- Tabel RIWAYAT TINDAKAN -->
-        <div class="rounded-2xl border border-[#D7E0DD] bg-white p-5 shadow-sm">
-          <h2 class="text-xs font-semibold uppercase tracking-wider text-slate-700">RIWAYAT TINDAKAN</h2>
-          <div class="mt-3 overflow-x-auto">
-            <table class="w-full min-w-[760px] text-left text-xs">
-              <thead>
-                <tr class="border-b border-[#D7E0DD] text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-                  <th class="py-2.5 pr-3">WAKTU</th>
-                  <th class="py-2.5 pr-3">ADMIN</th>
-                  <th class="py-2.5 pr-3">TINDAKAN</th>
-                  <th class="py-2.5 pr-3">TARGET</th>
-                  <th class="py-2.5 pr-3">CATATAN</th>
-                  <th class="py-2.5 text-right">ID</th>
-                </tr>
-              </thead>
-              <tbody class="divide-y divide-[#EEF2F1]">
-                <tr v-if="visibleAuditLogs.length === 0">
-                  <td colspan="6" class="py-8 text-center text-xs text-slate-500">
-                    Belum ada catatan tindakan admin yang cocok.
-                  </td>
-                </tr>
-                <tr v-for="log in visibleAuditLogs" :key="log.id" class="hover:bg-[#F7FAF9]">
-                  <td class="py-3 pr-3 whitespace-nowrap text-slate-600">{{ formatDate(log.waktu) }}</td>
-                  <td class="py-3 pr-3 font-medium text-slate-900">{{ log.admin_nama }}</td>
-                  <td class="py-3 pr-3">
-                    <span class="rounded-md bg-[#065F46]/10 px-2 py-0.5 text-[11px] font-semibold text-[#065F46]">
-                      {{ log.aksi }}
-                    </span>
-                  </td>
-                  <td class="py-3 pr-3">
-                    <div class="font-semibold text-slate-900">{{ log.target_type }}</div>
-                    <div class="text-[11px] text-slate-500">{{ log.target_id.slice(0, 12) }}</div>
-                  </td>
-                  <td class="py-3 pr-3 text-slate-700">{{ log.alasan }}</td>
-                  <td class="py-3 text-right font-mono text-[11px] text-slate-500">{{ log.id.slice(0, 8) }}</td>
-                </tr>
-              </tbody>
-            </table>
+        <section class="mt-6 overflow-x-auto rounded-card border border-line bg-white">
+          <div class="flex items-center justify-between border-b border-line px-6 py-4">
+            <p class="flex items-center gap-2"><span class="micro-label text-ink-3">Riwayat tindakan</span><span class="text-sm text-ink-2">{{ filteredAuditLogs.length }} tindakan</span></p>
+            <span class="flex items-center gap-1.5 text-sm text-ink-2"><UiIcon name="lock" :size="14" />Tidak bisa diubah atau dihapus</span>
           </div>
-
-          <div class="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-[#EEF2F1] pt-3 text-xs text-slate-600">
-            <span>Menampilkan {{ visibleAuditLogs.length }} dari {{ filteredAuditLogs.length }} tindakan</span>
-            <button
-              v-if="filteredAuditLogs.length > auditLimit"
-              type="button"
-              @click="auditLimit += 15"
-              class="min-h-[36px] rounded-xl border border-[#D7E0DD] bg-[#F7FAF9] px-4 text-xs font-semibold text-slate-700 transition hover:bg-[#EEF2F1]"
-            >
-              Muat lebih banyak
-            </button>
+          <table class="w-full min-w-[900px] text-left text-sm">
+            <thead class="bg-surface-soft"><tr class="micro-label text-ink-3"><th class="px-6 py-3 font-medium">Waktu</th><th class="px-4 py-3 font-medium">Admin</th><th class="px-4 py-3 font-medium">Tindakan</th><th class="px-4 py-3 font-medium">Target</th><th class="px-4 py-3 font-medium">Catatan</th><th class="px-6 py-3 text-right font-medium">ID</th></tr></thead>
+            <tbody>
+              <tr v-for="log in visibleAuditLogs" :key="log.id" class="border-t border-line align-top">
+                <td class="whitespace-nowrap px-6 py-4 text-ink"><p class="font-medium">{{ dayLabel(log.waktu) }}</p><p class="text-ink-2">{{ timeLabel(log.waktu) }}</p></td>
+                <td class="px-4 py-4 text-ink">{{ log.admin_nama }}</td>
+                <td class="px-4 py-4"><span class="whitespace-nowrap rounded-full border border-line px-3 py-1 text-ink">{{ actionLabel(log.aksi) }}</span></td>
+                <td class="px-4 py-4"><p class="font-semibold text-ink">{{ targetName(log.target_type, log.target_id) }}</p><p class="text-ink-2">{{ typeLabel(log.target_type) }}</p></td>
+                <td class="max-w-[260px] truncate px-4 py-4 text-ink-2" :title="log.alasan">{{ log.alasan || '-' }}</td>
+                <td class="px-6 py-4 text-right font-mono text-xs text-ink-2">{{ shortId(log.id).toUpperCase() }}</td>
+              </tr>
+              <tr v-if="!visibleAuditLogs.length"><td colspan="6" class="px-6 py-10 text-center text-ink-3">Belum ada tindakan pada rentang ini.</td></tr>
+            </tbody>
+          </table>
+          <div v-if="filteredAuditLogs.length" class="flex items-center justify-between border-t border-line bg-surface-soft px-6 py-3 text-sm">
+            <span class="text-ink-2">Menampilkan {{ visibleAuditLogs.length }} dari {{ filteredAuditLogs.length }} tindakan</span>
+            <button v-if="visibleAuditLogs.length < filteredAuditLogs.length" type="button" class="inline-flex items-center gap-1 font-medium text-brand hover:underline" @click="auditLimit += 15">Muat lebih banyak<UiIcon name="chevron-down" :size="14" /></button>
           </div>
-        </div>
-      </section>
-    </div>
-
-    <!-- Modal Bantuan Admin -->
-    <div
-      v-if="showHelpModal"
-      class="fixed inset-0 z-[120] flex items-center justify-center bg-slate-950/50 p-4"
-      role="dialog"
-      aria-modal="true"
-      @click.self="showHelpModal = false"
-    >
-      <div class="w-full max-w-md rounded-2xl border border-[#D7E0DD] bg-white p-5 shadow-xl">
-        <h3 class="text-base font-semibold text-slate-900">Panduan Panel Admin</h3>
-        <ul class="mt-3 space-y-2 text-xs text-slate-600">
-          <li>1. Gunakan tab <strong>Dasbor</strong> untuk memantau antrean laporan dan metrik platform.</li>
-          <li>2. Buka tab <strong>Laporan</strong> untuk memeriksa bukti privat (tautan 5 menit) dan menerapkan keputusan.</li>
-          <li>3. Tab <strong>Log Audit</strong> menyimpan rekam jejak permanen yang tidak dapat diubah.</li>
-        </ul>
-        <button
-          type="button"
-          @click="showHelpModal = false"
-          class="mt-4 min-h-[44px] w-full rounded-xl bg-[#065F46] text-xs font-semibold text-white transition hover:bg-[#044735]"
-        >
-          Tutup
-        </button>
-      </div>
-    </div>
+        </section>
+      </template>
+    </template>
   </div>
 </template>
 
@@ -637,7 +202,12 @@ import {
 } from '../../composables/useAdminPanel';
 import { showToast } from '../../composables/useToast';
 import { mapSafeErrorMessage } from '../../lib/safeError';
-import { useModalDismiss } from '../../composables/useModalDismiss';
+import { useAdminNav } from '../../composables/useAdminNav';
+import { defineComponent, h, type PropType } from 'vue';
+import UiButton from '../ui/UiButton.vue';
+import UiIcon from '../ui/UiIcon.vue';
+import UiTabs from '../ui/UiTabs.vue';
+import { inputClass } from '../ui/inputClass';
 
 const emit = defineEmits<{
   (event: 'navigate-home'): void;
@@ -646,6 +216,7 @@ const emit = defineEmits<{
 
 const { currentUser, isAdmin } = useWasteApp();
 const {
+  isLoading,
   isSubmitting,
   reports,
   auditLogs,
@@ -655,11 +226,8 @@ const {
   applyReportDecision
 } = useAdminPanel();
 
-const activeTab = ref<'dasbor' | 'laporan' | 'audit'>('dasbor');
-const showHelpModal = ref(false);
-useModalDismiss(showHelpModal, () => {
-  showHelpModal.value = false;
-});
+const { adminTab: activeTab, adminPendingCount } = useAdminNav();
+const exportOpen = ref(false);
 
 // Guard non-admin -> langsung redirect ke /
 watch(
@@ -694,8 +262,7 @@ const reportTypeFilters = [
   { value: 'all', label: 'Semua' },
   { value: 'barang', label: 'Barang' },
   { value: 'toko', label: 'Toko' },
-  { value: 'komunitas', label: 'Komunitas' },
-  { value: 'permintaan_beli', label: 'Permintaan Beli' }
+  { value: 'komunitas', label: 'Komunitas' }
 ];
 
 const waitingReports = computed(() => reports.value.filter((r) => r.status === 'menunggu'));
@@ -730,10 +297,10 @@ const decisionAction = ref<ModerationActionChoice>('abaikan');
 const decisionNotes = ref('');
 
 const actionOptions: Array<{ value: ModerationActionChoice; label: string; desc: string }> = [
-  { value: 'abaikan', label: 'Abaikan laporan', desc: 'Konten dinilai aman dan sesuai ketentuan.' },
-  { value: 'peringatkan', label: 'Peringatkan penjual', desc: 'Kirim catatan peringatan kepada pemilik konten.' },
-  { value: 'sembunyikan', label: 'Sembunyikan konten', desc: 'Tarik konten dari katalog publik.' },
-  { value: 'tangguhkan', label: 'Tangguhkan akun', desc: 'Bekukan akses akun pelanggar.' }
+  { value: 'abaikan', label: 'Abaikan laporan', desc: 'Konten tidak melanggar aturan.' },
+  { value: 'peringatkan', label: 'Peringatkan penjual', desc: 'Kirim notifikasi peringatan ke pemilik konten.' },
+  { value: 'sembunyikan', label: 'Sembunyikan konten', desc: 'Konten tidak tampil di Katalog, dan pemilik diberi tahu.' },
+  { value: 'tangguhkan', label: 'Tangguhkan akun', desc: 'Akun pemilik tidak bisa masuk sampai ditinjau ulang.' }
 ];
 
 function openReportsTab() {
@@ -896,4 +463,71 @@ function buildTargetUrl(rep: AdminReportRow) {
   if (rep.target_type === 'toko') return `/toko/${rep.target_id}`;
   return '/';
 }
+
+watch(() => waitingReports.value.length, (count) => { adminPendingCount.value = count; }, { immediate: true });
+const queueReports = computed(() => reports.value.filter((r) => r.status !== 'selesai'));
+const todayLabel = new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' });
+const metrics = computed(() => [
+  { label: 'Pengguna', value: summary.value.pengguna },
+  { label: 'Komunitas aktif', value: summary.value.komunitasAktif },
+  { label: 'Item katalog', value: summary.value.itemKatalog },
+  { label: 'Toko aktif', value: summary.value.tokoAktif }
+]);
+const waitingBreakdown = computed(() => {
+  if (!waitingReports.value.length) return 'Tidak ada laporan yang menunggu. Antrean bersih.';
+  const counts = new Map<string, number>();
+  waitingReports.value.forEach((r) => counts.set(typeLabel(r.target_type).toLowerCase(), (counts.get(typeLabel(r.target_type).toLowerCase()) || 0) + 1));
+  const parts = Array.from(counts.entries()).map(([type, n]) => `${n} ${type}`);
+  const oldest = waitingReports.value.reduce((min, r) => (r.dibuat_pada < min ? r.dibuat_pada : min), waitingReports.value[0].dibuat_pada);
+  return `${parts.join(', ')}. Tertua ${relative(oldest)}.`;
+});
+
+const TYPE_LABELS: Record<string, string> = { barang: 'Barang', product: 'Barang', listing: 'Barang', toko: 'Toko', profile: 'Toko', komunitas: 'Komunitas', community: 'Komunitas', deal: 'Transaksi', permintaan_beli: 'Permintaan Beli', pengguna: 'Pengguna' };
+function typeLabel(type: string) {
+  return TYPE_LABELS[type.toLowerCase()] || formatTargetType(type).replace(/^./, (c) => c.toUpperCase());
+}
+const ACTION_LABELS: Record<string, string> = {
+  putusan_laporan_abaikan: 'Abaikan laporan',
+  putusan_laporan_peringatkan: 'Peringatkan penjual',
+  putusan_laporan_sembunyikan_konten: 'Sembunyikan konten',
+  putusan_laporan_tangguhkan_akun: 'Tangguhkan akun'
+};
+function actionLabel(action: string) {
+  return ACTION_LABELS[action] || formatTargetType(action).replace(/^./, (c) => c.toUpperCase());
+}
+function reportCode(rep: AdminReportRow) {
+  return `LP-${new Date(rep.dibuat_pada).getFullYear()}-${rep.id.replace(/-/g, '').slice(0, 4).toUpperCase()}`;
+}
+function targetName(type: string, id: string) {
+  return reports.value.find((r) => r.target_id === id && r.target_type === type)?.target_title || reports.value.find((r) => r.target_id === id)?.target_title || shortId(id);
+}
+function shortId(id: string) {
+  return id.length > 12 ? id.slice(0, 8) : id;
+}
+function relative(iso: string) {
+  const diff = Date.now() - new Date(iso).getTime();
+  const hours = Math.floor(diff / 3600000);
+  if (hours < 1) return 'baru saja';
+  if (hours < 24) return `${hours} jam lalu`;
+  if (hours < 48) return 'Kemarin';
+  const days = Math.floor(hours / 24);
+  return days < 7 ? `${days} hari lalu` : new Date(iso).toLocaleDateString('id-ID', { day: 'numeric', month: 'short' });
+}
+function dayLabel(iso: string) {
+  return new Date(iso).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' });
+}
+function timeLabel(iso: string) {
+  return new Date(iso).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
+}
+
+const StatusChip = defineComponent({
+  props: { status: { type: String as PropType<AdminReportRow['status']>, required: true } },
+  setup(p) {
+    return () => {
+      if (p.status === 'selesai') return h('span', { class: 'inline-flex items-center gap-1 rounded-full bg-brand px-3 py-1 text-xs font-semibold text-white' }, [h(UiIcon, { name: 'check', size: 12 }), 'Selesai']);
+      if (p.status === 'ditinjau') return h('span', { class: 'inline-flex items-center gap-1 rounded-full bg-mint-tint px-3 py-1 text-xs font-medium text-brand' }, [h(UiIcon, { name: 'eye', size: 12 }), 'Ditinjau']);
+      return h('span', { class: 'inline-flex items-center gap-1 rounded-full border border-line bg-white px-3 py-1 text-xs font-medium text-ink' }, [h(UiIcon, { name: 'clock', size: 12 }), 'Menunggu']);
+    };
+  }
+});
 </script>

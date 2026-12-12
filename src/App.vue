@@ -12,7 +12,7 @@
       @navigate-home="handleGoHome"
       @logged-out="handleLoggedOut"
       @open-upload="handleOpenQuickPost"
-      @open-settings="isSettingsOpen = true"
+      @open-settings="openStoreSettings"
       @open-help="isHelpOpen = true"
       @navigate-login="navigateTo('/login')"
       @navigate-register="navigateTo('/register')"
@@ -67,6 +67,7 @@
         :current-user-id="currentUser?.id || null"
         @back-home="handleGoHome"
         @click-listing="openListingDetail"
+        @open-product="openProductDetail"
         @contact-product="handleProductChat"
         @report-target="handleReportTarget"
       />
@@ -74,8 +75,24 @@
 
     <!-- RUTE 3: / dan /umkm (Katalog Terpadu TemuUsaha & Tab Navigasi) -->
     <main v-else class="flex-1 min-w-0 max-w-content mx-auto w-full px-3 sm:px-6 lg:px-8 py-4 pb-24 md:pb-8 space-y-4">
+      <!-- DETAIL BARANG sesuai Figma DESAIN FIKS (8:1445, stok habis 8:1747) -->
+      <ProductDetailView
+        v-if="currentTab === 'cari' && detailProduct"
+        :product="detailProduct"
+        :all-products="showcaseProducts"
+        :seller="publicProfiles.find((p) => p.id === detailProduct?.owner_id) || null"
+        :current-user-id="currentUser?.id || null"
+        @back="closeProductDetail"
+        @open="openProductDetail"
+        @contact="handleProductChat"
+        @share="openProductShare"
+        @edit="handleEditShowcaseProduct"
+        @report="handleReportProduct"
+        @view-store="handleViewStore"
+      />
+
       <!-- KATALOG UMKM sesuai Figma DESAIN FIKS (8:822 hasil, 8:1285 pencarian kosong) -->
-      <section v-if="currentTab === 'cari'" class="pt-4 lg:pt-12">
+      <section v-else-if="currentTab === 'cari'" class="pt-4 lg:pt-12">
         <!-- Header + toolbar pencarian -->
         <header>
           <div class="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
@@ -199,6 +216,7 @@
                     :featured="index === 0 && !searchQuery.trim()"
                     :current-user-id="currentUser?.id || null"
                     @view-store="handleViewStore"
+                    @open-detail="openProductDetail"
                     @contact-product="handleProductChat"
                     @share-product="openProductShare"
                     @edit-product="handleEditShowcaseProduct"
@@ -284,7 +302,12 @@
           :profiles="publicProfiles"
           :products="showcaseProducts"
           :listings="allListings"
-          @open-chat="openCommunityChat"
+          :focus-room="inboxFocusRoom"
+          :initial-message="inboxInitialMessage"
+          @open-product="openProductDetail"
+          @open-community="openCommunityFromInbox"
+          @view-store="(slug) => navigateTo(`/toko/${slug}`)"
+          @report-profile="openProfileReport"
         />
       </section>
 
@@ -293,21 +316,13 @@
         <CommunityView
           :user="currentUser"
           :profiles="publicProfiles"
-          @open-chat="openCommunityChat"
-          @contact-seller="handleFinalizedSellerOrder"
+          :products="showcaseProducts"
+          :focus="communityFocus"
+          @open-product="openProductDetail"
           @record-cashbook="currentTab = 'kalkulator-kamus'"
+          @go-impact="currentTab = 'dampak'"
+          @go-catalog="handleTabClick('cari')"
         />
-        <details class="rounded-2xl border border-[#D7E0DD] bg-white p-4 shadow-sm">
-          <summary class="cursor-pointer text-sm font-semibold text-slate-800">Pengambilan dan angkutan bersama</summary>
-          <GroupPickupsView
-            class="mt-4"
-            :pickups="groupPickups"
-            :active-listings="filteredListings"
-            @join-pickup="handleJoinPickup"
-            @leave-pickup="handleLeavePickup"
-            @create-kloter="handleCreateKloter"
-          />
-        </details>
       </section>
 
       <!-- 5. TAB: BUKU KAS & HPP -->
@@ -323,7 +338,13 @@
 
       <!-- 6. TAB: AKTIVITAS (DEALS BERJALAN & NOTIFIKASI REALTIME) -->
       <section v-else-if="currentTab === 'aktivitas'">
-        <ActivityView @open-confirm="openConfirmDealModal" />
+        <ActivityView
+          @open-confirm="openConfirmDealModal"
+          @open-buy="(communityId, buyId) => openCommunityFromInbox(communityId, 'paket', buyId)"
+          @open-community="(communityId, tab) => openCommunityFromInbox(communityId, tab)"
+          @go-community="currentTab = 'patungan'"
+          @go-impact="currentTab = 'dampak'"
+        />
       </section>
 
       <!-- 7. TAB: DAMPAK -->
@@ -333,8 +354,18 @@
 
       <!-- 8. TAB: AKUN SAYA (PROFIL, 3 SLOT LOKASI, POSTINGAN SAYA) -->
       <section v-else-if="currentTab === 'akun'">
+        <StoreSettingsView
+          v-if="akunView === 'toko'"
+          @open-profile="akunView = 'profil'"
+          @view-store="(slug) => navigateToStore(slug)"
+          @add-product="handleOpenQuickPostWithTab"
+          @edit-product="handleEditShowcaseProduct"
+          @delete-product="(p) => (pendingDeleteProduct = p)"
+          @profile-updated="handleProfileUpdated"
+        />
         <ProfileView
-          @open-store-settings="isSettingsOpen = true"
+          v-else
+          @open-store-settings="akunView = 'toko'"
           @logged-out="handleLoggedOut"
         />
       </section>
@@ -426,6 +457,9 @@
       :target-type="reportTargetType"
       :target-id="reportTargetId"
       :target-title="reportTargetTitle"
+      :target-subtitle="reportTargetExtra.subtitle"
+      :target-image="reportTargetExtra.image"
+      :terlapor-id="reportTargetExtra.terlaporId"
       @close="isReportOpen = false"
     />
 
@@ -466,7 +500,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, defineAsyncComponent, onMounted, watch } from 'vue';
+import { ref, computed, defineAsyncComponent, onMounted, watch, nextTick } from 'vue';
 import { mapSafeErrorMessage } from './lib/safeError';
 import {
   WasteListing,
@@ -512,6 +546,8 @@ const CashbookView = defineAsyncComponent(() => import('./components/CashbookVie
 const ActivityView = defineAsyncComponent(() => import('./components/ActivityView.vue'));
 const ImpactDashboardView = defineAsyncComponent(() => import('./components/ImpactDashboardView.vue'));
 const ProfileView = defineAsyncComponent(() => import('./components/ProfileView.vue'));
+const StoreSettingsView = defineAsyncComponent(() => import('./components/store/StoreSettingsView.vue'));
+const ProductDetailView = defineAsyncComponent(() => import('./components/ProductDetailView.vue'));
 const LandingView = defineAsyncComponent(() => import('./components/LandingView.vue'));
 const ListingDetailModal = defineAsyncComponent(() => import('./components/ListingDetailModal.vue'));
 const QuickPostModal = defineAsyncComponent(() => import('./components/QuickPostModal.vue'));
@@ -936,8 +972,18 @@ const reportTargetListing = ref<WasteListing | null>(null);
 const reportTargetType = ref<TargetLaporan>('listing');
 const reportTargetId = ref<string>('');
 const reportTargetTitle = ref<string>('');
+const reportTargetExtra = ref<{ subtitle?: string; image?: string; terlaporId?: string }>({});
 const isHelpOpen = ref(false);
 const isSettingsOpen = ref(false);
+const akunView = ref<'profil' | 'toko'>('profil');
+function openStoreSettings() {
+  if (!requireAuth('mengatur halaman toko')) return;
+  detailProductRef.value = null;
+  if (currentPath.value.startsWith('/toko/')) navigateTo('/');
+  akunView.value = 'toko';
+  currentTab.value = 'akun';
+  if (typeof window !== 'undefined') window.scrollTo({ top: 0 });
+}
 
 const currentStoreProfile = computed(() => {
   if (!currentStoreSlug.value) return null;
@@ -984,6 +1030,8 @@ function dismissPwaBanner() {
 }
 
 function handleTabClick(tab: string) {
+  if (tab === 'cari') detailProductRef.value = null;
+  if (tab === 'akun') akunView.value = 'profil';
   if (!isAuthenticated.value) {
     if (tab === 'cari') handleGoCatalog();
     else navigateTo('/login');
@@ -1001,11 +1049,13 @@ function handleGoAdmin() {
 }
 
 function handleGoHome() {
+  detailProductRef.value = null;
   navigateTo('/');
   currentTab.value = 'cari';
 }
 
 function handleGoCatalog() {
+  detailProductRef.value = null;
   currentTab.value = 'cari';
   navigateTo(isAuthenticated.value ? '/' : '/katalog');
 }
@@ -1064,10 +1114,13 @@ async function openDirectChat(otherUserId: string, context: { listingId?: string
       await loadRoomMessages(room.id);
       await sendChatMessage(currentUser.value, room, initialMessage);
     }
-    activeChatRoom.value = room;
-    activeChatName.value = name;
-    activeChatSellerId.value = otherUserId;
-    activeChatInitialMessage.value = sendImmediately ? '' : initialMessage;
+    void name;
+    inboxInitialMessage.value = sendImmediately ? '' : initialMessage;
+    inboxFocusRoom.value = room;
+    detailProductRef.value = null;
+    if (currentPath.value.startsWith('/toko/')) navigateTo('/');
+    currentTab.value = 'pesan';
+    if (typeof window !== 'undefined') window.scrollTo({ top: 0 });
   } catch (error) {
     showToast(mapSafeErrorMessage(error, 'Ruang chat belum dapat dibuka.'), 'error');
   }
@@ -1087,6 +1140,25 @@ function handleListingChat(payload: { listing: WasteListing; quantity: number })
     payload.listing.nama_toko_profesi || payload.listing.nama_tampilan,
     `Saya ingin bertanya mengenai ${payload.listing.judul}. Apakah ${payload.quantity} ${payload.listing.satuan} masih tersedia?`
   );
+}
+
+const detailProductRef = ref<ShowcaseProduct | null>(null);
+/** Selalu ambil versi terbaru dari katalog supaya perubahan (edit/stok) langsung terlihat. */
+const detailProduct = computed(() =>
+  detailProductRef.value ? showcaseProducts.value.find((p) => p.id === detailProductRef.value?.id) || detailProductRef.value : null
+);
+watch(currentTab, (tab) => { if (tab !== 'cari') detailProductRef.value = null; });
+
+function openProductDetail(product: ShowcaseProduct) {
+  detailProductRef.value = product;
+  if (currentPath.value.startsWith('/toko/')) navigateTo(isAuthenticated.value ? '/' : '/katalog');
+  currentTab.value = 'cari';
+  void recordCatalogSignal({ signal_type: 'view', item_id: product.id, keyword: product.judul_produk, category: product.kategori_kreatif });
+  if (typeof window !== 'undefined') window.scrollTo({ top: 0 });
+}
+
+function closeProductDetail() {
+  detailProductRef.value = null;
 }
 
 function handleProductChat(product: ShowcaseProduct) {
@@ -1149,6 +1221,28 @@ function closeShareCommunity() {
   shareProduct.value = null;
 }
 
+const inboxFocusRoom = ref<ChatRoom | null>(null);
+const inboxInitialMessage = ref('');
+const communityFocus = ref<{ communityId: string; buyId?: string; tab?: 'obrolan' | 'paket' | 'anggota'; nonce: number } | null>(null);
+
+function openCommunityFromInbox(communityId: string, tab?: 'obrolan' | 'paket' | 'anggota', buyId?: string) {
+  detailProductRef.value = null;
+  if (currentPath.value.startsWith('/toko/')) navigateTo('/');
+  currentTab.value = 'patungan';
+  communityFocus.value = { communityId, tab, buyId, nonce: Date.now() };
+  if (typeof window !== 'undefined') window.scrollTo({ top: 0 });
+}
+
+function openProfileReport(payload: { id: string; name: string }) {
+  if (!requireAuth('melaporkan pengguna')) return;
+  reportTargetListing.value = null;
+  reportTargetType.value = 'profile';
+  reportTargetId.value = payload.id;
+  reportTargetTitle.value = payload.name;
+  reportTargetExtra.value = { subtitle: 'Lawan bicara di Pesan', terlaporId: payload.id };
+  isReportOpen.value = true;
+}
+
 function closeChat() {
   activeChatRoom.value = null;
   activeChatInitialMessage.value = '';
@@ -1175,6 +1269,7 @@ function openReportModal(listing: WasteListing) {
   reportTargetType.value = 'listing';
   reportTargetId.value = listing.id;
   reportTargetTitle.value = listing.judul;
+  reportTargetExtra.value = {};
   isReportOpen.value = true;
 }
 
@@ -1187,6 +1282,7 @@ function handleReportProduct(prod: ShowcaseProduct) {
   reportTargetType.value = 'product';
   reportTargetId.value = prod.id;
   reportTargetTitle.value = prod.judul_produk;
+  reportTargetExtra.value = { subtitle: prod.owner_toko || prod.owner_nama, image: prod.foto_produk, terlaporId: prod.owner_id };
   isReportOpen.value = true;
 }
 
@@ -1196,6 +1292,7 @@ function handleReportTarget(type: TargetLaporan, id: string, title: string) {
   reportTargetType.value = type;
   reportTargetId.value = id;
   reportTargetTitle.value = title;
+  reportTargetExtra.value = {};
   isReportOpen.value = true;
 }
 
