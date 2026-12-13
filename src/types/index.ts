@@ -18,8 +18,8 @@ export type UnifiedCatalogCategory =
   | 'Fesyen & Batik'
   | 'Kerajinan';
 
-export type CatalogSignalType = 'purchase' | 'search' | 'view';
-export type RecommendationBadge = 'Sering Dibeli' | 'Sesuai Pencarian' | 'Cocok Dibeli Bareng' | null;
+export type CatalogSignalType = 'purchase' | 'search' | 'view' | 'inquiry' | 'intent';
+export type RecommendationBadge = 'Sering Dibeli' | 'Pernah Dibeli' | 'Sesuai Pencarian' | 'Diminati' | 'Cocok Dibeli Bareng' | 'Bahan Terkait' | null;
 
 export interface UserCatalogSignal {
   id: string;
@@ -276,6 +276,8 @@ export interface ShowcaseProduct {
   kategori_kreatif: KategoriKreatif;
   bahan_dasar?: string | null;
   harga: number;
+  promo_price?: number | null;
+  effective_price?: number;
   group_price?: number | null;
   min_group_qty?: number | null;
   available_stock: number;
@@ -378,6 +380,7 @@ export interface CommunityGroup {
   name: string;
   description: string;
   leader_id: string;
+  is_hidden?: boolean;
   created_at: string;
 }
 
@@ -407,6 +410,16 @@ export interface CommunityGroupBuy {
   shipping_cost?: number;
   shipping_split_mode?: ShippingSplitMode;
   retail_ref_price?: number | null;
+  group_price?: number | null;
+  min_group_qty?: number | null;
+  negotiated_price?: number | null;
+  quote_revision?: number;
+  managed_lock?: boolean;
+  seller_accepted?: boolean;
+  seller_accepted_at?: string | null;
+  is_hidden?: boolean;
+  reserved_qty?: number;
+  completed_at?: string | null;
   status?: GroupBuyStatus;
   available_stock?: number | null;
   is_finalized?: boolean;
@@ -423,6 +436,12 @@ export interface CommunityGroupBuyItem {
   is_committed?: boolean;
   committed_at?: string | null;
   committed_total_amount?: number | null;
+  quoted_subtotal?: number;
+  quoted_shipping?: number;
+  quoted_total?: number;
+  commitment_revision?: number | null;
+  received_at?: string | null;
+  individual_shipping_quote?: number | null;
   created_at: string;
 }
 
@@ -433,10 +452,12 @@ export interface CashbookEntry {
   user_id: string;
   entry_type: CashbookEntryType;
   cost_scope?: CashbookCostScope;
+  group_buy_id?: string | null;
   title: string;
   amount: number;
   units_produced: number;
   qty_purchased?: number | null;
+  purchase_unit?: string | null;
   unit_effective_cost?: number | null;
   entry_date: string;
 }
@@ -457,6 +478,7 @@ export interface PurchaseRequest {
   deadline?: string | null;
   notes?: string;
   status: PurchaseRequestStatus;
+  is_hidden?: boolean;
   created_at: string;
   updated_at?: string;
 }
@@ -474,7 +496,7 @@ export interface DailySalesLog {
   created_at: string;
 }
 
-export type PricingProposalStatus = 'pending' | 'approved' | 'dismissed';
+export type PricingProposalStatus = 'pending' | 'approved' | 'dismissed' | 'applied';
 export interface PricingProposal {
   id: string;
   user_id: string;

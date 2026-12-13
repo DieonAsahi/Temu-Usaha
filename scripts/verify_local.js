@@ -209,7 +209,11 @@ async function runLocalVerification() {
     '20261203_03_unified_catalog_categories.sql',
     '20261204_01_user_catalog_signals.sql',
     '20261208_01_blueprint_v2_3_schema.sql',
-    '20261208_02_store_toggle_and_unique_name.sql'
+    '20261208_02_store_toggle_and_unique_name.sql',
+    '20261210_01_v24_promo_atomic_rpc_batch_recipe.sql',
+    '20261213_01_p0_group_buy_integrity.sql',
+    '20261213_02_p1_network_costing.sql',
+    '20261213_03_p2_storefront_apriori.sql'
   ]) {
     try {
       const migrationPath = path.join(rootDir, 'supabase', 'migrations', migrationName);
@@ -455,8 +459,7 @@ async function runLocalVerification() {
     `).then(async (buy) => {
       await asUser(userB);
       await db.query(`
-        insert into public.community_group_buy_items (group_buy_id, user_id, quantity)
-        values ('${buy.rows[0].id}', '${userB}', 3);
+        select public.set_group_buy_quantity('${buy.rows[0].id}',3);
       `);
       const allocation = await db.query(`
         select item.quantity * plan.unit_price as total
@@ -491,14 +494,12 @@ async function runLocalVerification() {
     const sharedBuyId = sharedBuyResult.rows[0].id;
     await asUser(userB);
     await db.query(`
-      insert into public.community_group_buy_items (group_buy_id, user_id, quantity)
-      values ('${sharedBuyId}', '${userB}', 3);
+      select public.set_group_buy_quantity('${sharedBuyId}',3);
     `);
     let excessAllocationBlocked = false;
     try {
       await db.query(`
-        update public.community_group_buy_items set quantity = 5
-        where group_buy_id = '${sharedBuyId}' and user_id = '${userB}';
+        select public.set_group_buy_quantity('${sharedBuyId}',5);
       `);
     } catch {
       excessAllocationBlocked = true;
@@ -514,6 +515,7 @@ async function runLocalVerification() {
     `);
     if (Number(remaining.rows[0]?.remaining) === 1) pass('Sisa stok setelah pengajuan dihitung akurat.');
     else fail('Sisa stok yang dihitung tidak sesuai.');
+    await db.query(`select public.commit_group_buy_item(b.id,b.quote_revision,i.quoted_total,true) from public.community_group_buys b join public.community_group_buy_items i on i.group_buy_id=b.id where b.id='${sharedBuyId}' and i.user_id='${userB}';`);
     await asUser(userA);
     await db.query(`select public.finalize_community_group_buy('${sharedBuyId}');`);
     const finalized = await db.query(`select is_finalized from public.community_group_buys where id = '${sharedBuyId}';`);
@@ -523,8 +525,7 @@ async function runLocalVerification() {
     let finalizedAllocationBlocked = false;
     try {
       await db.query(`
-        update public.community_group_buy_items set quantity = 2
-        where group_buy_id = '${sharedBuyId}' and user_id = '${userB}';
+        select public.set_group_buy_quantity('${sharedBuyId}',2);
       `);
     } catch {
       finalizedAllocationBlocked = true;
@@ -1026,6 +1027,9 @@ async function runLocalVerification() {
     dealDiffId = dRes.rows[0].id;
     pass(`Pencari B membuat deal [ID: ${dealDiffId}, jumlah: 20 kg].`);
 
+    let fakeReceipt=false;
+    try { await db.query("update public.deals set konfirmasi_pemasok_pada=now() where id=$1",[dealDiffId]); } catch { fakeReceipt=true; }
+    if(fakeReceipt)pass('P2: pembeli tidak dapat memalsukan konfirmasi pemasok.');else fail('P2: konfirmasi pemasok dapat dipalsukan.');
     // Pencari B konfirmasi dengan jumlah 15 kg (barang ternyata kurang)
     await db.query(`
       update public.deals
@@ -1110,6 +1114,8 @@ async function runLocalVerification() {
       fail(`Selesai otomatis gagal: status=${checkAuto.rows[0].status}`);
     }
 
+    const verifiedDeals=(await db.query("select id from public.get_my_confirmed_purchase_signals()")).rows;
+    if(verifiedDeals.some(e=>e.id===dealDiffId)&&!verifiedDeals.some(e=>e.id===dealAutoId))pass('P2: transaksi individu dengan dua konfirmasi dilatih, penyelesaian otomatis satu pihak tidak.');else fail('P2: riwayat pembelian individu tidak terverifikasi.');
     // 5B. Deal dalam_aduan TIDAK boleh selesai otomatis
     const dDisputeRes = await db.query(`
       insert into public.deals (listing_id, pencari_id, pemasok_id, jumlah_diminta, status)
@@ -1495,13 +1501,13 @@ async function runLocalVerification() {
     const sigInsert = await db.query(`
       insert into public.user_catalog_signals (user_id, signal_type, item_id, keyword, category)
       values
-        ('${userA}', 'purchase', '${listingIdA}', 'Sisa Kulit Buah', 'Bahan Baku Usaha'),
+        ('${userA}', 'intent', '${listingIdA}', 'Sisa Kulit Buah', 'Bahan Baku Usaha'),
         ('${userA}', 'search', null, 'kardus kemasan', 'Kemasan & Perlengkapan'),
         ('${userA}', 'view', '${listingIdA}', 'Sisa Kulit Buah', 'Bahan Baku Usaha')
       returning id;
     `);
     if (sigInsert.rows.length === 3) {
-      pass('Pengguna terautentikasi dapat mencatat sinyal purchase, search, dan view milik sendiri.');
+      pass('Pengguna terautentikasi dapat mencatat sinyal intent, search, dan view milik sendiri.');
     } else {
       fail('Gagal mencatat sinyal user_catalog_signals milik sendiri.');
     }
@@ -1518,7 +1524,7 @@ async function runLocalVerification() {
     try {
       await db.query(`
         insert into public.user_catalog_signals (user_id, signal_type, keyword)
-        values ('${userA}', 'purchase', 'sinyal palsu');
+        values ('${userA}', 'search', 'sinyal palsu');
       `);
     } catch {
       crossInsertBlocked = true;
@@ -1541,6 +1547,11 @@ async function runLocalVerification() {
     } else {
       fail('KEBOCORAN RLS: Pengguna anonim dapat membaca user_catalog_signals.');
     }
+
+    await asUser(userA);
+    let forged = false;
+    try { await db.query("insert into public.user_catalog_signals(user_id,signal_type,item_id) values($1,'purchase',$2)",[userA,listingIdA]); } catch { forged=true; }
+    if (forged) pass('P2: klien tidak dapat membuat sinyal pembelian terkonfirmasi.'); else fail('P2: sinyal pembelian palsu lolos.');
 
     // 10B. Pencarian Bebas Jarak (> 100 km dan null = Semua Jarak Lintas Wilayah)
     await asUser(userB);
@@ -1632,7 +1643,7 @@ async function runLocalVerification() {
     const orderedIds = ranked.map((r) => r.item.id);
     const orderedBadges = ranked.map((r) => r.badge);
     if (
-      orderedIds[0] === 'item-buy' && orderedBadges[0] === 'Sering Dibeli' &&
+      orderedIds[0] === 'item-buy' && orderedBadges[0] === 'Pernah Dibeli' &&
       orderedIds[1] === 'item-search' && orderedBadges[1] === 'Sesuai Pencarian' &&
       orderedIds[2] === 'item-pair' && orderedBadges[2] === 'Cocok Dibeli Bareng' &&
       orderedIds[3] === 'item-view' &&
@@ -1650,11 +1661,23 @@ async function runLocalVerification() {
       signals: [{ id: 'sp1', user_id: userA, signal_type: 'purchase', item_id: 'item-buy', category: 'Bahan Baku Usaha', created_at: nowIso }],
       catalogItems: sampleItems
     });
-    if (!singlePurchaseBaskets.some((b) => b.id.startsWith('user-purchase:'))) {
+    if (singlePurchaseBaskets.length === 2 && singlePurchaseBaskets.every(b => b.tokens.length === 1) && mineAprioriRules(singlePurchaseBaskets).length === 0) {
       pass('Pembelian tunggal tidak memicu keranjang Apriori palsu antar-kategori.');
     } else {
       fail('Pembelian tunggal masih menghasilkan basket user-purchase palsu.');
     }
+
+    const mixed = buildBasketsFromRecords({ signals: ['inquiry','intent','search','view'].map((type,i)=>({id:String(i),user_id:userA,signal_type:type,item_id:'item-buy',category:'Bahan Baku Usaha',created_at:nowIso})), catalogItems:sampleItems });
+    if (!mixed.length) pass('P2: minat, chat, pencarian, dan view tidak melatih Apriori.'); else fail('P2: aktivitas nonpembelian menjadi basket.');
+    const singletonRules=mineAprioriRules([{id:'a',tokens:['a','b']},{id:'b',tokens:['a']}]);
+    if(singletonRules.find(r=>r.antecedent==='a'&&r.consequent==='b')?.support===.5)pass('P2: support memasukkan basket tunggal pada penyebut.');else fail('P2: penyebut support salah.');
+    const semanticItems=sampleItems.map(i=>i.id==='item-pair'?{...i,baseMaterial:'Ampas Kopi'}:i);
+    const semanticRank=rankCatalogItems(semanticItems,[{id:'i',signal_type:'inquiry',item_id:'item-buy',category:'Bahan Baku Usaha',created_at:nowIso}],buildBasketsFromRecords({catalogItems:semanticItems}));
+    if(semanticRank.find(r=>r.item.id==='item-buy')?.badge==='Diminati'&&semanticRank.find(r=>r.item.id==='item-pair')?.badge==='Bahan Terkait')pass('P2: pertanyaan dan kecocokan bahan mempunyai badge terpisah, bukan pembelian.');else fail('P2: label rekomendasi menyesatkan.');
+    const globalRank=rankCatalogItems(sampleItems,[{id:'g',signal_type:'search',category:'Bahan Baku Usaha',created_at:nowIso}],[],{globalRules:[{antecedent:'cat:Bahan Baku Usaha',consequent:'cat:Kemasan & Perlengkapan',support:.5,confidence:.8,lift:1.2,pairCount:3}]});
+    if(globalRank.find(r=>r.item.id==='item-pair')?.badge==='Cocok Dibeli Bareng')pass('P2: aturan global agregat benar-benar digunakan untuk ranking.');else fail('P2: aturan global tidak digunakan.');
+    const frequent=rankCatalogItems(sampleItems,[{id:'x',signal_type:'purchase',item_id:'item-buy',created_at:nowIso},{id:'y',signal_type:'purchase',item_id:'item-buy',created_at:nowIso}],[]);
+    if(frequent[0].badge==='Sering Dibeli')pass('P2: label sering dibeli membutuhkan minimal dua event pembelian berbeda.');else fail('P2: badge pembelian berulang salah.');
 
     const repeatedSearchSignals = [
       { id: 'rs0', signal_type: 'purchase', item_id: 'item-buy', keyword: 'Ampas Kopi', category: 'Bahan Baku Usaha', created_at: nowIso },
@@ -1757,17 +1780,12 @@ async function runLocalVerification() {
 
     await asUser(userB);
     await db.query(`
-      insert into public.community_group_buy_items (
-        group_buy_id, user_id, quantity, is_committed, committed_at, committed_total_amount
-      ) values (
-        '${buy23Id}', '${userB}', 10, true, now(), 120000
-      );
+      select public.set_group_buy_quantity('${buy23Id}',10);
     `);
 
+    await db.query(`select public.commit_group_buy_item(b.id,b.quote_revision,i.quoted_total,true) from public.community_group_buys b join public.community_group_buy_items i on i.group_buy_id=b.id where b.id='${buy23Id}' and i.user_id='${userB}';`);
     await asUser(userA);
-    await db.query(`
-      update public.community_group_buys set shipping_cost = 30000 where id = '${buy23Id}';
-    `);
+    await db.query(`select public.set_group_buy_shipping('${buy23Id}',30000,'proportional_qty');`);
     const resetCheck = await db.query(`
       select is_committed, committed_at, committed_total_amount
       from public.community_group_buy_items
@@ -1824,10 +1842,14 @@ async function runLocalVerification() {
     }
 
     // Arsip otomatis saat status = 'completed'
+    await asUser(userB);
+    await db.query(`select public.commit_group_buy_item(b.id,b.quote_revision,i.quoted_total,true) from public.community_group_buys b join public.community_group_buy_items i on i.group_buy_id=b.id where b.id='${buy23Id}' and i.user_id='${userB}';`);
     await asUser(userA);
-    await db.query(`
-      update public.community_group_buys set status = 'completed' where id = '${buy23Id}';
-    `);
+    await db.query(`select public.finalize_community_group_buy('${buy23Id}');`);
+    await asUser(userB);
+    await db.query(`select public.confirm_group_buy_receipt('${buy23Id}');`);
+    await asUser(userA);
+    await db.query(`select public.finish_group_buy('${buy23Id}','completed');`);
     const archivedRoom = await db.query(`select is_archived from public.chat_rooms where id = '${negRoomId}';`);
     let writeArchivedBlocked = false;
     try {
@@ -1982,6 +2004,285 @@ async function runLocalVerification() {
   }
 
   // =========================================================================
+  section('13. P0 atomic group purchase: pricing, shipping, commitment, reservations and cashbook');
+  try {
+    const assertP0 = (condition, message) => condition ? pass(message) : fail(message);
+    async function rejects(action, message) {
+      let denied = false;
+      try { await action(); } catch { denied = true; }
+      assertP0(denied, message);
+    }
+    await asUser(userA);
+    const group = (await db.query("insert into public.community_groups(name,description,leader_id) values ('P0 audit','Test P0 lifecycle',$1) returning id",[userA])).rows[0].id;
+    await asUser(userB);
+    await db.query("insert into public.community_members(community_id,user_id,status) values ($1,$2,'pending')",[group,userB]);
+    await asUser(userA);
+    await db.query("update public.community_members set status='approved' where community_id=$1 and user_id=$2",[group,userB]);
+    const product = (await db.query("insert into public.showcase_products(owner_id,judul_produk,kategori_kreatif,harga,available_stock,satuan_jual,min_order,foto_produk,status,group_price,min_group_qty) values ($1,'P0 product','Kuliner',2000,4,'pcs',1,'https://example.test/p0.jpg','aktif',1800,4) returning id",[userA])).rows[0].id;
+    const newPlan = async name => (await db.query("insert into public.community_group_buys(community_id,title,product_name,unit,unit_price,created_by,product_id,seller_id,available_stock) values ($1,$2,'P0 product','pcs',2000,$3,$4,$3,4) returning id",[group,name,userA,product])).rows[0].id;
+    const a = await newPlan('P0 plan A'), b = await newPlan('P0 plan B');
+    const plan = async id => (await db.query("select * from public.community_group_buys where id=$1",[id])).rows[0];
+    const allocations = async id => (await db.query("select * from public.community_group_buy_items where group_buy_id=$1 order by user_id",[id])).rows;
+    const quantity = async (id,n) => db.query("select public.set_group_buy_quantity($1,$2)",[id,n]);
+    const agree = async (id,user) => {
+      await asUser(user);
+      const q=await plan(id), i=(await allocations(id)).find(x=>x.user_id===user);
+      await db.query("select public.commit_group_buy_item($1,$2,$3,true)",[id,q.quote_revision,i.quoted_total]);
+    };
+    const lock = id => db.query("select public.finalize_community_group_buy($1)",[id]);
+    const finish = (id,status) => db.query("select public.finish_group_buy($1,$2)",[id,status]);
+    await quantity(a,1);
+    assertP0(Number((await plan(a)).unit_price)===2000,'Harga normal berlaku sebelum ambang grosir.');
+    await asUser(userB); await quantity(a,3); await quantity(b,4);
+    assertP0(Number((await plan(a)).unit_price)===1800,'Harga grosir otomatis berlaku ketika total mencapai minimum.');
+    await rejects(()=>db.query("select public.set_group_buy_offer($1,1700,4,null)",[a]),'Anggota bukan pemasok tidak bisa mengubah penawaran.');
+    await asUser(userA);
+    await db.query("select public.set_group_buy_offer($1,1800,4,1700)",[a]);
+    assertP0(Number((await plan(a)).unit_price)===1700,'Harga negosiasi berbeda dari katalog diterapkan.');
+    await db.query("select public.set_group_buy_shipping($1,101,'proportional_qty')",[a]);
+    let items=await allocations(a);
+    assertP0(Number(items[0].quoted_shipping)===25 && Number(items[1].quoted_shipping)===76 && Number(items[0].quoted_total)===1725 && Number(items[1].quoted_total)===5176,'Ongkir proporsional dibagi hingga rupiah terakhir dan total peserta tepat.');
+    await agree(a,userA);
+    const stale=(await plan(a)).quote_revision;
+    await db.query("select public.set_group_buy_shipping($1,100,'equal')",[a]);
+    items=await allocations(a);
+    assertP0(items.every(i=>!i.is_committed)&&items.every(i=>Number(i.quoted_shipping)===50),'Perubahan ongkir mereset komitmen dan pembagian rata tepat.');
+    await rejects(()=>db.query("select public.commit_group_buy_item($1,$2,1725,true)",[a,stale]),'Persetujuan versi lama ditolak.');
+    await rejects(()=>lock(a),'Penguncian tanpa seluruh komitmen ditolak.');
+    await db.query("select public.set_group_buy_shipping($1,101,'proportional_value')",[a]);
+    items=await allocations(a);
+    assertP0(items.reduce((sum,i)=>sum+Number(i.quoted_shipping),0)===101,'Mode proporsional nilai membagi seluruh ongkir.');
+    await agree(a,userA);await agree(a,userB);await agree(b,userB);
+    await asUser(userA);await lock(a);await lock(a);
+    let stock=(await db.query("select available_stock,status from public.showcase_products where id=$1",[product])).rows[0];
+    assertP0(Number(stock.available_stock)===0&&stock.status==='habis','Stok sumber didebit sekali walaupun penguncian diulang.');
+    await rejects(()=>lock(b),'Dua rencana tidak dapat mengunci stok sumber yang sama.');
+    await rejects(()=>finish(a,'completed'),'Pesanan tidak selesai sebelum semua penerimaan.');
+    await rejects(()=>db.query("update public.community_group_buys set status='completed' where id=$1",[a]),'Perubahan status langsung ditolak.');
+    await rejects(()=>db.query("update public.community_group_buy_items set committed_total_amount=1 where group_buy_id=$1",[a]),'Manipulasi komitmen/biaya langsung ditolak.');
+    await asUser(userB);await db.query("select public.confirm_group_buy_receipt($1)",[a]);
+    await asUser(userA);await rejects(()=>finish(a,'cancelled'),'Pesanan dengan penerimaan parsial tidak dapat mengembalikan stok.');
+    await db.query("select public.confirm_group_buy_receipt($1)",[a]);
+    await finish(a,'completed');await finish(a,'completed');
+    await asSystem();
+    const books=(await db.query("select * from public.cashbook_entries where group_buy_id=$1 order by user_id",[a])).rows;
+    assertP0(books.length===2&&Number(books[0].amount)===1725&&Number(books[1].amount)===5176&&books.every(i=>Number(i.units_produced)===0&&i.cost_scope==='belanja_bahan'),'Buku Kas tepat per anggota, termasuk ongkir; duplikasi ditolak dan bukan unit produksi.');
+    await asUser(userB);
+    const ownBooks=(await db.query("select id from public.cashbook_entries where group_buy_id=$1",[a])).rows;
+    assertP0(ownBooks.length===1,'Buku Kas otomatis tetap privat.');
+    const edit=await db.query("update public.cashbook_entries set amount=1 where group_buy_id=$1",[a]);
+    const del=await db.query("delete from public.cashbook_entries where group_buy_id=$1",[a]);
+    assertP0(edit.rowCount===0&&del.rowCount===0,'Buku Kas otomatis tidak bisa diubah atau dihapus langsung.');
+    await rejects(()=>db.query("insert into public.cashbook_entries(user_id,entry_type,title,amount,group_buy_id) values($1,'pengeluaran','Palsu',1,$2)",[userB,b]),'Klien tidak dapat memalsukan catatan transaksi komunitas.');
+    await asUser(userA);
+    await db.query("update public.showcase_products set available_stock=4,status='aktif' where id=$1",[product]);
+    await lock(b);await finish(b,'open');
+    stock=(await db.query("select available_stock,status from public.showcase_products where id=$1",[product])).rows[0];
+    assertP0(Number(stock.available_stock)===4&&stock.status==='aktif'&&(await allocations(b)).every(i=>!i.is_committed),'Buka ulang mengembalikan stok tepat dan membatalkan persetujuan.');
+    await agree(b,userB);await asUser(userA);await lock(b);await finish(b,'cancelled');await finish(b,'cancelled');
+    stock=(await db.query("select available_stock,status from public.showcase_products where id=$1",[product])).rows[0];
+    assertP0(Number(stock.available_stock)===4&&stock.status==='aktif','Pembatalan mengembalikan stok tepat satu kali.');
+    await asSystem();
+    assertP0((await db.query("select id from public.cashbook_entries where group_buy_id=$1",[b])).rows.length===0,'Pesanan batal tidak tercatat di Buku Kas.');
+    // Reservation also protects the legacy individual-deal route against a group lock.
+    const source=(await db.query("select l.id,l.stok,l.satuan,l.nominal_harga,l.jenis_harga,l.stok-coalesce((select sum(d.jumlah_diminta) from public.deals d where d.listing_id=l.id and d.status in ('berjalan','menunggu_otomatis','dalam_aduan')),0) as free from public.listings l where l.user_id=$1 and l.status='aktif' and l.jenis_harga<>'barter' and l.stok-coalesce((select sum(d.jumlah_diminta) from public.deals d where d.listing_id=l.id and d.status in ('berjalan','menunggu_otomatis','dalam_aduan')),0)>=1 order by l.stok desc limit 1",[userA])).rows[0];
+    if (!source) throw new Error('Missing fixture for shared listing stock');
+    await asUser(userA);
+    const shared=(await db.query("insert into public.community_group_buys(community_id,title,product_name,unit,unit_price,created_by,listing_id,seller_id,available_stock) values($1,'P0 listing','Bahan',$2,$3,$4,$5,$4,$6) returning id",[group,source.satuan,source.jenis_harga==='uang'?source.nominal_harga:0,userA,source.id,source.stok])).rows[0].id;
+    await asUser(userB);
+    await rejects(()=>db.query("insert into public.chat_rooms(type,community_id,group_buy_id,sharer_id,is_archived) values('order_negotiation',$1,$2,$3,false)",[group,shared,userB]),'Anggota tidak dapat mengangkat dirinya jadi perwakilan negosiasi.');
+    await quantity(shared,Number(source.free));
+    await agree(shared,userB);await asUser(userA);await lock(shared);
+    await asUser(userB);
+    let directDenied=false;
+    try { await db.query("insert into public.deals(listing_id,pencari_id,pemasok_id,jumlah_diminta,status) values($1,$2,$3,1,'berjalan')",[source.id,userB,userA]); }
+    catch(e){directDenied=/stok|pasokan tidak tersedia/i.test(e.message);}
+    assertP0(directDenied,'Deal individu tidak bisa menggunakan stok yang telah dialokasikan ke pesanan komunitas.');
+    await rejects(()=>db.query("delete from public.community_members where community_id=$1 and user_id=$2",[group,userB]),'Anggota dengan pesanan terkunci tidak dapat menghapus keanggotaannya.');
+    await asUser(userA);await finish(shared,'cancelled');
+    const restored=(await db.query("select stok from public.listings where id=$1",[source.id])).rows[0];
+    assertP0(Number(restored.stok)===Number(source.stok),'Pembatalan rencana pasokan mengembalikan stok listing ke nilai awal.');
+
+  } catch (err) { fail('P0 integration',err); } finally { await asSystem(); }
+
+
+
+  section('14. P1 two-way requests, external suppliers, HPP batches, impact and moderation');
+  try {
+    const must=(condition,message)=>condition?pass(message):fail(message);
+    const deny=async(fn,message)=>{let rejected=false;try{await fn();}catch{rejected=true;}must(rejected,message);};
+    const uidC='c0000000-0000-0000-0000-000000000004';
+    await asUser(userB);
+    const req=async title=>(await db.query("insert into public.purchase_requests(buyer_id,title,category,qty,unit,area,budget_min,budget_max) values($1,$2,'Bahan Baku Usaha',10,'kg','Jakarta',50000,100000) returning id",[userB,title])).rows[0].id;
+    const r1=await req('P1 Butuh tepung'),r2=await req('P1 Butuh gula');
+    await asUser(null);
+    must((await db.query("select id from public.purchase_requests where id in($1,$2)",[r1,r2])).rows.length===2,'Permintaan beli terbuka dapat ditemukan publik.');
+    await asUser(userA);
+    const openReq=async id=>(await db.query("select (public.open_purchase_request_chat($1)).id as id",[id])).rows[0].id;
+    const room1=await openReq(r1),room2=await openReq(r2);
+    must(room1!==room2&&room1===await openReq(r1),'Dua kebutuhan dari pasangan pengguna sama memiliki chat berbeda dan buka ulang idempoten.');
+    await db.query("insert into public.chat_messages(room_id,sender_id,message) values($1,$2,'Saya menawarkan pasokan')",[room1,userA]);
+    await asUser(userB);
+    must((await db.query("select id from public.chat_messages where room_id=$1",[room1])).rows.length===1,'Pembeli dapat membaca penawaran pemasok.');
+    await db.query("update public.purchase_requests set status='fulfilled' where id=$1",[r1]);
+    await asUser(null);
+    must((await db.query("select id from public.purchase_requests where id=$1",[r1])).rows.length===0,'Permintaan terpenuhi tidak lagi tampil di papan publik.');
+    await asUser(userA);
+    must((await db.query("select id from public.purchase_requests where id=$1",[r1])).rows.length===1,'Riwayat permintaan tetap terlihat bagi mitra percakapan.');
+    await asUser(uidC);
+    await deny(()=>db.query("select public.open_purchase_request_chat($1)",[r1]),'Pemasok lain tidak bisa membuka penawaran baru pada permintaan selesai.');
+    await asUser(userA);
+    const report=(await db.query("select public.report_network_item('purchase_request',$1,'Permintaan perlu verifikasi') as id",[r2])).rows[0].id;
+    await deny(()=>db.query("select public.report_network_item('purchase_request',$1,'Laporan kedua')",[r2]),'Laporan jejaring tidak dapat diduplikasi.');
+    await deny(()=>db.query("select public.admin_moderate_network('purchase_request',$1,'hide','Tidak berwenang')",[r2]),'Pengguna biasa tidak dapat melakukan moderasi.');
+    await asUser(userAdmin);
+    await db.query("select public.admin_moderate_network('purchase_request',$1,'hide','Verifikasi permintaan diperlukan')",[r2]);
+    await asUser(null);
+    must((await db.query("select id from public.purchase_requests where id=$1",[r2])).rows.length===0,'Permintaan tersembunyi tidak terlihat publik.');
+    await asUser(userA);
+    await deny(()=>db.query("insert into public.chat_messages(room_id,sender_id,message) values($1,$2,'Pesan setelah moderasi')",[room2,userA]),'Percakapan permintaan tersembunyi dibekukan.');
+    await asUser(uidC);
+    must((await db.query("select id from public.network_reports where id=$1",[report])).rows.length===0,'Laporan jejaring privat untuk pelapor/admin.');
+    await asUser(userAdmin);
+    await db.query("select public.admin_moderate_network('purchase_request',$1,'restore','Pemeriksaan selesai, pulihkan')",[r2]);
+    await db.query("select public.admin_moderate_network('report',$1,'resolved','Laporan ditinjau dan ditangani')",[report]);
+    const overview=(await db.query("select public.admin_network_overview() as data")).rows[0].data;
+    must(overview.reports.some(r=>r.id===report&&r.status==='resolved'),'Admin dapat meninjau dan menyelesaikan laporan jejaring.');
+
+    await asUser(userA);
+    const product=(await db.query("insert into public.showcase_products(owner_id,judul_produk,kategori_kreatif,harga,available_stock,satuan_jual,min_order,foto_produk,status) values($1,'P1 tepung','Bahan Baku Usaha',10000,12,'kg',1,'https://example.test/p1.jpg','aktif') returning id",[userA])).rows[0].id;
+    await asUser(userB);
+    const group=(await db.query("insert into public.community_groups(name,description,leader_id) values('P1 pembeli','Grup pembeli eksternal',$1) returning id",[userB])).rows[0].id;
+    await asUser(uidC);await db.query("insert into public.community_members(community_id,user_id,status) values($1,$2,'pending')",[group,uidC]);
+    await asUser(userB);await db.query("update public.community_members set status='approved' where community_id=$1 and user_id=$2",[group,uidC]);
+    const createPlan=async title=>(await db.query("insert into public.community_group_buys(community_id,title,product_name,unit,unit_price,created_by,product_id,seller_id,available_stock,seller_accepted) values($1,$2,'P1 tepung','kg',1,$3,$4,$3,1000,true) returning id",[group,title,userB,product])).rows[0].id;
+    const planId=await createPlan('P1 beli dari pemasok luar');
+    const getPlan=async id=>(await db.query("select * from public.community_group_buys where id=$1",[id])).rows[0];
+    const getItems=async id=>(await db.query("select * from public.community_group_buy_items where group_buy_id=$1",[id])).rows;
+    async function agree(id,user){await asUser(user);const b=await getPlan(id),i=(await getItems(id)).find(x=>x.user_id===user);return db.query("select public.commit_group_buy_item($1,$2,$3,true)",[id,b.quote_revision,i.quoted_total]);}
+    const initial=await getPlan(planId);
+    must(initial.seller_id===userA&&initial.seller_accepted===false&&Number(initial.unit_price)===10000,'Pembeli dapat mengajukan barang pemasok luar; identitas dan harga dipastikan server, persetujuan awal tidak dapat dipalsukan.');
+    await db.query("select public.set_group_buy_quantity($1,1)",[planId]);
+    await deny(()=>agree(planId,userB),'Komitmen ditolak sebelum pemasok menerima undangan.');
+    await deny(()=>db.query("select public.respond_group_buy($1,true)",[planId]),'Pembeli tidak bisa menyetujui atas nama pemasok.');
+    await asUser(uidC);await db.query("select public.set_group_buy_quantity($1,3)",[planId]);
+    await asUser(userA);
+    must((await getPlan(planId)).seller_id===userA&&(await getItems(planId)).length===2,'Pemasok eksternal dapat membaca hanya rencana yang mengundangnya beserta alokasi.');
+    must((await db.query("select id from public.chat_rooms where community_id=$1 and type='community'",[group])).rows.length===0,'Pemasok eksternal tidak bisa membaca chat privat komunitas.');
+    await deny(()=>db.query("select public.set_group_buy_quantity($1,1)",[planId]),'Pemasok eksternal bukan anggota tidak dapat menambah alokasi pembeli.');
+    await db.query("select public.set_group_buy_offer($1,null,null,8000)",[planId]);
+    await db.query("select public.respond_group_buy($1,true)",[planId]);
+    const negotiation=(await db.query("insert into public.chat_rooms(type,community_id,group_buy_id,sharer_id,is_archived) values('order_negotiation',$1,$2,$3,false) returning id",[group,planId,userB])).rows[0].id;
+    await db.query("insert into public.chat_messages(room_id,sender_id,message) values($1,$2,'Harga Rp8000 disetujui')",[negotiation,userA]);
+    await asUser(uidC);
+    must((await db.query("select id from public.chat_messages where room_id=$1",[negotiation])).rows.length===1,'Anggota dapat membaca negosiasi pemasok eksternal.');
+    await deny(()=>db.query("insert into public.chat_messages(room_id,sender_id,message) values($1,$2,'Tidak mewakili grup')",[negotiation,uidC]),'Anggota biasa tidak dapat menulis dalam negosiasi.');
+    await asUser(userB);await db.query("select public.set_group_buy_shipping($1,6000,'proportional_qty')",[planId]);
+    await db.query("select public.set_individual_shipping_quote($1,2500)",[planId]);
+    await agree(planId,userB);await agree(planId,uidC);
+    await asUser(null);const before=(await db.query("select public.get_network_impact() as data")).rows[0].data;
+    await asUser(userB);await db.query("select public.finalize_community_group_buy($1)",[planId]);
+    await asUser(null);const locked=(await db.query("select public.get_network_impact() as data")).rows[0].data;
+    must(Number(locked.completed_group_orders)===Number(before.completed_group_orders)&&Number(locked.group_spending)===Number(before.group_spending),'Dashboard tidak menghitung pesanan terkunci sebagai dampak.');
+    await asUser(userB);await db.query("select public.confirm_group_buy_receipt($1)",[planId]);
+    await asUser(uidC);await db.query("select public.confirm_group_buy_receipt($1)",[planId]);
+    await asUser(userB);await db.query("select public.finish_group_buy($1,'completed')",[planId]);
+    const mine=(await db.query("select public.get_network_impact() as data")).rows[0].data;
+    const purchase=(await db.query("select * from public.cashbook_entries where group_buy_id=$1",[planId])).rows[0];
+    must(Number(purchase.amount)===9500&&purchase.purchase_unit==='kg','Pembelian P0 otomatis menyimpan satuan bahan untuk HPP.');
+    await asUser(null);const after=(await db.query("select public.get_network_impact() as data")).rows[0].data;
+    must(Number(after.completed_group_orders)-Number(before.completed_group_orders)===1&&Number(after.group_spending)-Number(before.group_spending)===38000&&Number(after.material_savings)-Number(before.material_savings)===8000&&Number(after.shipping_reference_savings)-Number(before.shipping_reference_savings)===1000&&Number(after.shipping_comparisons)-Number(before.shipping_comparisons)===1,'Dampak server menghitung biaya selesai dan pembanding harga/ongkir yang benar.');
+    must(Number(after.my_group_orders)===0&&Number(mine.my_group_orders)>0,'Dampak pribadi mengikuti akun, bukan data publik.');
+
+    await asUser(userB);
+    const ownProduct=(await db.query("insert into public.showcase_products(owner_id,judul_produk,kategori_kreatif,harga,available_stock,satuan_jual,min_order,foto_produk,status) values($1,'P1 kue','Kuliner',3000,20,'pcs',1,'https://example.test/kue.jpg','aktif') returning id",[userB])).rows[0].id;
+    const manual=(await db.query("insert into public.cashbook_entries(user_id,entry_type,cost_scope,title,amount,qty_purchased,purchase_unit) values($1,'pengeluaran','belanja_bahan','P1 gula',5000,2,'kg') returning id",[userB])).rows[0].id;
+    const key=()=>crypto.randomUUID();
+    const materialRows=[{material_name:'Tepung',used_unit:'kg',used_qty:0.5,unit_cost:1,cashbook_entry_id:purchase.id},{material_name:'Gula',used_unit:'kg',used_qty:1,unit_cost:1,cashbook_entry_id:manual}];
+    const batch=async(rows,k=key())=>(await db.query("select (public.create_production_batch($1,4,1000,1000,750,current_date,$2::jsonb,$3)).*",[ownProduct,JSON.stringify(rows),k])).rows[0];
+    const requestKey=key(),saved=await batch(materialRows,requestKey),retry=await batch(materialRows,requestKey);
+    must(saved.id===retry.id&&Number(saved.material_cost)===7250&&Number(saved.total_cost)===10000&&Number(saved.unit_hpp)===2500,'HPP memakai biaya riil per bahan, kemasan/tenaga/overhead, dibagi output sekali; retry tidak menggandakan batch.');
+    await deny(()=>batch([{...materialRows[0],used_qty:.51}]),'Pemakaian bahan melebihi persediaan ditolak secara atomik.');
+    await deny(()=>batch([{...materialRows[0],used_unit:'liter'}]),'Konversi satuan tanpa data tidak diterima.');
+    await deny(()=>db.query("delete from public.cashbook_entries where id=$1",[manual]),'Pembelian manual yang dipakai batch tidak dapat dihapus.');
+    await deny(()=>db.query("update public.cashbook_entries set amount=1 where id=$1",[manual]),'Biaya persediaan yang telah dikonsumsi tidak dapat dimanipulasi.');
+    const salePrice=(await db.query("select public.apply_batch_selling_price($1,30,3000) as price",[saved.id])).rows[0].price;
+    must(Number(salePrice)===3250&&Number((await db.query("select harga from public.showcase_products where id=$1",[ownProduct])).rows[0].harga)===3250,'Markup 30% dari HPP Rp2500 menghasilkan Rp3250 dan memperbarui katalog atomik.');
+    await asUser(userA);
+    must((await db.query("select id from public.production_batches where id=$1",[saved.id])).rows.length===0,'HPP batch tidak terlihat oleh pengguna lain.');
+    await deny(()=>db.query("select public.apply_batch_selling_price($1,30,3250)",[saved.id]),'Akun lain tidak dapat menerapkan harga batch.');
+
+    await asUser(userB);
+    const cancelPlan=await createPlan('P1 pesanan moderasi');await db.query("select public.set_group_buy_quantity($1,2)",[cancelPlan]);
+    await asUser(userA);await db.query("select public.respond_group_buy($1,true)",[cancelPlan]);
+    await agree(cancelPlan,userB);await asUser(userB);await db.query("select public.finalize_community_group_buy($1)",[cancelPlan]);
+    await asUser(userA);const stockBefore=(await db.query("select available_stock from public.showcase_products where id=$1",[product])).rows[0].available_stock;
+    await asUser(userAdmin);await db.query("select public.admin_moderate_network('group_buy',$1,'cancel','Pesanan bermasalah sebelum pengiriman')",[cancelPlan]);
+    await asUser(userA);const stockAfter=(await db.query("select available_stock from public.showcase_products where id=$1",[product])).rows[0].available_stock;
+    must(Number(stockAfter)-Number(stockBefore)===2&&(await getPlan(cancelPlan)).status==='cancelled','Admin membatalkan pesanan sebelum penerimaan dan mengembalikan stok.');
+    await asUser(userAdmin);await db.query("select public.admin_moderate_network('community',$1,'hide','Komunitas sedang diperiksa')",[group]);
+    await asUser(null);must((await db.query("select id from public.community_groups where id=$1",[group])).rows.length===0,'Komunitas tersembunyi tidak ditemukan oleh publik.');
+    await asUser(userB);await deny(()=>createPlan('Harus ditolak'),'Komunitas yang dimoderasi tidak dapat membuat pesanan baru.');
+    await deny(()=>db.query("update public.community_groups set is_hidden=false where id=$1",[group]),'Ketua tidak dapat membatalkan sanksi moderasi langsung.');
+    await asUser(userAdmin);await db.query("select public.admin_moderate_network('community',$1,'restore','Komunitas telah diperiksa')",[group]);
+    const logs=(await db.query("select id from public.admin_actions where aksi like 'network_%'")).rows;
+    must(logs.length>=6,'Tindakan moderasi dan penyelesaian laporan dicatat di log admin.');
+
+    section('15. P2 storefront, promo and confirmed Apriori');
+    await asUser(userB);
+    const verified=(await db.query("select * from public.get_my_confirmed_purchase_signals()")).rows;
+    must(verified.some(e=>e.item_id===product)&&verified.every(e=>e.user_id===userB&&e.signal_type==='purchase'),'P2: pembelian komunitas selesai tampil hanya pada riwayat pembeli terkonfirmasi.');
+    await asUser(userA);
+    must(!(await db.query("select * from public.get_my_confirmed_purchase_signals()")).rows.some(e=>e.item_id===product),'P2: pemasok tidak dianggap membeli barang miliknya sendiri.');
+    await asUser(userB);
+    const promo=(await db.query("select public.apply_batch_promo_price($1,20,3250) as price",[saved.id])).rows[0].price;
+    const priced=(await db.query("select harga,promo_price,effective_price from public.public_showcase_products where id=$1",[ownProduct])).rows[0];
+    must(Number(promo)===3000&&Number(priced.harga)===3250&&Number(priced.promo_price)===3000&&Number(priced.effective_price)===3000,'P2: rekomendasi HPP diterapkan sebagai promo tanpa mengubah harga normal.');
+    await deny(()=>db.query("select public.apply_batch_promo_price($1,10,3000)",[saved.id]),'P2: harga katalog usang ditolak saat menerapkan promo.');
+    await deny(()=>db.query("update public.showcase_products set promo_price=3250 where id=$1",[ownProduct]),'P2: promo yang tidak lebih rendah dari normal ditolak.');
+    await asUser(userA);
+    await db.query("update public.profiles set slug_toko='p2-toko-uji',store_theme_color='#F4C542',store_banner_url='https://example.test/banner.jpg',show_wa_public=false,no_wa='081234567890' where id=$1",[userA]);
+    await deny(()=>db.query("update public.profiles set store_theme_color='red' where id=$1",[userA]),'P2: warna tema tidak valid ditolak.');
+    await deny(()=>db.query("update public.profiles set store_banner_url='javascript:alert(1)' where id=$1",[userA]),'P2: URL banner tidak aman ditolak.');
+    await db.query("update public.showcase_products set promo_price=9000 where id=$1",[product]);
+    await asUser(null);
+    const pub=(await db.query("select store_theme_color,store_banner_url,public_wa from public.public_profiles where id=$1",[userA])).rows[0];
+    must(pub.store_theme_color==='#F4C542'&&pub.store_banner_url==='https://example.test/banner.jpg'&&pub.public_wa===null,'P2: tema dan banner tampil publik tanpa nomor WA ketika tidak diizinkan.');
+    await deny(()=>db.query("select hpp_unit from public.showcase_products where id=$1",[product]),'P2: biaya HPP produk tidak bisa dibaca publik dari tabel mentah.');
+    await deny(()=>db.query("select * from public.confirmed_catalog_purchases_p2"),'P2: event pembelian mentah tidak bisa dibaca anonim.');
+    await deny(()=>db.query("select * from public.get_my_confirmed_purchase_signals()"),'P2: tamu tidak dapat memanggil riwayat pembelian privat.');
+    const storeItems=(await db.query("select public.get_public_store_listings($1) as data",[userA])).rows[0].data;
+    must(Array.isArray(storeItems)&&storeItems.every(l=>l.user_id===userA&&l.no_wa===undefined&&l.area_point===undefined),'P2: katalog pasokan per toko terpisah dari filter beranda dan tidak bocor data privat.');
+    await asUser(userA);await db.query("update public.profiles set show_wa_public=true where id=$1",[userA]);
+    await asUser(null);
+    must((await db.query("select public_wa from public.public_profiles where id=$1",[userA])).rows[0].public_wa==='6281234567890','P2: WA dinormalisasi dan ditampilkan hanya dengan izin pemilik.');
+    const small=(await db.query("select * from public.get_global_apriori_rules()")).rows;
+    must(small.every(r=>r.antecedent.startsWith('cat:')&&r.consequent.startsWith('cat:')&&Number(r.pair_count)>=3),'P2: aturan publik tidak mengandung item/keyword privat atau pasangan berjumlah kecil.');
+    // Tiga pembeli nyata menyelesaikan pesanan dua kategori pada hari yang sama.
+    const uidD='d0000000-0000-0000-0000-000000000006';
+    await asSystem();await db.query("insert into auth.users(id,email) values($1,'p2buyer@test.id') on conflict do nothing",[uidD]);
+    await asUser(uidD);await db.query("insert into public.community_members(community_id,user_id,status) values($1,$2,'pending')",[group,uidD]);
+    await asUser(userB);await db.query("update public.community_members set status='approved' where community_id=$1 and user_id=$2",[group,uidD]);
+    await asUser(userA);
+    const packageId=(await db.query("insert into public.showcase_products(owner_id,judul_produk,kategori_kreatif,harga,available_stock,satuan_jual,min_order,foto_produk,status) values($1,'P2 kardus','Kemasan & Perlengkapan',4000,20,'pcs',1,'https://example.test/pack.jpg','aktif') returning id",[userA])).rows[0].id;
+    for (const source of [product,packageId]) {
+      await asUser(userB);
+      const order=(await db.query("insert into public.community_group_buys(community_id,title,product_name,unit,unit_price,created_by,product_id) values($1,'P2 pembelian nyata','produk','kg',1,$2,$3) returning id",[group,userB,source])).rows[0].id;
+      if(source===product)must(Number((await getPlan(order)).unit_price)===9000&&Number((await getPlan(order)).retail_ref_price)===9000,'P2: patungan baru memakai harga promo efektif sebagai harga acuan.');
+      for(const uid of [userB,uidC,uidD]){await asUser(uid);await db.query("select public.set_group_buy_quantity($1,1)",[order]);}
+      await asUser(userA);await db.query("select public.respond_group_buy($1,true)",[order]);
+      for(const uid of [userB,uidC,uidD]) await agree(order,uid);
+      await asUser(userB);await db.query("select public.finalize_community_group_buy($1)",[order]);
+      for(const uid of [userB,uidC,uidD]){await asUser(uid);await db.query("select public.confirm_group_buy_receipt($1)",[order]);}
+      await asUser(userB);await db.query("select public.finish_group_buy($1,'completed')",[order]);
+    }
+    await asUser(null);
+    const aggregate=(await db.query("select * from public.get_global_apriori_rules()")).rows;
+    const rule=aggregate.find(r=>r.antecedent==='cat:Bahan Baku Usaha'&&r.consequent==='cat:Kemasan & Perlengkapan');
+    must(rule&&Number(rule.pair_count)>=3&&Number(rule.support)>=.05&&Number(rule.confidence)>=.25&&Number(rule.lift)>=1,'P2: Apriori global terbentuk dari transaksi selesai tiga pembeli berbeda, support/confidence/lift valid.');
+  } catch(err) { fail('P1 integration',err); } finally { await asSystem(); }
+
+
   // REKAPITULASI HASIL AKHIR
   // =========================================================================
   console.log(`\n${colors.bold}${colors.green}====================================================================${colors.reset}`);

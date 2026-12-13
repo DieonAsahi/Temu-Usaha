@@ -47,15 +47,19 @@
 
     <!-- RUTE 2: /toko/:slug (Mini-Katalog Profil Toko UMKM) -->
     <main v-else-if="isStoreProfile" class="flex-1 min-w-0 max-w-7xl mx-auto w-full px-3 sm:px-6 lg:px-8 py-4 pb-24 md:pb-8">
-      <StoreProfileView
+      <div v-if="storeLoading" role="status" class="rounded-2xl border bg-white p-6 text-center text-sm text-slate-600">Memuat katalog toko...</div>
+      <StoreProfileView v-else
         :slug="currentStoreSlug || ''"
         :store="currentStoreProfile"
         :store-products="currentStoreProducts"
         :store-listings="currentStoreListings"
         :current-user-id="currentUser?.id || null"
+        @edit-store="isSettingsOpen = true"
+        @edit-product="handleEditShowcaseProduct"
         @back-home="handleGoHome"
         @click-listing="openListingDetail"
         @contact-product="handleProductChat"
+        @share-product="openProductShare"
         @report-target="handleReportTarget"
       />
     </main>
@@ -149,6 +153,7 @@
                 <div class="min-w-0">
                   <h2 class="text-lg sm:text-xl font-semibold text-slate-900 font-heading">Katalog UMKM</h2>
                   <p class="text-xs text-slate-600">Cari barang, pasokan usaha, dan toko UMKM terpercaya dalam satu tempat.</p>
+                  <button type="button" @click="handleTabClick('permintaan')" class="mt-2 min-h-[44px] rounded-lg border border-emerald-300 bg-emerald-50 px-3 text-xs font-bold text-emerald-900">Permintaan Beli UMKM →</button>
                 </div>
                 <button
                   type="button"
@@ -314,7 +319,7 @@
             <div v-if="catalogViewMode === 'semua' || catalogViewMode === 'barang'" class="space-y-3">
               <div v-if="catalogViewMode === 'semua' && rankedCatalogItems.length > 0" class="flex items-center justify-between px-1">
                 <h3 class="text-sm font-extrabold text-slate-900 font-heading">Barang & Pasokan</h3>
-                <span class="text-[11px] font-semibold text-slate-500">Diurutkan sesuai riwayat & keterkaitan produk</span>
+                <span class="text-[11px] font-semibold text-slate-500">Diurutkan sesuai pembelian terkonfirmasi, minat & keterkaitan bahan</span>
               </div>
 
               <div v-if="displayedCatalogItems.length > 0" class="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -471,6 +476,10 @@
         </div>
       </section>
 
+      <section v-else-if="currentTab === 'permintaan'">
+        <PurchaseRequestsView :user="currentUser" :profiles="publicProfiles" @back="handleTabClick('cari')" @login="navigateTo('/login')" @open-chat="openCommunityChat" />
+      </section>
+
       <!-- 3. TAB: PESAN -->
       <section v-else-if="currentTab === 'pesan'">
         <ChatInboxView
@@ -488,8 +497,8 @@
           :user="currentUser"
           :profiles="publicProfiles"
           @open-chat="openCommunityChat"
-          @contact-seller="handleFinalizedSellerOrder"
           @record-cashbook="currentTab = 'kalkulator-kamus'"
+          @stock-changed="refreshGroupBuyStock"
         />
         <details class="rounded-2xl border border-[#D7E0DD] bg-white p-4 shadow-sm">
           <summary class="cursor-pointer text-sm font-semibold text-slate-800">Pengambilan dan angkutan bersama</summary>
@@ -510,6 +519,7 @@
           :user="currentUser"
           :allowed-categories="allowedCategories"
           :prohibited-categories="prohibitedCategories"
+          @price-changed="refreshGroupBuyStock"
         />
       </section>
 
@@ -652,7 +662,7 @@
       :listing="shareListing"
       :product="shareProduct"
       @close="closeShareCommunity"
-      @shared="showToast('Barang berhasil dibagikan ke komunitas.', 'success')"
+      @shared="handleSharedGroupPlan"
     />
     <AppToast />
   </div>
@@ -660,6 +670,7 @@
 
 <script setup lang="ts">
 import { ref, computed, defineAsyncComponent, onMounted, watch } from 'vue';
+import { effectiveProductPrice } from './lib/storefront';
 import { mapSafeErrorMessage } from './lib/safeError';
 import {
   WasteListing,
@@ -698,6 +709,7 @@ const AuthPage = defineAsyncComponent(() => import('./components/AuthPage.vue'))
 const StoreProfileView = defineAsyncComponent(() => import('./components/StoreProfileView.vue'));
 const ChatInboxView = defineAsyncComponent(() => import('./components/ChatInboxView.vue'));
 const CommunityView = defineAsyncComponent(() => import('./components/CommunityView.vue'));
+const PurchaseRequestsView = defineAsyncComponent(() => import('./components/PurchaseRequestsView.vue'));
 const GroupPickupsView = defineAsyncComponent(() => import('./components/GroupPickupsView.vue'));
 const CashbookView = defineAsyncComponent(() => import('./components/CashbookView.vue'));
 const ActivityView = defineAsyncComponent(() => import('./components/ActivityView.vue'));
@@ -737,6 +749,8 @@ const {
   deleteShowcaseProduct,
   getStoreBySlug,
   fetchStoreProfile,
+  fetchPublicListings,
+  fetchShowcaseProducts,
   getStoreProducts,
   getStoreListings
 } = useWasteApp();
@@ -749,7 +763,7 @@ const {
   sendChatMessage
 } = useTemuFeatures();
 
-const { catalogSignals, recordCatalogSignal } = useCatalogSignals();
+const { catalogSignals, recordCatalogSignal, globalAprioriRules, loadGlobalAprioriRules, refreshConfirmedPurchases } = useCatalogSignals();
 
 const {
   currentPath,
@@ -804,6 +818,7 @@ function setCatalogViewMode(mode: 'semua' | 'barang' | 'toko') {
 
 // Catat sinyal pencarian saat mengetik atau memilih kategori
 let searchSignalTimer: ReturnType<typeof setTimeout> | null = null;
+watch(() => currentUser.value?.id, () => { if (searchSignalTimer) clearTimeout(searchSignalTimer); searchSignalTimer = null; });
 watch(searchQuery, (val) => {
   if (searchSignalTimer) clearTimeout(searchSignalTimer);
   const trimmed = val.trim();
@@ -877,7 +892,7 @@ const fullCatalogPool = computed<UnifiedCatalogDisplayItem[]>(() => {
       ownerId: p.owner_id,
       distanceKm: null,
       createdAt: p.dibuat_pada,
-      priceValue: Number(p.harga) || 0,
+      priceValue: effectiveProductPrice(p) || 0,
       product: p
     }));
 
@@ -904,8 +919,8 @@ const allCatalogPool = computed<UnifiedCatalogDisplayItem[]>(() => {
     .filter((p) => p.status === 'aktif' || p.owner_id === currentUser.value?.id)
     .filter((p) => {
       if (selectedPriceType.value === 'barter') return false;
-      if (selectedPriceType.value === 'gratis') return (Number(p.harga) || 0) === 0;
-      if (selectedPriceType.value === 'uang') return (Number(p.harga) || 0) > 0;
+      if (selectedPriceType.value === 'gratis') return (effectiveProductPrice(p) || 0) === 0;
+      if (selectedPriceType.value === 'uang') return (effectiveProductPrice(p) || 0) > 0;
       return true;
     })
     .filter((p) => {
@@ -932,7 +947,7 @@ const allCatalogPool = computed<UnifiedCatalogDisplayItem[]>(() => {
       ownerId: p.owner_id,
       distanceKm: null,
       createdAt: p.dibuat_pada,
-      priceValue: Number(p.harga) || 0,
+      priceValue: effectiveProductPrice(p) || 0,
       product: p
     }));
 
@@ -941,10 +956,6 @@ const allCatalogPool = computed<UnifiedCatalogDisplayItem[]>(() => {
 
 const catalogBaskets = computed(() =>
   buildBasketsFromRecords({
-    deals: deals.value,
-    groupPickups: groupPickups.value,
-    groupBuys: groupBuys.value,
-    groupBuyItems: groupBuyItems.value,
     signals: catalogSignals.value,
     catalogItems: fullCatalogPool.value
   })
@@ -955,7 +966,7 @@ const rankedCatalogItems = computed<UnifiedCatalogDisplayItem[]>(() => {
     (entry) => selectedUnifiedCategory.value === 'Semua' || entry.unifiedCategory === selectedUnifiedCategory.value
   );
 
-  const ranked = rankCatalogItems(filtered, catalogSignals.value, catalogBaskets.value);
+  const ranked = rankCatalogItems(filtered, catalogSignals.value, catalogBaskets.value, { globalRules: globalAprioriRules.value });
 
   const enriched = ranked.map((entry) => {
     const item = { ...entry.item };
@@ -1073,7 +1084,7 @@ function loadMoreListings() {
 function handleProfileUpdated(profile: { previousSlug: string; nextSlug: string | null }) {
   const routeSlug = currentStoreSlug.value;
   if (!routeSlug || (routeSlug !== profile.previousSlug && routeSlug !== currentUser.value?.id)) return;
-  navigateToStore(profile.nextSlug || currentUser.value!.id);
+  if (profile.nextSlug) navigateToStore(profile.nextSlug); else handleGoHome();
 }
 
 async function handleShowcaseStatusChange(productId: string, status: StatusShowcase) {
@@ -1137,11 +1148,14 @@ const currentStoreListings = computed(() => {
   return getStoreListings(currentStoreProfile.value.id);
 });
 
-watch(currentStoreSlug, (slug) => {
-  if (slug) void fetchStoreProfile(slug);
+const storeLoading = ref(false);
+watch(currentStoreSlug, async (slug) => {
+  storeLoading.value = !!slug;
+  try { if (slug) await fetchStoreProfile(slug); } finally { if (currentStoreSlug.value === slug) storeLoading.value = false; }
 }, { immediate: true });
 
 onMounted(() => {
+  void loadGlobalAprioriRules();
   if (typeof window !== 'undefined') {
     try {
       isPwaBannerDismissed.value = window.sessionStorage.getItem('temuusaha-pwa-banner-dismissed') === 'true';
@@ -1167,6 +1181,7 @@ function dismissPwaBanner() {
 }
 
 function handleTabClick(tab: string) {
+  if (tab === 'cari') { void refreshConfirmedPurchases(); void loadGlobalAprioriRules(); }
   if (currentPath.value !== '/') navigateTo('/');
   if (tab === 'cari' && catalogViewMode.value === 'toko' && currentPath.value === '/') {
     // Tetap tampilkan Katalog
@@ -1249,7 +1264,7 @@ async function openDirectChat(otherUserId: string, context: { listingId?: string
 function handleListingChat(payload: { listing: WasteListing; quantity: number }) {
   if (!requireAuth('menghubungi pemasok melalui chat', { type: 'contact_listing', payload })) return;
   void recordCatalogSignal({
-    signal_type: 'purchase',
+    signal_type: 'inquiry',
     item_id: payload.listing.id,
     keyword: payload.listing.judul,
     category: payload.listing.category_nama || 'Bahan Baku Usaha'
@@ -1265,7 +1280,7 @@ function handleListingChat(payload: { listing: WasteListing; quantity: number })
 function handleProductChat(product: ShowcaseProduct) {
   if (!requireAuth('menghubungi penjual melalui chat', { type: 'contact_product', payload: { product } })) return;
   void recordCatalogSignal({
-    signal_type: 'purchase',
+    signal_type: 'inquiry',
     item_id: product.id,
     keyword: product.judul_produk,
     category: product.kategori_kreatif
@@ -1274,7 +1289,7 @@ function handleProductChat(product: ShowcaseProduct) {
     product.owner_id,
     { productId: product.id },
     product.owner_toko || product.owner_nama || 'Penjual',
-    `Saya ingin bertanya mengenai ${product.judul_produk}. Apakah produk ini masih tersedia?`
+    `Saya ingin bertanya mengenai ${product.judul_produk}. Harga katalog Rp ${effectiveProductPrice(product).toLocaleString('id-ID')}. Apakah produk ini masih tersedia?`
   );
 }
 
@@ -1286,31 +1301,22 @@ function openCommunityChat(room: ChatRoom, name: string, sellerId: string, canPi
   activeChatCanPin.value = canPin;
 }
 
-function handleFinalizedSellerOrder(payload: { buy: import('./types').CommunityGroupBuy; sellerName: string; initialMessage: string }) {
-  const buy = payload.buy;
-  if (!buy.seller_id) return;
-  void recordCatalogSignal({
-    signal_type: 'purchase',
-    item_id: buy.product_id || buy.listing_id || null,
-    keyword: buy.product_name || buy.title,
-    category: 'Bahan Baku Usaha'
-  });
-  void openDirectChat(
-    buy.seller_id,
-    { listingId: buy.listing_id || undefined, productId: buy.product_id || undefined },
-    payload.sellerName,
-    payload.initialMessage,
-    true
-  );
-}
+function refreshGroupBuyStock() { void refreshConfirmedPurchases(); if(currentStoreSlug.value) void fetchStoreProfile(currentStoreSlug.value); void fetchPublicListings(); void fetchShowcaseProducts(); }
 
+function handleSharedGroupPlan() {
+  const l = shareListing.value, p = shareProduct.value;
+  if (l && l.user_id !== currentUser.value?.id) void recordCatalogSignal({signal_type:'intent',item_id:l.id,keyword:l.judul,category:l.category_nama});
+  if (p && p.owner_id !== currentUser.value?.id) void recordCatalogSignal({signal_type:'intent',item_id:p.id,keyword:p.judul_produk,category:p.kategori_kreatif});
+  selectedListing.value = null; handleTabClick('patungan'); showToast('Rencana pembelian komunitas dibuat.','success'); }
 function openListingShare(listing: WasteListing) {
+  if (!requireAuth('membuat rencana beli bareng')) return;
   shareListing.value = listing;
   shareProduct.value = null;
   isShareCommunityOpen.value = true;
 }
 
 function openProductShare(product: ShowcaseProduct) {
+  if (!requireAuth('membuat rencana beli bareng')) return;
   shareProduct.value = product;
   shareListing.value = null;
   isShareCommunityOpen.value = true;

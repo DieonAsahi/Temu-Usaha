@@ -483,6 +483,8 @@
         </div>
       </div>
 
+      <NetworkModerationView v-else-if="activeAdminTab === 'jejaring'" @changed="refreshNetworkAudit" />
+
       <!-- TAB E: CATATAN AKTIVITAS -->
       <div v-else class="space-y-3">
         <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm flex items-center justify-between">
@@ -543,6 +545,7 @@ import { ref, reactive, computed } from 'vue';
 import { useWasteApp } from '../../composables/useWasteApp';
 import { showToast } from '../../composables/useToast';
 import { useModalDismiss } from '../../composables/useModalDismiss';
+import NetworkModerationView from './NetworkModerationView.vue';
 
 defineEmits(['navigate-home', 'navigate-login']);
 
@@ -557,6 +560,7 @@ const {
   categories,
   educationArticles,
   adminActions,
+  fetchUserData,
   adminModerateListing,
   adminResolveReport,
   adminSanctionAccount,
@@ -568,7 +572,7 @@ const {
 } = useWasteApp();
 
 
-const activeAdminTab = ref<'laporan' | 'postingan' | 'etalase' | 'patungan' | 'kategori' | 'edukasi' | 'audit'>('laporan');
+const activeAdminTab = ref<'laporan' | 'postingan' | 'etalase' | 'patungan' | 'kategori' | 'edukasi' | 'jejaring' | 'audit'>('laporan');
 const actionReasons = reactive<Record<string, string>>({});
 const auditSearch = ref('');
 const pendingDelete = ref<{ type: 'listing' | 'product'; id: string; title: string } | null>(null);
@@ -583,6 +587,7 @@ const adminTabs = computed(() => [
   { id: 'patungan' as const, label: 'Patungan Angkut' },
   { id: 'kategori' as const, label: 'Kategori Bahan' },
   { id: 'edukasi' as const, label: 'Artikel Edukasi' },
+  { id: 'jejaring' as const, label: 'Moderasi Jejaring' },
   { id: 'audit' as const, label: 'Catatan Aktivitas' }
 ]);
 const filteredAdminActions = computed(() => {
@@ -593,6 +598,8 @@ const filteredAdminActions = computed(() => {
       .some((value) => value?.toLocaleLowerCase().includes(query))
   );
 });
+
+function refreshNetworkAudit() { if(currentUser.value) void fetchUserData(currentUser.value.id); }
 
 function toggleProductStatus(id: string, currentStatus: string) {
   updateShowcaseProductStatus(id, currentStatus === 'aktif' ? 'disembunyikan' : 'aktif');

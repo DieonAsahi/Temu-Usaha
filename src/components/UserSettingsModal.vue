@@ -166,6 +166,7 @@
               </div>
             </label>
           </div>
+          <div v-if="!onboarding" class="overflow-hidden rounded-xl border border-slate-200"><div class="h-24" :style="{backgroundColor:safeThemeColor(profileForm.store_theme_color)}"><img v-if="safeBannerUrl(profileForm.store_banner_url)" :src="safeBannerUrl(profileForm.store_banner_url)!" alt="Pratinjau banner" referrerpolicy="no-referrer" class="h-full w-full object-cover" /></div><div class="flex items-center justify-between p-3"><span class="text-xs font-bold">Pratinjau tema toko</span><span class="rounded-lg px-3 py-2 text-xs font-bold" :style="{backgroundColor:safeThemeColor(profileForm.store_theme_color),color:contrastTextColor(profileForm.store_theme_color)}">Tombol toko</span><button v-if="profileForm.store_banner_url" type="button" class="text-xs text-rose-700 underline" @click="profileForm.store_banner_url = ''">Hapus banner</button></div></div>
           <label v-if="!onboarding" class="flex cursor-pointer items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5">
             <div>
               <span class="block text-xs font-bold text-slate-800">Tampilkan WhatsApp di Halaman Toko Publik</span>
@@ -348,6 +349,7 @@ import { ref, reactive } from 'vue';
 import { useWasteApp } from '../composables/useWasteApp';
 import { showToast } from '../composables/useToast';
 import { normalizeWhatsAppNumber } from '../lib/whatsapp';
+import { safeThemeColor, contrastTextColor, safeBannerUrl } from '../lib/storefront';
 import { normalizeStoreSlug } from '../lib/slug';
 import { useModalDismiss } from '../composables/useModalDismiss';
 import { mapSafeErrorMessage } from '../lib/safeError';
@@ -394,6 +396,8 @@ function getSlot(slotNum: 1 | 2 | 3) {
 }
 
 async function handleSaveProfile() {
+  if (!/^#[0-9a-f]{6}$/i.test(profileForm.store_theme_color)) return showToast('Gunakan warna hex 6 digit (contoh #065F46).','error');
+  if (profileForm.store_banner_url && !safeBannerUrl(profileForm.store_banner_url)) return showToast('Banner harus berupa URL HTTPS yang valid.','error');
   const slug = normalizeStoreSlug(profileForm.slug_toko.trim());
   if (profileForm.slug_toko.trim() && !slug) {
     showToast('Slug toko harus memiliki setidaknya satu huruf atau angka.', 'error');
@@ -433,7 +437,7 @@ async function handleSaveProfile() {
     jenis_usaha: profileForm.jenis_usaha,
     no_wa: normalizedPhone,
     foto: profileForm.foto,
-    store_banner_url: profileForm.store_banner_url || null,
+    store_banner_url: safeBannerUrl(profileForm.store_banner_url),
     store_theme_color: profileForm.store_theme_color || '#065F46',
     show_wa_public: profileForm.show_wa_public
   });

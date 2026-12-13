@@ -3,74 +3,20 @@
     <section class="rounded-2xl border border-[#D7E0DD] bg-white p-4 shadow-sm sm:p-5">
       <p class="text-xs font-semibold text-[#065F46]">Pencatatan usaha</p>
       <h1 class="mt-1 text-xl font-semibold text-slate-900">Buku Kas & HPP</h1>
-      <p class="mt-1.5 max-w-2xl text-sm leading-relaxed text-slate-600">Catat pemasukan dan pengeluaran berdasarkan transaksi Anda sendiri. HPP per unit dihitung dari pengeluaran produksi yang memiliki jumlah unit tercatat.</p>
+      <p class="mt-1.5 max-w-2xl text-sm leading-relaxed text-slate-600">Catat arus kas usaha secara privat. Hitung HPP berdasarkan biaya bahan, kemasan, tenaga kerja, overhead, dan jumlah produk jadi per batch.</p>
     </section>
 
     <p v-if="!user" class="rounded-xl border border-slate-200 bg-white p-4 text-sm text-slate-600">Masuk untuk menyimpan catatan pribadi Anda. Catatan buku kas tidak ditampilkan kepada pengguna lain.</p>
     <p v-if="error" class="rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800">{{ error }}</p>
 
-    <section class="grid grid-cols-2 gap-3 lg:grid-cols-4">
+    <section class="grid grid-cols-2 gap-3 lg:grid-cols-3">
       <article v-for="metric in metrics" :key="metric.label" class="rounded-2xl border border-[#D7E0DD] bg-white p-4 shadow-sm">
         <p class="text-xs text-slate-600">{{ metric.label }}</p>
         <p class="mt-1 break-words text-base font-bold text-slate-900 sm:text-lg">Rp {{ money(metric.value) }}</p>
       </article>
     </section>
 
-    <section class="rounded-2xl border border-[#D7E0DD] bg-white p-4 sm:p-5 shadow-sm space-y-3">
-      <div class="flex flex-wrap items-center justify-between gap-2">
-        <div class="min-w-0">
-          <h2 class="text-sm sm:text-base font-bold text-slate-900">Simulasi Harga Jual</h2>
-          <p class="text-xs text-slate-600">Hitung saran harga jual berdasarkan HPP per unit dan target untung Anda.</p>
-        </div>
-        <span class="rounded-full bg-emerald-50 border border-emerald-200 px-3 py-1 text-xs font-bold text-emerald-900">
-          HPP: Rp {{ money(cashbookSummary.hppPerUnit) }} / unit
-        </span>
-      </div>
-      <div v-if="cashbookSummary.hppPerUnit > 0" class="grid gap-3 md:grid-cols-2 items-center">
-        <div class="space-y-2">
-          <div class="flex flex-wrap gap-2">
-            <button
-              v-for="preset in marginPresets"
-              :key="preset"
-              type="button"
-              @click="targetMarginPct = preset"
-              :class="[
-                'min-h-[44px] min-w-[44px] rounded-xl px-3.5 text-xs font-bold transition',
-                targetMarginPct === preset
-                  ? 'bg-[#065F46] text-white'
-                  : 'border border-slate-300 bg-slate-50 text-slate-800 hover:bg-slate-100'
-              ]"
-            >
-              Untung {{ preset }}%
-            </button>
-          </div>
-          <label class="block text-xs font-semibold text-slate-700">
-            Atau isi persen untung bebas (%)
-            <input
-              v-model.number="targetMarginPct"
-              type="number"
-              min="0"
-              max="1000"
-              step="1"
-              class="mt-1 min-h-[44px] w-full rounded-xl border border-slate-300 bg-white px-3 text-sm"
-            >
-          </label>
-        </div>
-        <div class="grid grid-cols-2 gap-3">
-          <div class="rounded-xl border border-emerald-200 bg-emerald-50 p-3">
-            <p class="text-xs font-semibold text-emerald-900">Saran Harga Jual / Unit</p>
-            <p class="mt-1 text-base sm:text-lg font-extrabold text-emerald-950">Rp {{ money(suggestedSellPrice) }}</p>
-          </div>
-          <div class="rounded-xl border border-slate-200 bg-slate-50 p-3">
-            <p class="text-xs font-semibold text-slate-600">Estimasi Untung / Unit</p>
-            <p class="mt-1 text-base sm:text-lg font-extrabold text-slate-900">Rp {{ money(estimatedProfitPerUnit) }}</p>
-          </div>
-        </div>
-      </div>
-      <p v-else class="rounded-xl bg-slate-50 p-3 text-xs text-slate-600">
-        Catat minimal satu pengeluaran beserta jumlah unit produk dihasilkan untuk melihat saran harga jual otomatis.
-      </p>
-    </section>
+    <BatchCostingView v-if="user" :user="user" @cashbook-changed="refresh" @price-changed="emit('price-changed')" />
 
     <p v-if="patunganNotice" class="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs font-semibold text-emerald-900">
       {{ patunganNotice }}
@@ -89,7 +35,7 @@
       <label class="text-xs font-semibold text-slate-700">Nominal (Rp)
         <input v-model.number="form.amount" required type="number" min="0" step="any" class="mt-1 min-h-11 w-full rounded-xl border border-slate-300 px-3 text-sm">
       </label>
-      <label class="text-xs font-semibold text-slate-700">Unit produk dihasilkan
+      <label class="text-xs font-semibold text-slate-700">Unit produk (catatan opsional)
         <input v-model.number="form.units_produced" type="number" min="0" step="any" :disabled="form.entry_type !== 'pengeluaran'" class="mt-1 min-h-11 w-full rounded-xl border border-slate-300 px-3 text-sm disabled:bg-slate-100">
       </label>
       <label class="text-xs font-semibold text-slate-700">Tanggal
@@ -127,12 +73,13 @@
         <article v-for="entry in entries" :key="entry.id" class="flex flex-wrap items-center justify-between gap-3 p-4">
           <div class="min-w-0">
             <p class="truncate text-sm font-semibold text-slate-900">{{ entry.title }}</p>
+            <p v-if="entry.group_buy_id" class="mt-1 text-xs font-semibold text-emerald-700">Otomatis dari patungan selesai · {{ entry.qty_purchased }} unit bahan</p>
             <p class="text-xs text-slate-500">{{ dateText(entry.entry_date) }} · {{ entry.entry_type }}<span v-if="entry.units_produced > 0"> · {{ entry.units_produced }} unit</span></p>
           </div>
           <div class="flex flex-wrap items-center gap-2">
             <strong :class="entry.entry_type === 'pemasukan' ? 'text-emerald-800' : 'text-slate-800'">Rp {{ money(entry.amount) }}</strong>
-            <button v-if="user" type="button" @click="startEdit(entry)" class="min-h-[44px] min-w-[44px] rounded-lg border border-slate-300 px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50">Edit</button>
-            <button v-if="user" type="button" :aria-label="`Hapus catatan ${entry.title}`" @click="removeEntry(entry.id)" class="min-h-[44px] min-w-[44px] rounded-lg border border-slate-300 px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50">Hapus</button>
+            <button v-if="user && !entry.group_buy_id" type="button" @click="startEdit(entry)" class="min-h-[44px] min-w-[44px] rounded-lg border border-slate-300 px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50">Edit</button>
+            <button v-if="user && !entry.group_buy_id" type="button" :aria-label="`Hapus catatan ${entry.title}`" @click="removeEntry(entry.id)" class="min-h-[44px] min-w-[44px] rounded-lg border border-slate-300 px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50">Hapus</button>
           </div>
         </article>
       </div>
@@ -164,26 +111,20 @@ import { computed, onMounted, reactive, ref, watch } from 'vue';
 import { CashbookEntry, CashbookEntryType, UserProfile, WasteCategory } from '../types';
 import { useTemuFeatures } from '../composables/useTemuFeatures';
 import { useModalDismiss } from '../composables/useModalDismiss';
+import BatchCostingView from './BatchCostingView.vue';
 
 const props = defineProps<{
   user: UserProfile | null;
   allowedCategories: WasteCategory[];
   prohibitedCategories: WasteCategory[];
 }>();
+const emit=defineEmits<{(e:'price-changed'):void}>();
 const { cashbookEntries, cashbookSummary, pendingCashbookDraft, consumePendingCashbookDraft, loadCashbook, addCashbookEntry, updateCashbookEntry, deleteCashbookEntry } = useTemuFeatures();
 const error = ref('');
 const patunganNotice = ref('');
 const isSaving = ref(false);
 const isLoading = ref(false);
 const entries = computed(() => cashbookEntries.value);
-const marginPresets = [20, 30, 50];
-const targetMarginPct = ref(30);
-const safeMarginPct = computed(() => {
-  const num = Number(targetMarginPct.value);
-  return Number.isFinite(num) && num >= 0 ? num : 0;
-});
-const suggestedSellPrice = computed(() => cashbookSummary.value.hppPerUnit * (1 + safeMarginPct.value / 100));
-const estimatedProfitPerUnit = computed(() => Math.max(0, suggestedSellPrice.value - cashbookSummary.value.hppPerUnit));
 const form = reactive({
   entry_type: 'pemasukan' as CashbookEntryType,
   title: '',
@@ -198,8 +139,7 @@ const editForm = reactive({ entry_type: 'pemasukan' as CashbookEntryType, title:
 const metrics = computed(() => [
   { label: 'Total Pemasukan', value: cashbookSummary.value.income },
   { label: 'Total Pengeluaran', value: cashbookSummary.value.expenses },
-  { label: 'Laba Bersih', value: cashbookSummary.value.net },
-  { label: 'HPP per Unit', value: cashbookSummary.value.hppPerUnit }
+  { label: 'Arus Kas Bersih', value: cashbookSummary.value.net }
 ]);
 
 function applyPendingDraft() {

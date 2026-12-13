@@ -32,14 +32,14 @@
           <span
             :class="[
               'inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-bold',
-              product.recommendation_badge === 'Sering Dibeli'
+              (product.recommendation_badge === 'Sering Dibeli' || product.recommendation_badge === 'Pernah Dibeli')
                 ? 'border-emerald-300 bg-emerald-50 text-emerald-900'
                 : product.recommendation_badge === 'Sesuai Pencarian'
                 ? 'border-slate-300 bg-slate-100 text-slate-800'
                 : 'border-slate-300 bg-white text-slate-700'
             ]"
           >
-            <svg v-if="product.recommendation_badge === 'Sering Dibeli'" class="h-3 w-3 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2" aria-hidden="true">
+            <svg v-if="(product.recommendation_badge === 'Sering Dibeli' || product.recommendation_badge === 'Pernah Dibeli')" class="h-3 w-3 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2" aria-hidden="true">
               <path stroke-linecap="round" stroke-linejoin="round" d="m5 12 4 4L19 7" />
             </svg>
             <svg v-else-if="product.recommendation_badge === 'Sesuai Pencarian'" class="h-3 w-3 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2" aria-hidden="true">
@@ -73,9 +73,10 @@
           <div>
             <span class="text-xs text-slate-600">Harga: </span>
             <span class="text-base font-extrabold text-emerald-800 font-heading">
-              Rp {{ (product.harga || 0).toLocaleString('id-ID') }}
+              Rp {{ effectiveProductPrice(product).toLocaleString('id-ID') }}
             </span>
             <span class="text-xs font-medium text-slate-600"> / {{ product.satuan_jual }}</span>
+            <div v-if="hasPromo(product)" class="flex flex-wrap gap-1 items-center"><span class="text-xs text-slate-500 line-through">Rp {{ product.harga.toLocaleString('id-ID') }}</span><span class="rounded bg-rose-100 px-1.5 py-0.5 text-[10px] font-bold text-rose-800">PROMO</span></div>
           </div>
           <span class="text-[11px] text-slate-600 bg-slate-100 px-2 py-0.5 rounded-md">
             Min. {{ product.min_order }} {{ product.satuan_jual }}
@@ -126,6 +127,7 @@
             Bagikan ke Komunitas
           </button>
         </div>
+        <button v-else-if="product.status === 'aktif' && product.available_stock > 0" type="button" @click="$emit('share-product', product)" class="min-h-[44px] rounded-xl border border-emerald-300 bg-emerald-50 px-3 text-xs font-bold text-emerald-900">Ajukan Beli Bareng</button>
         <button
           type="button"
           @click="$emit('contact-product', product)"
@@ -150,6 +152,7 @@
 </template>
 
 <script setup lang="ts">
+import { effectiveProductPrice, hasPromo } from '../lib/storefront';
 import { ShowcaseProduct } from '../types';
 
 defineProps<{

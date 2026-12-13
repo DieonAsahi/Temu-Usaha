@@ -32,10 +32,14 @@
     </div>
 
     <!-- Banner Profil Toko UMKM -->
-    <div v-if="store" class="bg-white rounded-3xl border border-slate-200 p-5 sm:p-6 shadow-sm space-y-4">
+    <div v-if="store" class="overflow-hidden bg-white rounded-3xl border border-slate-200 shadow-sm">
+      <div class="relative h-32 sm:h-48 overflow-hidden" :style="{backgroundColor:themeColor}">
+        <img v-if="bannerUrl && failedBanner !== bannerUrl" :src="bannerUrl" alt="Banner toko" referrerpolicy="no-referrer" class="h-full w-full object-cover" @error="failedBanner = bannerUrl" />
+      </div>
+      <div class="p-5 sm:p-6 space-y-4">
       <div class="flex flex-col sm:flex-row items-start sm:items-center gap-4">
         <!-- Foto Profil Toko -->
-        <div class="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl overflow-hidden bg-slate-100 border-2 border-emerald-600 shrink-0">
+        <div class="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl overflow-hidden bg-slate-100 border-2 shrink-0" :style="{borderColor:themeColor}">
           <img
             :src="store.foto || 'https://images.unsplash.com/photo-1540555700478-4be289fbecef?auto=format&fit=crop&w=400&q=80'"
             :alt="store.nama_toko_profesi || store.nama_tampilan"
@@ -65,6 +69,11 @@
 
       </div>
 
+      <div class="flex flex-wrap gap-2">
+        <button v-if="currentUserId === store.id" type="button" class="min-h-11 rounded-xl px-4 font-bold text-xs" :style="themeStyle" @click="$emit('edit-store')">Atur Toko</button>
+        <a v-else-if="publicWhatsapp" :href="'https://wa.me/' + publicWhatsapp" target="_blank" rel="noopener noreferrer" class="inline-flex items-center min-h-11 rounded-xl px-4 font-bold text-xs" :style="themeStyle">Hubungi WhatsApp</a>
+        <span v-else class="text-xs text-slate-600">Hubungi penjual melalui chat pada item katalog.</span>
+      </div>
       <!-- 3 Lencana Kepercayaan (Trust Badges) -->
       <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-3 border-t border-slate-100">
         <div class="bg-slate-50 rounded-xl p-2.5 flex items-center gap-2.5 border border-slate-100">
@@ -88,8 +97,8 @@
           </div>
         </div>
       </div>
+      </div>
     </div>
-
     <!-- Toko Tidak Ditemukan -->
     <div v-else class="bg-white rounded-3xl border border-slate-200 p-8 text-center space-y-3">
       <h2 class="text-base font-bold text-slate-800 font-heading">Toko UMKM Tidak Ditemukan</h2>
@@ -108,11 +117,11 @@
       <div class="flex items-center gap-2 border-b border-slate-200 pb-2">
         <button
           type="button"
-          @click="activeSubTab = 'produk'"
+          @click="activeSubTab = 'produk'" :style="activeSubTab === 'produk' ? themeStyle : {}"
           :class="[
             'text-xs font-bold px-4 py-2 rounded-xl transition min-h-[44px] flex items-center gap-1.5',
             activeSubTab === 'produk'
-              ? 'bg-[#065F46] text-white'
+              ? 'font-bold'
               : 'text-slate-600 hover:bg-slate-100'
           ]"
         >
@@ -121,11 +130,11 @@
 
         <button
           type="button"
-          @click="activeSubTab = 'bahan'"
+          @click="activeSubTab = 'bahan'" :style="activeSubTab === 'bahan' ? themeStyle : {}"
           :class="[
             'text-xs font-bold px-4 py-2 rounded-xl transition min-h-[44px] flex items-center gap-1.5',
             activeSubTab === 'bahan'
-              ? 'bg-[#065F46] text-white'
+              ? 'font-bold'
               : 'text-slate-600 hover:bg-slate-100'
           ]"
         >
@@ -143,6 +152,7 @@
               <option v-for="category in creativeCategories" :key="category" :value="category">{{ category }}</option>
             </select>
           </label>
+          <label class="mt-2 flex gap-2 items-center text-xs font-bold"><input v-model="promoOnly" type="checkbox" /> Tampilkan promo saja ({{ storeProducts.filter(hasPromo).length }})</label>
         </div>
         <div v-if="filteredStoreProducts.length > 0" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
           <ShowcaseCard
@@ -151,7 +161,9 @@
             :product="prod"
             :current-user-id="currentUserId"
             @view-store="(s) => {}"
+            @edit-product="(p) => $emit('edit-product', p)"
             @contact-product="(product) => $emit('contact-product', product)"
+            @share-product="(product) => $emit('share-product', product)"
             @report="(p) => $emit('report-target', 'product', p.id, p.judul_produk)"
           />
         </div>
@@ -193,7 +205,7 @@
         </svg>
         <p v-else class="text-xs font-semibold text-rose-700">QR Code tidak dapat dibuat karena tautan terlalu panjang.</p>
         <p class="break-all rounded-xl bg-slate-50 p-2 text-[11px] text-slate-600">{{ storeLink }}</p>
-        <button type="button" @click="copyStoreLink" class="min-h-11 w-full rounded-xl bg-emerald-700 px-4 text-sm font-bold text-white hover:bg-emerald-800">
+        <button type="button" @click="copyStoreLink" class="min-h-11 w-full rounded-xl px-4 text-sm font-bold" :style="themeStyle">
           Salin Tautan Toko
         </button>
       </section>
@@ -203,6 +215,8 @@
 
 <script setup lang="ts">
 import { ref, computed } from 'vue';
+import { safeThemeColor, contrastTextColor, safeBannerUrl, hasPromo } from '../lib/storefront';
+import { normalizeWhatsAppNumber } from '../lib/whatsapp';
 import { UserProfile, ShowcaseProduct, WasteListing, UnifiedCatalogCategory } from '../types';
 import { UNIFIED_CATALOG_CATEGORIES, mapToUnifiedCategory } from '../lib/apriori';
 import ShowcaseCard from './ShowcaseCard.vue';
@@ -221,8 +235,11 @@ const props = defineProps<{
 
 defineEmits<{
   (e: 'back-home'): void;
+  (e: 'edit-store'): void;
+  (e: 'edit-product', product: ShowcaseProduct): void;
   (e: 'click-listing', listing: WasteListing): void;
   (e: 'contact-product', product: ShowcaseProduct): void;
+  (e: 'share-product', product: ShowcaseProduct): void;
   (e: 'report-target', type: 'product' | 'profile' | 'listing', id: string, name: string): void;
 }>();
 
@@ -232,10 +249,14 @@ const isQrOpen = ref(false);
 useModalDismiss(isQrOpen, () => { isQrOpen.value = false; });
 const selectedCreativeCategory = ref<'Semua' | UnifiedCatalogCategory>('Semua');
 const creativeCategories = UNIFIED_CATALOG_CATEGORIES;
-const filteredStoreProducts = computed(() => selectedCreativeCategory.value === 'Semua'
-  ? props.storeProducts
-  : props.storeProducts.filter((product) => mapToUnifiedCategory(product.kategori_kreatif, 'product') === selectedCreativeCategory.value));
-const storeLink = computed(() => `${window.location.origin}/toko/${encodeURIComponent(props.slug)}`);
+const themeColor = computed(()=>safeThemeColor(props.store?.store_theme_color));
+const themeStyle = computed(()=>({backgroundColor:themeColor.value,color:contrastTextColor(themeColor.value)}));
+const bannerUrl = computed(()=>safeBannerUrl(props.store?.store_banner_url));
+const failedBanner = ref<string|null>(null);
+const publicWhatsapp = computed(()=>props.store?.show_wa_public ? normalizeWhatsAppNumber(props.store.public_wa) : '');
+const promoOnly = ref(false);
+const filteredStoreProducts = computed(() => props.storeProducts.filter(product => (!promoOnly.value || hasPromo(product)) && (selectedCreativeCategory.value === 'Semua' || mapToUnifiedCategory(product.kategori_kreatif,'product') === selectedCreativeCategory.value)));
+const storeLink = computed(() => `${window.location.origin}/toko/${encodeURIComponent(props.store?.slug_toko || props.slug)}`);
 const qrMatrix = computed(() => {
   try {
     return createQrMatrix(storeLink.value);

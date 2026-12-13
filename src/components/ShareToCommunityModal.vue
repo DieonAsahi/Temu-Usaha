@@ -4,7 +4,7 @@
       <header class="flex shrink-0 items-start justify-between gap-3 border-b border-slate-200 px-4 py-3.5 sm:px-5">
         <div class="min-w-0">
           <h2 id="share-community-title" class="text-lg font-bold text-slate-900">Bagikan ke Komunitas</h2>
-          <p class="mt-1 text-sm text-slate-600">Buat rencana pembelian bersama menggunakan stok dan harga dari katalog Anda.</p>
+          <p class="mt-1 text-sm text-slate-600">{{ source.ownerId === user.id ? 'Bagikan barang Anda ke komunitas.' : 'Ajukan pembelian kolektif. Pemasok harus menerima permintaan sebelum peserta menyetujui biaya dan mengunci pesanan.' }}</p>
         </div>
         <button type="button" aria-label="Tutup" @click="$emit('close')" class="min-h-[44px] min-w-[44px] shrink-0 rounded-lg p-2 text-slate-500 hover:bg-slate-100">
           <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.75" aria-hidden="true">
@@ -47,6 +47,7 @@
 </template>
 
 <script setup lang="ts">
+import { effectiveProductPrice } from '../lib/storefront';
 import { computed, onMounted, ref } from 'vue';
 import { CommunityGroup, ShowcaseProduct, UserProfile, WasteListing } from '../types';
 import { useTemuFeatures } from '../composables/useTemuFeatures';
@@ -86,20 +87,19 @@ const source = computed(() => {
     ownerId: product?.owner_id || '',
     title: product?.judul_produk || '',
     unit: product?.satuan_jual || 'unit',
-    price: Number(product?.harga) || 0,
+    price: product ? effectiveProductPrice(product) : 0,
     stock: Number(product?.available_stock) || 0
   };
 });
 
 const eligibleGroups = computed(() => groups.value.filter((group: CommunityGroup) =>
-  group.leader_id === props.user.id
+  !group.is_hidden && (group.leader_id === props.user.id
   || members.value.some((member) => member.community_id === group.id
-    && member.user_id === props.user.id && member.status === 'approved')
+    && member.user_id === props.user.id && member.status === 'approved'))
 ));
 
 onMounted(async () => {
   try {
-    if (source.value.ownerId !== props.user.id) throw new Error('Hanya pemilik katalog yang dapat membagikan barang ini.');
     await loadCommunities(props.user);
     communityId.value = eligibleGroups.value[0]?.id || '';
   } catch (cause) {
