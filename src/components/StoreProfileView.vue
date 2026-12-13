@@ -214,7 +214,8 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed } from 'vue';
+import { ref, computed, watch, onBeforeUnmount } from 'vue';
+import { setStoreSeoMeta } from '../composables/useAppRouter';
 import { safeThemeColor, contrastTextColor, safeBannerUrl, hasPromo } from '../lib/storefront';
 import { normalizeWhatsAppNumber } from '../lib/whatsapp';
 import { UserProfile, ShowcaseProduct, WasteListing, UnifiedCatalogCategory } from '../types';
@@ -232,6 +233,25 @@ const props = defineProps<{
   storeListings: WasteListing[];
   currentUserId?: string | null;
 }>();
+
+watch(
+  () => [props.slug, props.store] as const,
+  ([, store]) => {
+    if (store) {
+      setStoreSeoMeta({
+        name: store.nama_toko_profesi || store.nama_tampilan,
+        bio: store.bio_toko
+      });
+    } else {
+      setStoreSeoMeta(null);
+    }
+  },
+  { immediate: true }
+);
+
+onBeforeUnmount(() => {
+  setStoreSeoMeta(null);
+});
 
 defineEmits<{
   (e: 'back-home'): void;

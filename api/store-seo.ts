@@ -17,9 +17,30 @@ function safeJsonLd(data: unknown): string {
   return JSON.stringify(data).replace(/</g, '\\u003c');
 }
 
+function resolveSafeOrigin(reqUrl: URL): string {
+  const host = reqUrl.hostname.toLowerCase();
+  const isAllowed =
+    host === 'localhost' ||
+    host === '127.0.0.1' ||
+    host.endsWith('.vercel.app') ||
+    host.endsWith('temuusaha.id');
+  if (isAllowed) return `${reqUrl.protocol}//${reqUrl.host}`;
+  if (process.env.SITE_URL) return process.env.SITE_URL.replace(/\/$/, '');
+  if (process.env.VERCEL_URL) return `https://${process.env.VERCEL_URL}`;
+  return 'https://temuusaha.vercel.app';
+}
+
+function toAbsoluteUrl(raw: unknown, origin: string): string {
+  const val = String(raw ?? '').trim();
+  if (!val) return `${origin}/icon-512x512.png`;
+  if (val.startsWith('https://') || val.startsWith('http://')) return val;
+  if (val.startsWith('/')) return `${origin}${val}`;
+  return `${origin}/${val}`;
+}
+
 export default async function handler(req: Request): Promise<Response> {
   const reqUrl = new URL(req.url);
-  const origin = `${reqUrl.protocol}//${reqUrl.host}`;
+  const origin = resolveSafeOrigin(reqUrl);
   const slug = (reqUrl.searchParams.get('slug') || '').trim().toLowerCase();
 
   if (!/^[a-z0-9-]+$/.test(slug)) {
@@ -35,13 +56,39 @@ export default async function handler(req: Request): Promise<Response> {
     return new Response('Service unavailable', { status: 503 });
   }
 
-  const supabase = createClient(supabaseUrl, supabaseAnonKey);
-  const { data: store } = await supabase
-    .from('public_profiles')
-    .select('id, nama_tampilan, nama_toko_profesi, slug_toko, bio_toko, foto, area_kota, store_banner_url, show_wa_public, public_wa')
-    .eq('has_store', true)
-    .eq('slug_toko', slug)
-    .maybeSingle();
+  let store: Record<string, unknown> | null = null;
+  let productList: Array<{
+    id: string;
+    judul_produk: string;
+    harga: number;
+    promo_price?: number | null;
+    satuan_jual?: string;
+    deskripsi?: string;
+  }> = [];
+
+  try {
+    const supabase = createClient(supabaseUrl, supabaseAnonKey);
+    const { data: storeData } = await supabase
+      .from('public_profiles')
+      .select('id, nama_tampilan, nama_toko_profesi, slug_toko, bio_toko, foto, area_kota, store_banner_url')
+      .eq('has_store', true)
+      .eq('slug_toko', slug)
+      .maybeSingle();
+
+    store = (storeData as Record<string, unknown> | null) || null;
+    if (store?.id) {
+      const { data: products } = await supabase
+        .from('showcase_products')
+        .select('id, judul_produk, harga, promo_price, satuan_jual, deskripsi')
+        .eq('owner_id', store.id)
+        .neq('status', 'disembunyikan')
+        .order('dibuat_pada', { ascending: false })
+        .limit(20);
+      productList = (products || []) as typeof productList;
+    }
+  } catch {
+    return new Response('Service unavailable', { status: 503 });
+  }
 
   if (!store) {
     return new Response(
@@ -53,24 +100,7 @@ export default async function handler(req: Request): Promise<Response> {
   const storeName = String(store.nama_toko_profesi || store.nama_tampilan || 'Toko UMKM');
   const storeBio = String(store.bio_toko || `Jelajahi produk dan pasokan dari ${storeName} di TemuUsaha.`);
   const canonicalUrl = `${origin}/toko/${slug}`;
-  const imageUrl = String(store.store_banner_url || store.foto || `${origin}/icon-512x512.png`);
-
-  const { data: products } = await supabase
-    .from('showcase_products')
-    .select('id, judul_produk, harga, promo_price, satuan_jual, deskripsi')
-    .eq('owner_id', store.id)
-    .neq('status', 'disembunyikan')
-    .order('dibuat_pada', { ascending: false })
-    .limit(20);
-
-  const productList = (products || []) as Array<{
-    id: string;
-    judul_produk: string;
-    harga: number;
-    promo_price?: number | null;
-    satuan_jual?: string;
-    deskripsi?: string;
-  }>;
+  const imageUrl = toAbsoluteUrl(store.store_banner_url || store.foto, origin);
 
   const jsonLd = {
     '@context': 'https://schema.org',

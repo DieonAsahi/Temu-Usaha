@@ -6,7 +6,7 @@
         {
           "type": "header",
           "key": "user-agent",
-          "value": ".*(Googlebot|bingbot|WhatsApp|facebookexternalhit|Twitterbot|TelegramBot|LinkedInBot|DuckDuckBot).*"
+          "value": ".*(Googlebot|Google-InspectionTool|bingbot|WhatsApp|facebookexternalhit|Twitterbot|TelegramBot|LinkedInBot|DuckDuckBot|Discordbot).*"
         }
       ],
       "destination": "/api/store-seo?slug=:slug"
@@ -28,7 +28,7 @@
       "destination": "/index.html"
     },
     {
-      "source": "/(.*)",
+      "source": "/((?!api(?:/|$)).*)",
       "destination": "/index.html"
     }
   ]

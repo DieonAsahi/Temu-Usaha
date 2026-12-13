@@ -42,6 +42,12 @@ if (typeof window !== 'undefined') {
   });
 }
 
+const storeSeoMeta = ref<{ name?: string | null; bio?: string | null } | null>(null);
+
+export function setStoreSeoMeta(meta: { name?: string | null; bio?: string | null } | null) {
+  storeSeoMeta.value = meta;
+}
+
 function updateDynamicHeadMetadata(path: AppRoute, slug: string | null) {
   if (typeof document === 'undefined' || typeof window === 'undefined') return;
   const origin = window.location.origin;
@@ -65,13 +71,15 @@ function updateDynamicHeadMetadata(path: AppRoute, slug: string | null) {
   let ldScript = document.getElementById('temuusaha-store-jsonld') as HTMLScriptElement | null;
 
   if (path.startsWith('/toko/') && slug) {
-    const readableName = slug
+    const fallbackName = slug
       .split('-')
       .filter(Boolean)
       .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
       .join(' ') || 'Toko UMKM';
-    document.title = `${readableName} — Toko UMKM di TemuUsaha`;
-    metaDesc.content = `Jelajahi katalog produk dan pasokan dari ${readableName} di TemuUsaha.`;
+    const storeName = storeSeoMeta.value?.name?.trim() || fallbackName;
+    const storeBio = storeSeoMeta.value?.bio?.trim() || `Jelajahi katalog produk dan pasokan dari ${storeName} di TemuUsaha.`;
+    document.title = `${storeName} — Toko UMKM di TemuUsaha`;
+    metaDesc.content = storeBio;
 
     if (!ldScript) {
       ldScript = document.createElement('script');
@@ -82,7 +90,8 @@ function updateDynamicHeadMetadata(path: AppRoute, slug: string | null) {
     ldScript.textContent = JSON.stringify({
       '@context': 'https://schema.org',
       '@type': 'Store',
-      name: readableName,
+      name: storeName,
+      description: storeBio,
       url: canonicalHref
     });
   } else {
@@ -93,7 +102,7 @@ function updateDynamicHeadMetadata(path: AppRoute, slug: string | null) {
 }
 
 watch(
-  [currentPath, currentStoreSlug],
+  [currentPath, currentStoreSlug, storeSeoMeta],
   ([path, slug]) => {
     updateDynamicHeadMetadata(path, slug);
   },
