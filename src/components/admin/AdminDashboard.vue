@@ -168,7 +168,6 @@
             <p class="flex items-center gap-2"><span class="micro-label text-ink-3">Riwayat tindakan</span><span class="text-sm text-ink-2">{{ filteredAuditLogs.length }} tindakan</span></p>
             <span class="flex items-center gap-1.5 text-sm text-ink-2"><UiIcon name="lock" :size="14" />Tidak bisa diubah atau dihapus</span>
           </div>
-<<<<<<< HEAD
           <table class="w-full min-w-[900px] text-left text-sm">
             <thead class="bg-surface-soft"><tr class="micro-label text-ink-3"><th class="px-6 py-3 font-medium">Waktu</th><th class="px-4 py-3 font-medium">Admin</th><th class="px-4 py-3 font-medium">Tindakan</th><th class="px-4 py-3 font-medium">Target</th><th class="px-4 py-3 font-medium">Catatan</th><th class="px-6 py-3 text-right font-medium">ID</th></tr></thead>
             <tbody>
@@ -186,19 +185,6 @@
           <div v-if="filteredAuditLogs.length" class="flex items-center justify-between border-t border-line bg-surface-soft px-6 py-3 text-sm">
             <span class="text-ink-2">Menampilkan {{ visibleAuditLogs.length }} dari {{ filteredAuditLogs.length }} tindakan</span>
             <button v-if="visibleAuditLogs.length < filteredAuditLogs.length" type="button" class="inline-flex items-center gap-1 font-medium text-brand hover:underline" @click="auditLimit += 15">Muat lebih banyak<UiIcon name="chevron-down" :size="14" /></button>
-=======
-        </div>
-      </div>
-
-      <NetworkModerationView v-else-if="activeAdminTab === 'jejaring'" @changed="refreshNetworkAudit" />
-
-      <!-- TAB E: CATATAN AKTIVITAS -->
-      <div v-else class="space-y-3">
-        <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm flex items-center justify-between">
-          <div>
-            <h3 class="text-sm font-extrabold text-slate-900">Catatan Tindakan Admin</h3>
-            <p class="text-xs text-slate-500 font-medium">Riwayat tindakan admin untuk peninjauan.</p>
->>>>>>> integrasi-p0-p2
           </div>
         </section>
       </template>
@@ -215,7 +201,6 @@ import {
   type ModerationActionChoice
 } from '../../composables/useAdminPanel';
 import { showToast } from '../../composables/useToast';
-<<<<<<< HEAD
 import { mapSafeErrorMessage } from '../../lib/safeError';
 import { useAdminNav } from '../../composables/useAdminNav';
 import { defineComponent, h, type PropType } from 'vue';
@@ -223,10 +208,6 @@ import UiButton from '../ui/UiButton.vue';
 import UiIcon from '../ui/UiIcon.vue';
 import UiTabs from '../ui/UiTabs.vue';
 import { inputClass } from '../ui/inputClass';
-=======
-import { useModalDismiss } from '../../composables/useModalDismiss';
-import NetworkModerationView from './NetworkModerationView.vue';
->>>>>>> integrasi-p0-p2
 
 const emit = defineEmits<{
   (event: 'navigate-home'): void;
@@ -251,7 +232,6 @@ const exportOpen = ref(false);
 // Guard non-admin -> langsung redirect ke /
 watch(
   isAdmin,
-<<<<<<< HEAD
   (allowed) => {
     if (!allowed) {
       showToast('Akses ditolak. Halaman ini khusus Admin.', 'error');
@@ -289,59 +269,6 @@ const waitingReports = computed(() => reports.value.filter((r) => r.status === '
 
 function countByType(type: string) {
   return waitingReports.value.filter((r) => r.target_type.toLowerCase().includes(type)).length;
-=======
-  impactMetrics,
-  adminReportsQueue,
-  listings,
-  showcaseProducts,
-  groupPickups,
-  categories,
-  educationArticles,
-  adminActions,
-  fetchUserData,
-  adminModerateListing,
-  adminResolveReport,
-  adminSanctionAccount,
-  updateShowcaseProductStatus,
-  adminCancelGroupPickup,
-  adminUpdateCategory,
-  adminDeleteListing,
-  adminDeleteShowcaseProduct
-} = useWasteApp();
-
-
-const activeAdminTab = ref<'laporan' | 'postingan' | 'etalase' | 'patungan' | 'kategori' | 'edukasi' | 'jejaring' | 'audit'>('laporan');
-const actionReasons = reactive<Record<string, string>>({});
-const auditSearch = ref('');
-const pendingDelete = ref<{ type: 'listing' | 'product'; id: string; title: string } | null>(null);
-const isDeleteConfirmOpen = computed(() => pendingDelete.value !== null);
-useModalDismiss(isDeleteConfirmOpen, () => { pendingDelete.value = null; });
-const deleteReason = ref('');
-
-const adminTabs = computed(() => [
-  { id: 'laporan' as const, label: 'Antrean Laporan', badge: adminReportsQueue.value.length },
-  { id: 'postingan' as const, label: 'Moderasi Postingan' },
-  { id: 'etalase' as const, label: 'Produk' },
-  { id: 'patungan' as const, label: 'Patungan Angkut' },
-  { id: 'kategori' as const, label: 'Kategori Bahan' },
-  { id: 'edukasi' as const, label: 'Artikel Edukasi' },
-  { id: 'jejaring' as const, label: 'Moderasi Jejaring' },
-  { id: 'audit' as const, label: 'Catatan Aktivitas' }
-]);
-const filteredAdminActions = computed(() => {
-  const query = auditSearch.value.trim().toLocaleLowerCase();
-  if (!query) return adminActions.value;
-  return adminActions.value.filter((action) =>
-    [action.aksi, action.target_type, action.target_id, action.alasan, action.admin_nama]
-      .some((value) => value?.toLocaleLowerCase().includes(query))
-  );
-});
-
-function refreshNetworkAudit() { if(currentUser.value) void fetchUserData(currentUser.value.id); }
-
-function toggleProductStatus(id: string, currentStatus: string) {
-  updateShowcaseProductStatus(id, currentStatus === 'aktif' ? 'disembunyikan' : 'aktif');
->>>>>>> integrasi-p0-p2
 }
 
 const filteredDashboardReports = computed(() => {

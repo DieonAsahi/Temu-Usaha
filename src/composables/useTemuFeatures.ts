@@ -119,20 +119,16 @@ export function useTemuFeatures() {
       entry_date: payload.entry_date || new Date().toISOString().slice(0, 10)
     }).select('*').single();
     if (error) throw new Error(mapSafeErrorMessage(error, 'Catatan buku kas belum dapat disimpan.'));
-<<<<<<< HEAD
     const saved = { ...data, amount: finiteNumber(data.amount), units_produced: finiteNumber(data.units_produced) } as CashbookEntry;
     cashbookEntries.value.unshift(saved);
     if (payload.entry_type === 'pengeluaran' && payload.cost_scope === 'belanja_bahan') {
       void recordCatalogSignal({
-        signal_type: 'purchase',
+        signal_type: 'intent',
         keyword: payload.title.trim(),
         category: 'Bahan Baku Usaha'
       });
     }
     return saved;
-=======
-    cashbookEntries.value.unshift(data);
->>>>>>> integrasi-p0-p2
   }
 
   async function deleteCashbookEntry(user: UserProfile, entryId: string) {
@@ -263,23 +259,23 @@ export function useTemuFeatures() {
     await loadCommunities(user);
   }
 
-<<<<<<< HEAD
-  async function setGroupBuyQuantity(user: UserProfile, groupBuy: CommunityGroupBuy, quantity: number) {
-    if (!Number.isFinite(quantity) || quantity <= 0) throw new Error('Jumlah patungan harus lebih dari nol.');
-    if (!isSupabaseConfigured || !supabase) throw new Error('Supabase belum dikonfigurasi untuk alokasi pembelian.');
-    // Mengubah porsi membatalkan persetujuan "Setuju & Siap Bayar" sebelumnya.
-    const { error } = await supabase.from('community_group_buy_items').upsert({
-      group_buy_id: groupBuy.id, user_id: user.id, quantity,
-      is_committed: false, committed_at: null, committed_total_amount: null
-    }, { onConflict: 'group_buy_id,user_id' });
-    if (error) throw new Error(mapSafeErrorMessage(error, 'Alokasi belum dapat disimpan.'));
-    void recordCatalogSignal({
-      signal_type: 'purchase',
-      item_id: groupBuy.product_id || groupBuy.listing_id || null,
-      keyword: groupBuy.product_name || groupBuy.title,
-      category: 'Bahan Baku Usaha'
-    });
+  async function groupBuyRpc(user: UserProfile, name: string, params: Record<string, unknown>, fallback: string) {
+    if (!isSupabaseConfigured || !supabase) throw new Error('Layanan komunitas belum tersedia.');
+    const { error } = await supabase.rpc(name, params);
+    if (error) throw new Error(mapSafeErrorMessage(error, fallback));
     await loadCommunities(user);
+  }
+
+  async function setGroupBuyQuantity(user: UserProfile, groupBuy: CommunityGroupBuy, quantity: number) {
+    if (!Number.isFinite(quantity) || quantity < 0) throw new Error('Jumlah harus nol atau lebih.');
+    await groupBuyRpc(user, 'set_group_buy_quantity', { p_group_buy_id: groupBuy.id, p_quantity: quantity }, 'Alokasi belum dapat disimpan.');
+    if (quantity > 0 && (groupBuy.product_id || groupBuy.listing_id) && groupBuy.seller_id !== user.id) {
+      void recordCatalogSignal({
+        signal_type: 'intent',
+        item_id: groupBuy.product_id || groupBuy.listing_id,
+        keyword: groupBuy.product_name
+      });
+    }
   }
 
   async function removeGroupBuyItem(user: UserProfile, groupBuy: CommunityGroupBuy) {
@@ -298,19 +294,6 @@ export function useTemuFeatures() {
       .eq('community_id', communityId).eq('user_id', user.id);
     if (error) throw new Error(mapSafeErrorMessage(error, 'Belum dapat keluar dari komunitas.'));
     await loadCommunities(user);
-=======
-  async function groupBuyRpc(user: UserProfile, name: string, params: Record<string, unknown>, fallback: string) {
-    if (!isSupabaseConfigured || !supabase) throw new Error('Layanan komunitas belum tersedia.');
-    const { error } = await supabase.rpc(name, params);
-    if (error) throw new Error(error.code === 'P0001' ? String(error.message) : mapSafeErrorMessage(error, fallback));
-    await loadCommunities(user);
-  }
-
-  async function setGroupBuyQuantity(user: UserProfile, groupBuy: CommunityGroupBuy, quantity: number) {
-    if (!Number.isFinite(quantity) || quantity < 0) throw new Error('Jumlah harus nol atau lebih.');
-    await groupBuyRpc(user, 'set_group_buy_quantity', { p_group_buy_id: groupBuy.id, p_quantity: quantity }, 'Alokasi belum dapat disimpan.');
-    if (quantity > 0 && (groupBuy.product_id || groupBuy.listing_id) && groupBuy.seller_id !== user.id) void recordCatalogSignal({signal_type:'intent',item_id:groupBuy.product_id || groupBuy.listing_id,keyword:groupBuy.product_name});
->>>>>>> integrasi-p0-p2
   }
 
   async function finalizeGroupBuy(user: UserProfile, groupBuy: CommunityGroupBuy) {
@@ -614,7 +597,6 @@ export function useTemuFeatures() {
 
   async function approvePricingProposal(user: UserProfile, proposalId: string) {
     if (!isSupabaseConfigured || !supabase) throw new Error('Layanan usulan harga belum tersedia.');
-<<<<<<< HEAD
     const proposal = pricingProposals.value.find((p) => p.id === proposalId);
     let updated: PricingProposal | null = null;
 
@@ -622,7 +604,7 @@ export function useTemuFeatures() {
       // Terapkan harga/promo ke katalog dan tandai usulan 'applied' dalam satu transaksi (RPC atomik Migrasi 15).
       const { data, error } = await supabase.rpc('apply_pricing_proposal', { p_proposal_id: proposalId });
       if (error) throw new Error(mapSafeErrorMessage(error, 'Usulan harga belum dapat diterapkan.'));
-      updated = data as PricingProposal;
+      updated = (Array.isArray(data) ? data[0] : data) as PricingProposal;
     } else {
       // Produk di luar katalog: cukup tandai disetujui sebagai catatan.
       const { data, error } = await supabase
@@ -635,12 +617,6 @@ export function useTemuFeatures() {
       if (error) throw new Error(mapSafeErrorMessage(error, 'Usulan harga belum dapat disetujui.'));
       updated = data as PricingProposal;
     }
-
-=======
-    const { data, error } = await supabase.rpc('apply_pricing_proposal', {p_proposal_id: proposalId});
-    if (error) throw new Error(mapSafeErrorMessage(error, 'Usulan harga belum dapat diterapkan.'));
-    const updated = Array.isArray(data) ? data[0] : data;
->>>>>>> integrasi-p0-p2
     const idx = pricingProposals.value.findIndex((p) => p.id === proposalId);
     if (idx !== -1 && updated) pricingProposals.value[idx] = updated;
     return updated;

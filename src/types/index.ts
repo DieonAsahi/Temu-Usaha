@@ -277,11 +277,8 @@ export interface ShowcaseProduct {
   bahan_dasar?: string | null;
   harga: number;
   promo_price?: number | null;
-<<<<<<< HEAD
   hpp_unit?: number | null;
-=======
   effective_price?: number;
->>>>>>> integrasi-p0-p2
   group_price?: number | null;
   min_group_qty?: number | null;
   available_stock: number;
@@ -500,12 +497,8 @@ export interface DailySalesLog {
   created_at: string;
 }
 
-<<<<<<< HEAD
 export type PricingProposalStatus = 'pending' | 'approved' | 'applied' | 'dismissed';
 export type PricingProposalKind = 'price_adjust' | 'promo';
-=======
-export type PricingProposalStatus = 'pending' | 'approved' | 'dismissed' | 'applied';
->>>>>>> integrasi-p0-p2
 export interface PricingProposal {
   id: string;
   user_id: string;

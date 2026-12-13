@@ -1,56 +1,4 @@
 <template>
-<<<<<<< HEAD
-  <!-- Hub Komunitas: daftar (8:6502) → detail (21:5329/21:5600/21:5867) → paket beli bareng (21:3973/21:4422/21:4910) -->
-  <div class="mx-auto max-w-content pb-16">
-    <div v-if="!user" class="mt-8 rounded-card border border-line bg-white px-6 py-12 text-center">
-      <p class="text-base font-semibold text-ink">Masuk untuk belanja bareng komunitas</p>
-      <p class="mt-1 text-sm text-ink-2">Buat komunitas, minta bergabung, dan ikut paket beli bareng setelah masuk.</p>
-    </div>
-
-    <GroupBuyView
-      v-else-if="activeBuy && activeCommunity"
-      :buy="activeBuy"
-      :community="activeCommunity"
-      :user="user"
-      :profiles="profiles"
-      :products="products"
-      @back="buyId = ''"
-      @to-list="goList"
-      @open-product="(p) => $emit('open-product', p)"
-      @record-cashbook="$emit('record-cashbook')"
-    />
-
-    <CommunityDetailView
-      v-else-if="activeCommunity"
-      :key="activeCommunity.id"
-      :community="activeCommunity"
-      :user="user"
-      :profiles="profiles"
-      :products="products"
-      :initial-tab="detailTab"
-      @back="goList"
-      @open-buy="(id) => (buyId = id)"
-      @join="join(activeCommunity.id)"
-      @accept-invite="acceptInvite(activeCommunity.id)"
-      @go-catalog="$emit('go-catalog')"
-      @left="onLeft"
-    />
-
-    <CommunityListView
-      v-else
-      :user="user"
-      :profiles="profiles"
-      :is-loading="isLoading"
-      :error="error"
-      @open="openCommunity"
-      @create="isCreateOpen = true"
-      @join="join"
-      @accept-invite="acceptInvite"
-      @go-impact="$emit('go-impact')"
-    />
-
-    <CreateCommunityModal v-if="isCreateOpen && user" :user="user" @close="isCreateOpen = false" @created="onCreated" />
-=======
   <div class="min-w-0 space-y-5 pb-16">
     <section class="rounded-2xl border border-[#D7E0DD] bg-white p-4 shadow-sm sm:p-5">
       <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -146,32 +94,10 @@
       </article>
     </div>
     <div v-else-if="!isLoading && !externalPlans.length" class="rounded-2xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500">Belum ada komunitas. Buat komunitas pertama atau masuk untuk bergabung.</div>
->>>>>>> integrasi-p0-p2
   </div>
 </template>
 
 <script setup lang="ts">
-<<<<<<< HEAD
-import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
-import type { ShowcaseProduct, UserProfile } from '../types';
-import { useTemuFeatures } from '../composables/useTemuFeatures';
-import { showToast } from '../composables/useToast';
-import CommunityListView from './community/CommunityListView.vue';
-import CommunityDetailView from './community/CommunityDetailView.vue';
-import GroupBuyView from './community/GroupBuyView.vue';
-import CreateCommunityModal from './community/CreateCommunityModal.vue';
-
-type DetailTab = 'obrolan' | 'paket' | 'anggota';
-const props = defineProps<{ user: UserProfile | null; profiles: UserProfile[]; products: ShowcaseProduct[]; focus?: { communityId: string; buyId?: string; tab?: DetailTab; nonce: number } | null }>();
-defineEmits<{
-  (e: 'open-product', product: ShowcaseProduct): void;
-  (e: 'record-cashbook'): void;
-  (e: 'go-impact'): void;
-  (e: 'go-catalog'): void;
-}>();
-
-const { groups, groupBuys, loadCommunities, requestCommunityMembership, subscribeCommunityOrderUpdates } = useTemuFeatures();
-=======
 import { computed, onMounted, onUnmounted, reactive, ref, watch } from 'vue';
 import { CommunityGroup, CommunityMemberStatus, UserProfile } from '../types';
 import { useTemuFeatures } from '../composables/useTemuFeatures';
@@ -187,87 +113,72 @@ const emit = defineEmits<{
 }>();
 const { groups, members, groupBuys, groupBuyItems, loadCommunities, createCommunity, requestCommunityMembership, inviteCommunityMember, reviewCommunityMember, createGroupBuy, openCommunityRoom, subscribeCommunityOrderUpdates } = useTemuFeatures();
 const isCreateOpen = ref(false);
->>>>>>> integrasi-p0-p2
 const isLoading = ref(false);
+const newName = ref('');
+const newDescription = ref('');
 const error = ref('');
-<<<<<<< HEAD
-const isCreateOpen = ref(false);
-const communityId = ref('');
-const buyId = ref('');
-const detailTab = ref<DetailTab>('obrolan');
-
-const activeCommunity = computed(() => groups.value.find((group) => group.id === communityId.value) || null);
-const activeBuy = computed(() => groupBuys.value.find((buy) => buy.id === buyId.value && buy.community_id === communityId.value) || null);
-=======
 const inviteeId = ref('');
 const buyForm = reactive({ title: '', product_name: '', unit: 'kg', unit_price: 0 });
 const userId = computed(() => props.user?.id);
 const visibleGroups=computed(()=>groups.value.filter(g=>!g.is_hidden||isApproved(g.id)));
 const externalPlans=computed(()=>groupBuys.value.filter(b=>b.seller_id===props.user?.id&&!isApproved(b.community_id)));
->>>>>>> integrasi-p0-p2
 
 let stopOrderUpdates: (() => void) | null = null;
 onMounted(() => {
   void refresh();
-  stopOrderUpdates = subscribeCommunityOrderUpdates(() => { void refresh(true); });
+  stopOrderUpdates = subscribeCommunityOrderUpdates(() => { void refresh(); });
 });
 onUnmounted(() => stopOrderUpdates?.());
-watch(() => props.user?.id, () => { void refresh(); });
-watch(() => props.focus?.nonce, () => {
-  const f = props.focus;
-  if (!f) return;
-  openCommunity(f.communityId, f.tab);
-  if (f.buyId) buyId.value = f.buyId;
-}, { immediate: true });
-watch([communityId, buyId], () => window.scrollTo({ top: 0, behavior: 'smooth' }));
+watch(userId, () => { void refresh(); });
 
-async function refresh(silent = false) {
-  if (!props.user) return;
-  if (!silent) isLoading.value = true;
+async function refresh() {
+  isLoading.value = true;
   error.value = '';
-  try { await loadCommunities(props.user); }
+  try { await loadCommunities(props.user || undefined); }
   catch (cause) { error.value = cause instanceof Error ? cause.message : 'Komunitas gagal dimuat.'; }
   finally { isLoading.value = false; }
 }
-function openCommunity(id: string, tab?: DetailTab) {
-  communityId.value = id;
-  buyId.value = '';
-  detailTab.value = tab || 'obrolan';
+
+function handleError(cause: unknown) {
+  error.value = cause instanceof Error ? cause.message : 'Perubahan tidak dapat disimpan.';
 }
-function goList() {
-  communityId.value = '';
-  buyId.value = '';
-}
-async function join(id: string) {
+
+async function createGroup() {
   if (!props.user) return;
   try {
-    await requestCommunityMembership(props.user, id);
-    await refresh(true);
-    showToast('Permintaan bergabung dikirim. Tunggu persetujuan ketua.', 'success');
-  } catch (cause) { error.value = cause instanceof Error ? cause.message : 'Permintaan belum terkirim.'; }
+    await createCommunity(props.user, newName.value, newDescription.value);
+    newName.value = ''; newDescription.value = ''; isCreateOpen.value = false;
+    await refresh(); showToast('Komunitas berhasil dibuat.', 'success');
+  } catch (cause) { handleError(cause); }
+}
+async function requestJoin(id: string) {
+  if (!props.user) return;
+  try { await requestCommunityMembership(props.user, id); await refresh(); showToast('Permintaan bergabung dikirim.', 'success'); }
+  catch (cause) { handleError(cause); }
 }
 async function acceptInvite(id: string) {
   if (!props.user) return;
+  try { await requestCommunityMembership(props.user, id, true); await refresh(); }
+  catch (cause) { handleError(cause); }
+}
+async function invite(id: string) {
+  if (!props.user) return;
+  try { await inviteCommunityMember(props.user, id, inviteeId.value); inviteeId.value = ''; await refresh(); }
+  catch (cause) { handleError(cause); }
+}
+async function review(id: string, status: Extract<CommunityMemberStatus, 'approved' | 'rejected'>) {
+  if (!props.user) return;
+  try { await reviewCommunityMember(props.user, id, status); await refresh(); }
+  catch (cause) { handleError(cause); }
+}
+async function createBuy(communityId: string) {
+  if (!props.user) return;
   try {
-    await requestCommunityMembership(props.user, id, true);
-    await refresh(true);
-    showToast('Undangan diterima. Selamat bergabung!', 'success');
-  } catch (cause) { error.value = cause instanceof Error ? cause.message : 'Undangan belum dapat diterima.'; }
+    await createGroupBuy(props.user, communityId, buyForm);
+    buyForm.title = ''; buyForm.product_name = ''; buyForm.unit_price = 0;
+    await refresh(); showToast('Rencana pembelian dibuat.', 'success');
+  } catch (cause) { handleError(cause); }
 }
-<<<<<<< HEAD
-async function onCreated(name: string) {
-  isCreateOpen.value = false;
-  await refresh(true);
-  const created = groups.value.find((group) => group.name === name && group.leader_id === props.user?.id);
-  if (created) openCommunity(created.id, 'anggota');
-}
-async function onLeft() {
-  goList();
-  await refresh(true);
-}
-
-defineExpose({ openCommunity, openBuy: (community: string, buy: string) => { communityId.value = community; buyId.value = buy; } });
-=======
 async function openGroupChat(group: CommunityGroup) {
   if (!props.user) return;
   try {
@@ -296,5 +207,4 @@ function inviteableProfiles(id: string) {
 function statusText(status: CommunityMemberStatus) {
   return ({ pending: 'menunggu', approved: 'anggota', rejected: 'ditolak', invited: 'diundang' })[status];
 }
->>>>>>> integrasi-p0-p2
 </script>

@@ -460,8 +460,7 @@ const completeOrder = () => run('complete', () => completeGroupBuyOrder(props.us
 const reopenOrder = () => run('reopen', () => reopenGroupBuyOrder(props.user, props.buy.id), 'Paket dibuka kembali.');
 const saveShipping = () => run('ship', () => updateGroupBuyShippingAndPricing(props.user, props.buy.id, {
   shipping_cost: Number(shipForm.shipping_cost) || 0,
-  shipping_split_mode: shipForm.shipping_split_mode,
-  retail_ref_price: Number(shipForm.retail_ref_price) > 0 ? Number(shipForm.retail_ref_price) : null
+  shipping_split_mode: shipForm.shipping_split_mode
 }), 'Ongkir disimpan. Anggota diminta menyetujui ulang.');
 
 async function openRoom() {

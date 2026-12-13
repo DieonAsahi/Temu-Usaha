@@ -2,7 +2,7 @@
   <section class="min-w-0 space-y-3 rounded-xl border border-slate-200 p-3">
     <header class="flex flex-wrap items-start justify-between gap-2">
       <div><h4 class="font-bold text-slate-900">{{ buy.title }}</h4><p class="text-xs text-slate-600">{{ buy.product_name }} · {{ buy.seller_id ? profileName(buy.seller_id) : 'Rencana manual (pemasok eksternal)' }}</p></div>
-      <span v-if="supplierOnly" class="rounded-full bg-blue-50 px-2 py-1 text-[11px] font-semibold text-blue-900">Sebagai pemasok</span>
+      <span v-if="supplierOnly" class="rounded-full bg-[#ECFDF5] px-2 py-1 text-[11px] font-semibold text-[#065F46]">Sebagai pemasok</span>
       <span class="rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-bold text-emerald-900">{{ statusLabel }}</span>
     </header>
     <div class="space-y-1 rounded-lg bg-slate-50 p-3 text-xs">

@@ -151,7 +151,7 @@
           :key="other.id"
           :product="other"
           :current-user-id="currentUserId"
-          @open-detail="(p) => $emit('open', p)"
+          @open-detail="$emit('open', $event)"
           @view-store="(s) => $emit('view-store', s)"
           @contact-product="(p) => $emit('contact', p)"
           @report="(p) => $emit('report', p)"

@@ -7,7 +7,7 @@
       role="dialog"
       aria-modal="true"
       aria-labelledby="cashbook-modal-title"
-      class="flex max-h-[92vh] w-full max-w-[560px] flex-col overflow-hidden rounded-t-modal border border-line bg-white shadow-overlay sm:rounded-modal"
+      class="flex max-h-[88dvh] w-full max-w-[560px] flex-col overflow-hidden rounded-t-modal border border-line bg-white shadow-overlay sm:rounded-modal"
       @submit.prevent="submit"
     >
       <header class="flex items-start justify-between gap-4 border-b border-line px-6 py-5">
