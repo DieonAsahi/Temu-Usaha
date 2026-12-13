@@ -40,15 +40,20 @@
         <div v-if="listing.recommendation_badge" class="mb-1.5">
           <span
             :class="[
+<<<<<<< HEAD
               'inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-bold',
               listing.recommendation_badge === 'Sering Dibeli'
+=======
+              'inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-bold',
+              (listing.recommendation_badge === 'Sering Dibeli' || listing.recommendation_badge === 'Pernah Dibeli')
+>>>>>>> integrasi-p0-p2
                 ? 'border-emerald-300 bg-emerald-50 text-emerald-900'
                 : listing.recommendation_badge === 'Sesuai Pencarian'
                 ? 'border-slate-300 bg-slate-100 text-slate-800'
                 : 'border-slate-300 bg-white text-slate-700'
             ]"
           >
-            <svg v-if="listing.recommendation_badge === 'Sering Dibeli'" class="h-3 w-3 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2" aria-hidden="true">
+            <svg v-if="(listing.recommendation_badge === 'Sering Dibeli' || listing.recommendation_badge === 'Pernah Dibeli')" class="h-3 w-3 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2" aria-hidden="true">
               <path stroke-linecap="round" stroke-linejoin="round" d="m5 12 4 4L19 7" />
             </svg>
             <svg v-else-if="listing.recommendation_badge === 'Sesuai Pencarian'" class="h-3 w-3 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2" aria-hidden="true">

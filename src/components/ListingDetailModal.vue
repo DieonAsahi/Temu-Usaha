@@ -196,12 +196,12 @@
         <!-- Action Buttons -->
         <div class="space-y-2 pt-1">
           <button
-            v-if="listing.user_id === currentUserId"
+            v-if="listing.status === 'aktif' && listing.stok > 0 && listing.jenis_harga !== 'barter'"
             type="button"
             @click="$emit('share-listing', listing)"
             class="w-full min-h-[44px] rounded-xl border border-slate-300 bg-white px-4 text-xs font-bold text-slate-800 hover:bg-slate-50"
           >
-            Bagikan ke Komunitas
+            {{ listing.user_id === currentUserId ? 'Bagikan ke Komunitas' : 'Ajukan Beli Bareng' }}
           </button>
           <!-- Tanya jawab melalui chat sebelum koordinasi lanjutan -->
           <button
