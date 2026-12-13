@@ -1,0 +1,6 @@
+User-agent: *
+Allow: /
+Allow: /toko/
+Disallow: /admin
+
+Sitemap: /api/sitemap.xml

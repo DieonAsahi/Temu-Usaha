@@ -1,4 +1,4 @@
-import { ref, computed } from 'vue';
+import { ref, computed, watch } from 'vue';
 import { UserProfile } from '../types';
 
 export type AppRoute = '/' | '/admin' | '/umkm' | '/katalog' | '/login' | '/register' | `/toko/${string}`;
@@ -41,6 +41,64 @@ if (typeof window !== 'undefined') {
     currentStoreSlug.value = parsed.storeSlug;
   });
 }
+
+function updateDynamicHeadMetadata(path: AppRoute, slug: string | null) {
+  if (typeof document === 'undefined' || typeof window === 'undefined') return;
+  const origin = window.location.origin;
+  const canonicalHref = `${origin}${path}`;
+
+  let canonical = document.querySelector<HTMLLinkElement>('link[rel="canonical"]');
+  if (!canonical) {
+    canonical = document.createElement('link');
+    canonical.rel = 'canonical';
+    document.head.appendChild(canonical);
+  }
+  canonical.href = canonicalHref;
+
+  let metaDesc = document.querySelector<HTMLMetaElement>('meta[name="description"]');
+  if (!metaDesc) {
+    metaDesc = document.createElement('meta');
+    metaDesc.name = 'description';
+    document.head.appendChild(metaDesc);
+  }
+
+  let ldScript = document.getElementById('temuusaha-store-jsonld') as HTMLScriptElement | null;
+
+  if (path.startsWith('/toko/') && slug) {
+    const readableName = slug
+      .split('-')
+      .filter(Boolean)
+      .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
+      .join(' ') || 'Toko UMKM';
+    document.title = `${readableName} — Toko UMKM di TemuUsaha`;
+    metaDesc.content = `Jelajahi katalog produk dan pasokan dari ${readableName} di TemuUsaha.`;
+
+    if (!ldScript) {
+      ldScript = document.createElement('script');
+      ldScript.id = 'temuusaha-store-jsonld';
+      ldScript.type = 'application/ld+json';
+      document.head.appendChild(ldScript);
+    }
+    ldScript.textContent = JSON.stringify({
+      '@context': 'https://schema.org',
+      '@type': 'Store',
+      name: readableName,
+      url: canonicalHref
+    });
+  } else {
+    document.title = 'TemuUsaha — Platform Katalog, Belanja Bareng & Buku Kas UMKM';
+    metaDesc.content = 'Kelola katalog, belanja bareng komunitas, dan buku kas UMKM dalam satu tempat di TemuUsaha.';
+    if (ldScript) ldScript.remove();
+  }
+}
+
+watch(
+  [currentPath, currentStoreSlug],
+  ([path, slug]) => {
+    updateDynamicHeadMetadata(path, slug);
+  },
+  { immediate: true }
+);
 
 export function useAppRouter(currentUserGetter?: () => UserProfile | null) {
   const isCurrentAdmin = computed(() => currentPath.value === '/admin');

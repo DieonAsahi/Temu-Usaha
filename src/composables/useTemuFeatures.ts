@@ -162,7 +162,11 @@ export function useTemuFeatures() {
 
   async function loadCommunities(user?: UserProfile) {
     if (!isSupabaseConfigured || !supabase) throw new Error('Supabase belum dikonfigurasi untuk komunitas.');
-    const groupResult = await supabase.from('community_groups').select('*').order('created_at', { ascending: false });
+    const groupResult = await supabase
+      .from('community_groups')
+      .select('*')
+      .eq('is_hidden', false)
+      .order('created_at', { ascending: false });
     if (groupResult.error) throw new Error(mapSafeErrorMessage(groupResult.error, 'Komunitas belum dapat dimuat.'));
     groups.value = groupResult.data || [];
     if (!user) {
@@ -637,6 +641,64 @@ export function useTemuFeatures() {
     return updated as PricingProposal;
   }
 
+  async function loadDirectDealForRoom(roomId: string) {
+    if (!isSupabaseConfigured || !supabase || !roomId) return null;
+    const { data, error } = await supabase
+      .from('deals')
+      .select('id, room_id, product_id, listing_id, purchase_request_id, pencari_id, pemasok_id, qty, unit_price, shipping_cost, delivery_method, cod_point, negotiation_status, last_proposed_by, total_amount, status')
+      .eq('room_id', roomId)
+      .order('dibuat_pada', { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    if (error) throw new Error(mapSafeErrorMessage(error, 'Gagal memuat status kesepakatan pesanan.'));
+    return data as {
+      id: string;
+      room_id: string | null;
+      product_id: string | null;
+      listing_id: string | null;
+      purchase_request_id: string | null;
+      pencari_id: string;
+      pemasok_id: string;
+      qty: number;
+      unit_price: number;
+      shipping_cost: number;
+      delivery_method: 'cod' | 'kurir';
+      cod_point: string | null;
+      negotiation_status: 'proposed' | 'countered' | 'agreed' | 'completed' | 'cancelled';
+      last_proposed_by: string | null;
+      total_amount: number;
+      status: string;
+    } | null;
+  }
+
+  async function proposeOrCounterDirectDeal(payload: {
+    roomId: string;
+    qty: number;
+    unitPrice: number;
+    shippingCost: number;
+    deliveryMethod: 'cod' | 'kurir';
+    codPoint?: string;
+  }) {
+    if (!isSupabaseConfigured || !supabase) throw new Error('Layanan kesepakatan belum tersedia.');
+    const { data, error } = await supabase.rpc('propose_or_counter_direct_deal', {
+      p_room_id: payload.roomId,
+      p_qty: payload.qty,
+      p_unit_price: payload.unitPrice,
+      p_shipping_cost: payload.shippingCost,
+      p_delivery_method: payload.deliveryMethod,
+      p_cod_point: payload.deliveryMethod === 'cod' ? (payload.codPoint?.trim() || null) : null
+    });
+    if (error) throw new Error(mapSafeErrorMessage(error, 'Gagal mengajukan kesepakatan pesanan.'));
+    return data;
+  }
+
+  async function agreeDirectDeal(dealId: string) {
+    if (!isSupabaseConfigured || !supabase) throw new Error('Layanan kesepakatan belum tersedia.');
+    const { data, error } = await supabase.rpc('agree_direct_deal', { p_deal_id: dealId });
+    if (error) throw new Error(mapSafeErrorMessage(error, 'Gagal menyetujui kesepakatan pesanan.'));
+    return data;
+  }
+
   return {
     removeGroupBuyItem, leaveCommunity,
     groups, members, groupBuys, groupBuyItems, cashbookEntries, dailySalesLogs, pricingProposals,
@@ -650,6 +712,7 @@ export function useTemuFeatures() {
     openDirectRoom, loadMyDirectRooms, openCommunityRoom, openOrderNegotiationRoom, openPurchaseRequestChat,
     loadRoomMessages, sendChatMessage, pinCommunityMessage, subscribeCommunityOrderUpdates, closeRoomSubscription,
     loadDailySalesLogs, addDailySalesLog, loadPricingProposals, createPricingProposal,
-    approvePricingProposal, dismissPricingProposal
+    approvePricingProposal, dismissPricingProposal,
+    loadDirectDealForRoom, proposeOrCounterDirectDeal, agreeDirectDeal
   };
 }

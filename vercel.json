@@ -1,6 +1,17 @@
 {
   "rewrites": [
     {
+      "source": "/toko/:slug",
+      "has": [
+        {
+          "type": "header",
+          "key": "user-agent",
+          "value": ".*(Googlebot|bingbot|WhatsApp|facebookexternalhit|Twitterbot|TelegramBot|LinkedInBot|DuckDuckBot).*"
+        }
+      ],
+      "destination": "/api/store-seo?slug=:slug"
+    },
+    {
       "source": "/login",
       "destination": "/index.html"
     },

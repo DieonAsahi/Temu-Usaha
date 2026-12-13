@@ -234,6 +234,23 @@ export function useAdminPanel() {
           if (listErr) {
             throw new Error(mapSafeErrorMessage(listErr, 'Gagal menyembunyikan listing.'));
           }
+        } else if (targetType === 'komunitas' || targetType === 'community_group') {
+          const { error: cgErr } = await supabase.rpc('admin_moderate_community_group', {
+            p_group_id: payload.report.target_id,
+            p_hide: true,
+            p_reason: cleanNotes
+          });
+          if (cgErr) {
+            throw new Error(mapSafeErrorMessage(cgErr, 'Gagal menyembunyikan komunitas.'));
+          }
+        } else if (targetType === 'permintaan_beli' || targetType === 'purchase_request') {
+          const { error: prErr } = await supabase
+            .from('purchase_requests')
+            .update({ status: 'closed' })
+            .eq('id', payload.report.target_id);
+          if (prErr) {
+            throw new Error(mapSafeErrorMessage(prErr, 'Gagal menutup permintaan beli.'));
+          }
         }
       } else if (payload.action === 'tangguhkan' || payload.action === 'peringatkan') {
         const ownerId = await resolveTargetOwnerId(payload.report);

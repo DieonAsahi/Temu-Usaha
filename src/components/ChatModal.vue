@@ -18,6 +18,86 @@
         <p class="min-w-0 truncate text-sm text-ink">{{ senderName(pinnedMessage) }}: {{ pinnedMessage.message || 'Kartu kontak WhatsApp' }}</p>
       </div>
 
+      <!-- Bar Ringkas Kesepakatan Pesanan (Direct Chat) -->
+      <div
+        v-if="showDirectDealBar"
+        class="shrink-0 border-b border-[#D7E0DD] bg-[#EEF2F1] px-4 py-2.5 sm:px-5"
+      >
+        <div class="flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2 text-xs font-semibold text-[#065F46]">
+            <span>Kesepakatan Pesanan</span>
+            <span v-if="activeDeal" class="rounded-full bg-white px-2 py-0.5 text-[11px] font-semibold text-slate-700 border border-[#D7E0DD]">
+              {{ activeDeal.negotiation_status === 'agreed' ? 'Disepakati' : activeDeal.negotiation_status === 'countered' ? 'Tawar Balik' : 'Diajukan' }}
+            </span>
+          </div>
+          <button
+            type="button"
+            @click="dealExpanded = !dealExpanded"
+            class="min-h-[32px] rounded-lg border border-[#D7E0DD] bg-white px-2.5 text-[11px] font-semibold text-slate-700 hover:bg-slate-50"
+          >
+            {{ dealExpanded ? 'Tutup' : (activeDeal ? 'Lihat / Ubah' : 'Buat Kesepakatan') }}
+          </button>
+        </div>
+
+        <div v-if="dealExpanded" class="mt-2.5 space-y-2.5 rounded-xl border border-[#D7E0DD] bg-white p-3 text-xs">
+          <div class="grid grid-cols-2 gap-2 sm:grid-cols-4">
+            <label class="block font-semibold text-slate-700">
+              Qty
+              <input v-model.number="dealForm.qty" type="number" min="1" step="1" class="mt-1 min-h-[38px] w-full rounded-lg border border-[#D7E0DD] bg-[#F7FAF9] px-2.5 text-xs text-slate-900" />
+            </label>
+            <label class="block font-semibold text-slate-700">
+              Harga Satuan (Rp)
+              <input v-model.number="dealForm.unitPrice" type="number" min="0" step="100" class="mt-1 min-h-[38px] w-full rounded-lg border border-[#D7E0DD] bg-[#F7FAF9] px-2.5 text-xs text-slate-900" />
+            </label>
+            <label class="block font-semibold text-slate-700">
+              Metode
+              <select v-model="dealForm.deliveryMethod" class="mt-1 min-h-[38px] w-full rounded-lg border border-[#D7E0DD] bg-[#F7FAF9] px-2 text-xs text-slate-900">
+                <option value="cod">COD</option>
+                <option value="kurir">Kurir / Antar</option>
+              </select>
+            </label>
+            <label class="block font-semibold text-slate-700">
+              Ongkir (Rp)
+              <input v-model.number="dealForm.shippingCost" type="number" min="0" step="500" class="mt-1 min-h-[38px] w-full rounded-lg border border-[#D7E0DD] bg-[#F7FAF9] px-2.5 text-xs text-slate-900" />
+            </label>
+          </div>
+
+          <label v-if="dealForm.deliveryMethod === 'cod'" class="block font-semibold text-slate-700">
+            Titik COD
+            <input v-model.trim="dealForm.codPoint" type="text" placeholder="Contoh: Depan Pasar Baru" class="mt-1 min-h-[38px] w-full rounded-lg border border-[#D7E0DD] bg-[#F7FAF9] px-2.5 text-xs text-slate-900" />
+          </label>
+
+          <div class="flex flex-wrap items-center justify-between gap-2 border-t border-[#EEF2F1] pt-2">
+            <div>
+              <span class="text-slate-500">Total Otomatis: </span>
+              <strong class="text-sm text-[#065F46]">Rp {{ dealTotal.toLocaleString('id-ID') }}</strong>
+              <span class="block text-[10px] text-slate-500">Pembayaran &amp; serah terima disepakati di luar aplikasi.</span>
+            </div>
+            <div class="flex flex-wrap gap-2">
+              <button
+                v-if="activeDeal?.negotiation_status !== 'agreed'"
+                type="button"
+                :disabled="dealBusy"
+                @click="submitDealProposal"
+                class="min-h-[38px] rounded-lg border border-[#065F46] bg-white px-3 text-xs font-semibold text-[#065F46] hover:bg-[#ECFDF5] disabled:opacity-60"
+              >
+                Ajukan / Tawar Ongkir
+              </button>
+              <button
+                v-if="activeDeal && activeDeal.negotiation_status !== 'agreed' && activeDeal.last_proposed_by !== user.id"
+                type="button"
+                :disabled="dealBusy"
+                @click="submitAgreeDeal"
+                class="min-h-[38px] rounded-lg bg-[#065F46] px-3 text-xs font-semibold text-white hover:bg-[#044735] disabled:opacity-60"
+              >
+                Setujui &amp; Sepakati Pesanan
+              </button>
+            </div>
+          </div>
+          <p v-if="dealError" class="text-[11px] font-medium text-rose-700">{{ dealError }}</p>
+        </div>
+      </div>
+
       <div ref="messageList" class="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain bg-white px-4 py-4 sm:px-5">
         <p v-if="loadError" class="rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-800">{{ loadError }}</p>
         <p v-else-if="!chatMessages.length" class="py-8 text-center text-sm text-slate-500">Belum ada pesan. Mulai percakapan dengan sopan dan jelas.</p>
@@ -74,7 +154,8 @@
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
+import { computed, nextTick, onMounted, onUnmounted, reactive, ref, watch } from 'vue';
+import { mapSafeErrorMessage } from '../lib/safeError';
 import { ChatMessage, ChatRoom, UserProfile } from '../types';
 import { useTemuFeatures } from '../composables/useTemuFeatures';
 import { normalizeWhatsAppNumber } from '../lib/whatsapp';
@@ -91,7 +172,85 @@ const props = defineProps<{
   initialMessage?: string;
 }>();
 const emit = defineEmits<{ (event: 'close'): void }>();
-const { chatMessages, loadRoomMessages, sendChatMessage, pinCommunityMessage, closeRoomSubscription } = useTemuFeatures();
+const {
+  chatMessages,
+  loadRoomMessages,
+  sendChatMessage,
+  pinCommunityMessage,
+  closeRoomSubscription,
+  loadDirectDealForRoom,
+  proposeOrCounterDirectDeal,
+  agreeDirectDeal
+} = useTemuFeatures();
+
+const showDirectDealBar = computed(
+  () =>
+    props.room.type === 'direct' &&
+    Boolean(props.room.product_id || props.room.listing_id || props.room.purchase_request_id)
+);
+const dealExpanded = ref(false);
+const dealBusy = ref(false);
+const dealError = ref('');
+const activeDeal = ref<Awaited<ReturnType<typeof loadDirectDealForRoom>>>(null);
+const dealForm = reactive({
+  qty: 1,
+  unitPrice: 0,
+  shippingCost: 0,
+  deliveryMethod: 'cod' as 'cod' | 'kurir',
+  codPoint: ''
+});
+const dealTotal = computed(() => Math.max(0, (Number(dealForm.qty) || 0) * (Number(dealForm.unitPrice) || 0) + (Number(dealForm.shippingCost) || 0)));
+
+async function refreshDirectDeal() {
+  if (!showDirectDealBar.value) return;
+  try {
+    const deal = await loadDirectDealForRoom(props.room.id);
+    activeDeal.value = deal;
+    if (deal) {
+      dealForm.qty = Number(deal.qty) || 1;
+      dealForm.unitPrice = Number(deal.unit_price) || 0;
+      dealForm.shippingCost = Number(deal.shipping_cost) || 0;
+      dealForm.deliveryMethod = deal.delivery_method || 'cod';
+      dealForm.codPoint = deal.cod_point || '';
+    }
+  } catch (err) {
+    dealError.value = mapSafeErrorMessage(err, 'Gagal memuat kesepakatan.');
+  }
+}
+
+async function submitDealProposal() {
+  dealError.value = '';
+  dealBusy.value = true;
+  try {
+    await proposeOrCounterDirectDeal({
+      roomId: props.room.id,
+      qty: Number(dealForm.qty) || 1,
+      unitPrice: Number(dealForm.unitPrice) || 0,
+      shippingCost: Number(dealForm.shippingCost) || 0,
+      deliveryMethod: dealForm.deliveryMethod,
+      codPoint: dealForm.codPoint
+    });
+    await refreshDirectDeal();
+  } catch (err) {
+    dealError.value = mapSafeErrorMessage(err, 'Gagal mengajukan kesepakatan.');
+  } finally {
+    dealBusy.value = false;
+  }
+}
+
+async function submitAgreeDeal() {
+  if (!activeDeal.value) return;
+  dealError.value = '';
+  dealBusy.value = true;
+  try {
+    await agreeDirectDeal(activeDeal.value.id);
+    await refreshDirectDeal();
+  } catch (err) {
+    dealError.value = mapSafeErrorMessage(err, 'Gagal menyetujui kesepakatan.');
+  } finally {
+    dealBusy.value = false;
+  }
+}
 const draft = ref('');
 const error = ref('');
 const loadError = ref('');
@@ -168,6 +327,7 @@ watch(() => props.initialMessage, (message) => {
 onMounted(async () => {
   try {
     await loadRoomMessages(props.room.id);
+    await refreshDirectDeal();
   } catch (cause) {
     loadError.value = cause instanceof Error ? cause.message : 'Pesan gagal dimuat.';
   }

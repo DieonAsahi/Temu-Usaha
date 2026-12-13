@@ -183,6 +183,13 @@
           <div v-if="canEditShipping" class="mt-5 flex justify-end">
             <UiButton variant="secondary" :disabled="!shipDirty" :loading="busy === 'ship'" @click="saveShipping">Simpan Ongkir</UiButton>
           </div>
+          <div v-if="user?.id === buy.seller_id && status === 'open'" class="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-line pt-4">
+            <span class="text-xs font-medium text-ink-2">Persetujuan Penjual / Pemasok:</span>
+            <div class="flex gap-2">
+              <UiButton variant="secondary" :loading="busy === 'reject'" @click="sellerRespond(false)">Tolak Pengajuan</UiButton>
+              <UiButton :loading="busy === 'accept'" @click="sellerRespond(true)">Setujui Pengajuan</UiButton>
+            </div>
+          </div>
         </section>
 
         <!-- Room penjual -->
@@ -347,7 +354,7 @@ const emit = defineEmits<{
 
 const {
   groupBuyItems, members, setGroupBuyQuantity, removeGroupBuyItem, commitGroupBuyItem, finalizeGroupBuy,
-  updateGroupBuyShippingAndPricing, completeGroupBuyOrder, reopenGroupBuyOrder, openOrderNegotiationRoom, setPendingCashbookDraft
+  updateGroupBuyShippingAndPricing, completeGroupBuyOrder, reopenGroupBuyOrder, openOrderNegotiationRoom, setPendingCashbookDraft, respondGroupBuy
 } = useTemuFeatures();
 
 const error = ref('');
@@ -458,6 +465,7 @@ const commit = () => run('commit', () => commitGroupBuyItem(props.user, props.bu
 const lockOrder = () => run('lock', () => finalizeGroupBuy(props.user, props.buy), 'Pesanan dikunci. Lanjutkan negosiasi di Room Penjual.');
 const completeOrder = () => run('complete', () => completeGroupBuyOrder(props.user, props.buy.id), 'Pesanan ditandai Selesai.');
 const reopenOrder = () => run('reopen', () => reopenGroupBuyOrder(props.user, props.buy.id), 'Paket dibuka kembali.');
+const sellerRespond = (accept: boolean) => run(accept ? 'accept' : 'reject', () => respondGroupBuy(props.user, props.buy.id, accept), accept ? 'Pengajuan disetujui penjual.' : 'Pengajuan ditolak penjual.');
 const saveShipping = () => run('ship', () => updateGroupBuyShippingAndPricing(props.user, props.buy.id, {
   shipping_cost: Number(shipForm.shipping_cost) || 0,
   shipping_split_mode: shipForm.shipping_split_mode

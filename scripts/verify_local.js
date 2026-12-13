@@ -213,7 +213,8 @@ async function runLocalVerification() {
     '20261210_01_v24_promo_atomic_rpc_batch_recipe.sql',
     '20261213_01_p0_group_buy_integrity.sql',
     '20261213_02_p1_network_costing.sql',
-    '20261213_03_p2_storefront_apriori.sql'
+    '20261213_03_p2_storefront_apriori.sql',
+    '20261214_01_direct_chat_deal_negotiation.sql'
   ]) {
     try {
       const migrationPath = path.join(rootDir, 'supabase', 'migrations', migrationName);
@@ -2391,6 +2392,89 @@ async function runLocalVerification() {
     const rule=aggregate.find(r=>r.antecedent==='cat:Bahan Baku Usaha'&&r.consequent==='cat:Kemasan & Perlengkapan');
     must(rule&&Number(rule.pair_count)>=3&&Number(rule.support)>=.05&&Number(rule.confidence)>=.25&&Number(rule.lift)>=1,'P2: Apriori global terbentuk dari transaksi selesai tiga pembeli berbeda, support/confidence/lift valid.');
   } catch(err) { fail('P1 integration',err); } finally { await asSystem(); }
+
+  // =========================================================================
+  // 16. PENGUJIAN DIRECT CHAT DEAL & ONGKIR NEGOTIATION (MIGRASI 19)
+  // =========================================================================
+  console.log(`\n${colors.bold}${colors.cyan}=== 16. Pengujian Direct Chat Deal & Ongkir Negotiation ===${colors.reset}`);
+  try {
+    await asUser(userA);
+    const list19Res = await db.query(`
+      select id from public.listings where user_id = '${userA}' and status = 'aktif' limit 1;
+    `);
+    const list19Id = list19Res.rows[0]?.id;
+    await asUser(userB);
+
+    await asUser(userB);
+    const room19Res = await db.query(`
+      insert into public.chat_rooms (type, listing_id, participant_one_id, participant_two_id)
+      values ('direct', '${list19Id}', '${userB}', '${userA}')
+      returning id;
+    `);
+    const room19Id = room19Res.rows[0].id;
+
+    // 16A. Ajukan deal awal (qty 1, harga 165000, ongkir 20000)
+    const prop19 = await db.query(`
+      select * from public.propose_or_counter_direct_deal('${room19Id}', 1, 165000, 20000, 'cod', 'Pasar Baru');
+    `);
+    const deal19Id = prop19.rows[0].id;
+    if (prop19.rows[0].negotiation_status === 'proposed' && Number(prop19.rows[0].total_amount) === 185000) {
+      pass('Pengajuan direct deal awal berhasil dihitung (1 x 165.000 + 20.000 = 185.000).');
+    } else {
+      fail('Pengajuan direct deal awal gagal.');
+    }
+
+    // 16B. Tawar balik ongkir oleh penjual (20000 -> 15000, total = 180000)
+    await asUser(userA);
+    const counter19 = await db.query(`
+      select * from public.propose_or_counter_direct_deal('${room19Id}', 1, 165000, 15000, 'cod', 'Pasar Baru');
+    `);
+    if (counter19.rows[0].negotiation_status === 'countered' && Number(counter19.rows[0].total_amount) === 180000) {
+      pass('Tawar balik ongkir berhasil memperbarui status countered dan total = 180.000.');
+    } else {
+      fail('Tawar balik ongkir gagal.');
+    }
+
+    // 16C. Penolakkan pengaju menyetujui tawarannya sendiri
+    let selfAgreeBlocked = false;
+    try {
+      await db.query(`select * from public.agree_direct_deal('${deal19Id}');`);
+    } catch {
+      selfAgreeBlocked = true;
+    }
+    if (selfAgreeBlocked) {
+      pass('RPC agree_direct_deal menolak pengaju menyetujui penawarannya sendiri.');
+    } else {
+      fail('Pengaju tidak ditolak saat menyetujui penawarannya sendiri.');
+    }
+
+    // 16D. Penolakan non-anggota room
+    await asUser('ad000000-0000-0000-0000-000000000003');
+    let outsiderBlocked = false;
+    try {
+      await db.query(`select * from public.propose_or_counter_direct_deal('${room19Id}', 1, 15000, 0, 'kurir', null);`);
+    } catch {
+      outsiderBlocked = true;
+    }
+    if (outsiderBlocked) {
+      pass('RPC propose_or_counter_direct_deal menolak akses non-anggota room.');
+    } else {
+      fail('Non-anggota room tidak ditolak.');
+    }
+
+    // 16E. Setujui oleh pihak lawan (userB)
+    await asUser(userB);
+    const agreed19 = await db.query(`select * from public.agree_direct_deal('${deal19Id}');`);
+    if (agreed19.rows[0].negotiation_status === 'agreed' && Number(agreed19.rows[0].total_amount) === 180000) {
+      pass('Persetujuan direct deal berhasil dengan status agreed dan total = 180.000.');
+    } else {
+      fail('Persetujuan direct deal gagal mengubah status.');
+    }
+  } catch (err) {
+    fail('Error pada Pengujian 16 (Direct Chat Deal)', err);
+  } finally {
+    await asSystem();
+  }
 
   // REKAPITULASI HASIL AKHIR
   // =========================================================================
