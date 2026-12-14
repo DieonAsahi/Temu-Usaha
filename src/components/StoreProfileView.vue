@@ -184,7 +184,8 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed } from 'vue';
+import { ref, computed, watch, onBeforeUnmount } from 'vue';
+import { setStoreSeoMeta } from '../composables/useAppRouter';
 import { UserProfile, ShowcaseProduct, WasteListing } from '../types';
 import ShowcaseCard from './ShowcaseCard.vue';
 import UiButton from './ui/UiButton.vue';
@@ -203,6 +204,25 @@ const props = defineProps<{
   storeListings: WasteListing[];
   currentUserId?: string | null;
 }>();
+
+watch(
+  () => props.store,
+  (s) => {
+    if (s) {
+      setStoreSeoMeta({
+        name: s.nama_toko_profesi || s.nama_tampilan || null,
+        bio: s.bio_toko || null
+      });
+    } else {
+      setStoreSeoMeta(null);
+    }
+  },
+  { immediate: true }
+);
+
+onBeforeUnmount(() => {
+  setStoreSeoMeta(null);
+});
 
 defineEmits<{
   (e: 'back-home'): void;
