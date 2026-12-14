@@ -302,6 +302,34 @@
 
         <!-- 3. TAB PRIVASI & HAPUS AKUN (UU PDP) -->
         <div v-else-if="!onboarding" class="space-y-4">
+          <div class="p-4 bg-white border border-[#D7E0DD] rounded-2xl space-y-3">
+            <h4 class="text-xs font-semibold uppercase tracking-wider text-slate-700">Preferensi Privasi &amp; Notifikasi</h4>
+            <label class="flex cursor-pointer items-center justify-between gap-3 rounded-xl border border-[#D7E0DD] bg-[#F7FAF9] px-3 py-2.5">
+              <div>
+                <span class="block text-xs font-semibold text-slate-900">Lokasi presisi dikaburkan</span>
+                <span class="block text-[11px] text-slate-600">Geser titik koordinat otomatis hingga 1 km untuk menjaga alamat asli.</span>
+              </div>
+              <input
+                v-model="privacyPrefs.blurPreciseLocation"
+                type="checkbox"
+                @change="savePrivacyPrefs"
+                class="h-4 w-4 rounded border-slate-300 text-[#065F46] focus:ring-[#065F46]"
+              />
+            </label>
+            <label class="flex cursor-pointer items-center justify-between gap-3 rounded-xl border border-[#D7E0DD] bg-[#F7FAF9] px-3 py-2.5">
+              <div>
+                <span class="block text-xs font-semibold text-slate-900">Notifikasi email</span>
+                <span class="block text-[11px] text-slate-600">Terima ringkasan aktivitas transaksi dan komunitas lewat email.</span>
+              </div>
+              <input
+                v-model="privacyPrefs.emailNotifications"
+                type="checkbox"
+                @change="savePrivacyPrefs"
+                class="h-4 w-4 rounded border-slate-300 text-[#065F46] focus:ring-[#065F46]"
+              />
+            </label>
+          </div>
+
           <div class="p-4 bg-slate-50 border border-slate-200 rounded-2xl text-xs text-slate-700 space-y-2">
             <h4 class="font-extrabold text-slate-900 flex items-center gap-1.5 text-sm">
               Ketentuan Privasi
@@ -370,6 +398,21 @@ const activeSubTab = ref<'profil' | 'lokasi' | 'privasi'>('profil');
 const locatingSlot = ref<number | null>(null);
 const showDeleteConfirm = ref(false);
 useModalDismiss(showDeleteConfirm, () => { showDeleteConfirm.value = false; });
+
+const privacyPrefsKey = `temuusaha_privacy_prefs_${currentUser.value?.id || 'guest'}`;
+const savedPrefsRaw = typeof localStorage !== 'undefined' ? localStorage.getItem(privacyPrefsKey) : null;
+const parsedPrefs = savedPrefsRaw ? (JSON.parse(savedPrefsRaw) as { blurPreciseLocation?: boolean; emailNotifications?: boolean }) : {};
+const privacyPrefs = reactive({
+  blurPreciseLocation: parsedPrefs.blurPreciseLocation !== false,
+  emailNotifications: parsedPrefs.emailNotifications !== false
+});
+
+function savePrivacyPrefs() {
+  if (typeof localStorage !== 'undefined') {
+    localStorage.setItem(privacyPrefsKey, JSON.stringify(privacyPrefs));
+  }
+  showToast('Preferensi privasi disimpan.', 'success');
+}
 
 const profileForm = reactive({
   nama_tampilan: currentUser.value?.nama_tampilan || '',

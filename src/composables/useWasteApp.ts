@@ -501,7 +501,10 @@ export function useWasteApp() {
         const profileIndex = profiles.value.findIndex((item) => item.id === profile.id);
         if (profileIndex === -1) profiles.value.push(profile as UserProfile);
         else profiles.value[profileIndex] = profile as UserProfile;
-        if (!profile.nama_toko_profesi?.trim() || !profile.no_wa?.trim()) {
+        const onboardingDismissed =
+          typeof localStorage !== 'undefined' &&
+          localStorage.getItem(`temuusaha_onboarding_dismissed_${userId}`) === '1';
+        if (!profile.no_wa?.trim() && !onboardingDismissed) {
           isProfileModalOpen.value = true;
         }
         const { data: emailVerified, error: verificationError } = await supabase.rpc('sync_my_email_verification');
