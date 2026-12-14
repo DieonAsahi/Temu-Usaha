@@ -98,7 +98,7 @@
         </div>
       </div>
 
-      <div ref="messageList" class="min-h-[180px] flex-1 space-y-3 overflow-y-auto overscroll-contain bg-white px-4 py-4 sm:px-5">
+      <div ref="messageList" class="min-h-[140px] flex-1 space-y-3 overflow-y-auto overscroll-contain bg-white px-4 py-4 sm:px-5">
         <p v-if="loadError" class="rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-800">{{ loadError }}</p>
         <p v-else-if="!chatMessages.length" class="py-8 text-center text-sm text-slate-500">Belum ada pesan. Mulai percakapan dengan sopan dan jelas.</p>
         <article
@@ -220,13 +220,34 @@ async function refreshDirectDeal() {
 
 async function submitDealProposal() {
   dealError.value = '';
+  const qty = Number(dealForm.qty);
+  const unitPrice = Number(dealForm.unitPrice);
+  const shippingCost = Number(dealForm.shippingCost) || 0;
+
+  if (!Number.isFinite(qty) || qty < 1) {
+    dealError.value = 'Jumlah (Qty) minimal 1.';
+    return;
+  }
+  if (!Number.isFinite(unitPrice) || unitPrice <= 0) {
+    dealError.value = 'Isi harga satuan lebih dari Rp 0.';
+    return;
+  }
+  if (shippingCost < 0) {
+    dealError.value = 'Ongkir tidak boleh negatif.';
+    return;
+  }
+  if (dealForm.deliveryMethod === 'cod' && !dealForm.codPoint.trim()) {
+    dealError.value = 'Isi titik pengajuan COD terlebih dahulu.';
+    return;
+  }
+
   dealBusy.value = true;
   try {
     await proposeOrCounterDirectDeal({
       roomId: props.room.id,
-      qty: Number(dealForm.qty) || 1,
-      unitPrice: Number(dealForm.unitPrice) || 0,
-      shippingCost: Number(dealForm.shippingCost) || 0,
+      qty,
+      unitPrice,
+      shippingCost,
       deliveryMethod: dealForm.deliveryMethod,
       codPoint: dealForm.codPoint
     });
