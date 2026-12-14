@@ -317,6 +317,18 @@ export function useTemuFeatures() {
     const { data: existing, error: findError } = await query.maybeSingle();
     if (findError) throw new Error(mapSafeErrorMessage(findError, 'Ruang chat belum dapat diakses.'));
     if (existing) return existing as ChatRoom;
+    if (context.listingId || context.productId) {
+      const { data: unlinked } = await supabase.from('chat_rooms').select('*').eq('type', 'direct')
+        .eq('participant_one_id', one).eq('participant_two_id', two)
+        .is('listing_id', null).is('product_id', null).is('purchase_request_id', null)
+        .limit(1).maybeSingle();
+      if (unlinked) {
+        const { data: linked } = await supabase.from('chat_rooms')
+          .update({ listing_id: context.listingId || null, product_id: context.productId || null })
+          .eq('id', (unlinked as ChatRoom).id).select('*').single();
+        if (linked) return linked as ChatRoom;
+      }
+    }
     const { data, error } = await supabase.from('chat_rooms').insert({
       type: 'direct', participant_one_id: one, participant_two_id: two,
       listing_id: context.listingId || null, product_id: context.productId || null

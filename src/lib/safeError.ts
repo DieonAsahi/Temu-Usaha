@@ -15,6 +15,8 @@ export function mapSafeErrorMessage(error: unknown, fallback = 'Permintaan belum
   if (message.includes('jumlah pesanan harus lebih dari nol')) return 'Jumlah (Qty) minimal 1.';
   if (message.includes('harga satuan')) return 'Harga satuan tidak valid.';
   if (message.includes('ongkir')) return 'Ongkir tidak boleh negatif.';
+  if (message.includes('sumber pasokan tidak valid')) return 'Sumber pasokan pada ruang chat ini belum terhubung ke produk/listing aktif.';
+  if (message.includes('pgrst202') || message.includes('could not find the function') || message.includes('schema cache')) return 'Layanan kesepakatan sedang disinkronkan. Muat ulang halaman lalu coba lagi.';
   if (message.includes('bukan peserta ruang chat')) return 'Anda bukan peserta ruang chat ini.';
   return fallback;
 }
