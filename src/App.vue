@@ -714,7 +714,7 @@ const GroupPickupsView = defineAsyncComponent(() => import('./components/GroupPi
 const CashbookView = defineAsyncComponent(() => import('./components/CashbookView.vue'));
 const ActivityView = defineAsyncComponent(() => import('./components/ActivityView.vue'));
 const ImpactDashboardView = defineAsyncComponent(() => import('./components/ImpactDashboardView.vue'));
-const AccountView = defineAsyncComponent(() => import('./components/ProfileView.vue'));
+const AccountView = defineAsyncComponent(() => import('./components/AccountView.vue'));
 const ListingDetailModal = defineAsyncComponent(() => import('./components/ListingDetailModal.vue'));
 const QuickPostModal = defineAsyncComponent(() => import('./components/QuickPostModal.vue'));
 const TransactionConfirmModal = defineAsyncComponent(() => import('./components/TransactionConfirmModal.vue'));

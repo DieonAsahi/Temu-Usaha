@@ -1,5 +1,5 @@
 <template>
-  <div class="fixed inset-0 z-50 flex items-center justify-center bg-[#0F2A24]/40 p-3 sm:p-4" @click.self="close">
+  <div class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-3 backdrop-blur-[1px] sm:p-4" @click.self="close">
     <section class="flex max-h-[88dvh] w-full max-w-lg flex-col overflow-hidden rounded-2xl border border-[#D7E0DD] bg-white shadow-xl" role="dialog" aria-modal="true" aria-labelledby="chat-title">
       <header class="flex shrink-0 items-center justify-between border-b border-slate-200 px-4 py-3.5 sm:px-5">
         <div class="min-w-0">
@@ -13,9 +13,9 @@
         </button>
       </header>
 
-      <div v-if="room.type === 'community' && pinnedMessage" class="flex h-12 shrink-0 items-center gap-2 border-b border-line bg-mint-tint px-4 sm:px-5">
-        <span class="micro-label shrink-0 text-brand">Disematkan</span>
-        <p class="min-w-0 truncate text-sm text-ink">{{ senderName(pinnedMessage) }}: {{ pinnedMessage.message || 'Kartu kontak WhatsApp' }}</p>
+      <div v-if="room.type === 'community' && pinnedMessage" class="shrink-0 border-b border-emerald-200 bg-emerald-50 px-4 py-2.5 sm:px-5">
+        <p class="text-[10px] font-bold uppercase tracking-wide text-emerald-900">Pesan disematkan</p>
+        <p class="mt-0.5 truncate text-xs text-slate-800">{{ senderName(pinnedMessage) }}: {{ pinnedMessage.message || 'Kartu kontak WhatsApp' }}</p>
       </div>
 
       <!-- Bar Ringkas Kesepakatan Pesanan (Direct Chat) -->
@@ -64,7 +64,7 @@
 
           <label v-if="dealForm.deliveryMethod === 'cod'" class="block font-semibold text-slate-700">
             Titik COD
-            <input v-model.trim="dealForm.codPoint" type="text" placeholder="Contoh: Depan Pasar Baru" class="mt-1 min-h-[38px] w-full rounded-lg border border-[#D7E0DD] bg-[#F7FAF9] px-2.5 text-xs text-slate-900" />
+            <input v-model.trim="dealForm.codPoint" type="text" placeholder="Contoh: Depan Pasar Baru" class="mt-1 min-h-[40px] w-full rounded-lg border border-[#D7E0DD] bg-[#F7FAF9] px-2.5 text-xs text-slate-900" />
           </label>
 
           <div class="flex flex-wrap items-center justify-between gap-2 border-t border-[#EEF2F1] pt-2">
@@ -98,21 +98,21 @@
         </div>
       </div>
 
-      <div ref="messageList" class="min-h-[140px] flex-1 space-y-3 overflow-y-auto overscroll-contain bg-white px-4 py-4 sm:px-5">
+      <div ref="messageList" class="min-h-[140px] flex-1 space-y-3 overflow-y-auto overscroll-contain bg-slate-50 px-4 py-4 sm:px-5">
         <p v-if="loadError" class="rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-800">{{ loadError }}</p>
         <p v-else-if="!chatMessages.length" class="py-8 text-center text-sm text-slate-500">Belum ada pesan. Mulai percakapan dengan sopan dan jelas.</p>
         <article
           v-for="item in chatMessages"
           :key="item.id"
-          :class="['max-w-[72%] rounded-2xl p-3 text-sm', item.sender_id === user.id ? 'ml-auto bg-mint-tint' : 'border border-line bg-white']"
+          :class="['max-w-[88%] rounded-2xl border p-3 text-sm', item.sender_id === user.id ? 'ml-auto border-emerald-200 bg-emerald-50' : 'border-slate-200 bg-white']"
         >
           <div class="mb-1 flex items-center justify-between gap-2">
-            <span class="min-w-0 truncate text-xs font-semibold text-slate-500">{{ senderName(item) }}</span>
+            <span class="min-w-0 truncate text-[10px] font-semibold text-slate-500">{{ senderName(item) }}</span>
             <button
               v-if="room.type === 'community' && canPin"
               type="button"
               @click="togglePin(item)"
-              class="shrink-0 text-xs font-bold text-emerald-800 underline underline-offset-2"
+              class="shrink-0 text-[10px] font-bold text-emerald-800 underline underline-offset-2"
             >
               {{ item.is_pinned ? 'Lepas Sematan' : 'Sematkan' }}
             </button>
@@ -124,7 +124,7 @@
               Lanjutkan koordinasi di WhatsApp
             </a>
           </div>
-          <time class="mt-1 block text-right text-xs text-slate-600">{{ formatTime(item.created_at) }}</time>
+          <time class="mt-1 block text-right text-[10px] text-slate-600">{{ formatTime(item.created_at) }}</time>
         </article>
       </div>
 
@@ -142,12 +142,11 @@
           >
             Bagikan Nomor WhatsApp Saya
           </button>
-          <button type="submit" :disabled="!draft.trim() || isSending" class="min-h-[44px] rounded-xl bg-[#065F46] px-5 text-sm font-bold text-white hover:bg-[#044E3B] disabled:opacity-50 sm:ml-auto">
+          <button type="submit" :disabled="!draft.trim() || isSending" class="min-h-[44px] rounded-xl bg-[#065F46] px-5 text-sm font-bold text-white hover:bg-[#064E3B] disabled:opacity-50 sm:ml-auto">
             {{ isSending ? 'Mengirim...' : 'Kirim Pesan' }}
           </button>
         </div>
-        <p v-if="isSeller && !user.no_wa" class="text-xs text-slate-500">Tambahkan nomor WhatsApp di pengaturan akun sebelum membagikannya.</p>
-        <p class="text-xs text-ink-3">Chat hanya teks. Tanpa foto, voice note, atau lampiran.</p>
+        <p v-if="isSeller && !user.no_wa" class="text-[11px] text-slate-500">Tambahkan nomor WhatsApp di pengaturan akun sebelum membagikannya.</p>
       </form>
     </section>
   </div>

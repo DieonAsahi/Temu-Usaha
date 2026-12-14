@@ -214,8 +214,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, watch, onBeforeUnmount } from 'vue';
-import { setStoreSeoMeta } from '../composables/useAppRouter';
+import { ref, computed } from 'vue';
 import { safeThemeColor, contrastTextColor, safeBannerUrl, hasPromo } from '../lib/storefront';
 import { normalizeWhatsAppNumber } from '../lib/whatsapp';
 import { UserProfile, ShowcaseProduct, WasteListing, UnifiedCatalogCategory } from '../types';
@@ -224,6 +223,8 @@ import ShowcaseCard from './ShowcaseCard.vue';
 import ListingCard from './ListingCard.vue';
 import { createQrMatrix } from '../lib/qrCode';
 import { showToast } from '../composables/useToast';
+import { onBeforeUnmount, watch } from 'vue';
+import { setStoreSeoMeta } from '../composables/useAppRouter';
 import { useModalDismiss } from '../composables/useModalDismiss';
 
 const props = defineProps<{
