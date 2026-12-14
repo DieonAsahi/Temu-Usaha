@@ -1,5 +1,5 @@
 <template>
-  <div class="space-y-6 pb-16">
+  <div class="space-y-6 pt-20 pb-16 sm:pt-24">
     <!-- Tombol Kembali & Bagikan -->
     <div class="flex flex-wrap items-center justify-between gap-2">
       <button

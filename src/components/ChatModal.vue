@@ -35,30 +35,30 @@
             @click="dealExpanded = !dealExpanded"
             class="min-h-[32px] rounded-lg border border-[#D7E0DD] bg-white px-2.5 text-[11px] font-semibold text-slate-700 hover:bg-slate-50"
           >
-            {{ dealExpanded ? 'Tutup' : (activeDeal ? 'Lihat / Ubah' : 'Buat Kesepakatan') }}
+            {{ dealExpanded ? 'Tutup' : 'Atur Kesepakatan' }}
           </button>
         </div>
 
-        <div v-if="dealExpanded" class="mt-2.5 space-y-2.5 rounded-xl border border-[#D7E0DD] bg-white p-3 text-xs">
-          <div class="grid grid-cols-2 gap-2 sm:grid-cols-4">
+        <div v-if="dealExpanded" class="mt-2.5 max-h-[38vh] space-y-2.5 overflow-y-auto rounded-xl border border-[#D7E0DD] bg-white p-3 text-xs">
+          <div class="grid grid-cols-2 items-end gap-2.5 sm:grid-cols-4">
             <label class="block font-semibold text-slate-700">
-              Qty
-              <input v-model.number="dealForm.qty" type="number" min="1" step="1" class="mt-1 min-h-[38px] w-full rounded-lg border border-[#D7E0DD] bg-[#F7FAF9] px-2.5 text-xs text-slate-900" />
+              <span class="whitespace-nowrap">Qty</span>
+              <input v-model.number="dealForm.qty" type="number" min="1" step="1" class="mt-1 min-h-[40px] w-full rounded-lg border border-[#D7E0DD] bg-[#F7FAF9] px-2.5 text-xs text-slate-900" />
             </label>
             <label class="block font-semibold text-slate-700">
-              Harga Satuan (Rp)
-              <input v-model.number="dealForm.unitPrice" type="number" min="0" step="100" class="mt-1 min-h-[38px] w-full rounded-lg border border-[#D7E0DD] bg-[#F7FAF9] px-2.5 text-xs text-slate-900" />
+              <span class="whitespace-nowrap">Harga (Rp)</span>
+              <input v-model.number="dealForm.unitPrice" type="number" min="0" step="100" class="mt-1 min-h-[40px] w-full rounded-lg border border-[#D7E0DD] bg-[#F7FAF9] px-2.5 text-xs text-slate-900" />
             </label>
             <label class="block font-semibold text-slate-700">
-              Metode
-              <select v-model="dealForm.deliveryMethod" class="mt-1 min-h-[38px] w-full rounded-lg border border-[#D7E0DD] bg-[#F7FAF9] px-2 text-xs text-slate-900">
+              <span class="whitespace-nowrap">Metode</span>
+              <select v-model="dealForm.deliveryMethod" class="mt-1 min-h-[40px] w-full rounded-lg border border-[#D7E0DD] bg-[#F7FAF9] px-2 text-xs text-slate-900">
                 <option value="cod">COD</option>
                 <option value="kurir">Kurir / Antar</option>
               </select>
             </label>
             <label class="block font-semibold text-slate-700">
-              Ongkir (Rp)
-              <input v-model.number="dealForm.shippingCost" type="number" min="0" step="500" class="mt-1 min-h-[38px] w-full rounded-lg border border-[#D7E0DD] bg-[#F7FAF9] px-2.5 text-xs text-slate-900" />
+              <span class="whitespace-nowrap">Ongkir (Rp)</span>
+              <input v-model.number="dealForm.shippingCost" type="number" min="0" step="500" class="mt-1 min-h-[40px] w-full rounded-lg border border-[#D7E0DD] bg-[#F7FAF9] px-2.5 text-xs text-slate-900" />
             </label>
           </div>
 
@@ -98,7 +98,7 @@
         </div>
       </div>
 
-      <div ref="messageList" class="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain bg-white px-4 py-4 sm:px-5">
+      <div ref="messageList" class="min-h-[180px] flex-1 space-y-3 overflow-y-auto overscroll-contain bg-white px-4 py-4 sm:px-5">
         <p v-if="loadError" class="rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-800">{{ loadError }}</p>
         <p v-else-if="!chatMessages.length" class="py-8 text-center text-sm text-slate-500">Belum ada pesan. Mulai percakapan dengan sopan dan jelas.</p>
         <article
