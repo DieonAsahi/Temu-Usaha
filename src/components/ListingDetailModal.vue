@@ -1,5 +1,5 @@
 <template>
-  <div class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-3 backdrop-blur-[1px] sm:p-4" @click.self="emit('close')">
+  <div class="fixed inset-0 z-50 flex items-center justify-center bg-[#0F2A24]/40 p-3 sm:p-4" @click.self="emit('close')">
     <div
       class="flex max-h-[88dvh] w-full max-w-lg flex-col overflow-hidden rounded-2xl border border-[#D7E0DD] bg-white shadow-xl"
     >
@@ -78,7 +78,7 @@
               v-else
               class="text-xs font-extrabold px-3 py-1 rounded-full bg-brand-100 text-brand-900"
             >
-              Rp {{ (listing.nominal_harga || 0).toLocaleString('id-ID') }} / {{ listing.satuan }}
+              Rp{{ (listing.nominal_harga || 0).toLocaleString('id-ID') }} / {{ listing.satuan }}
             </span>
 
             <span class="text-xs font-bold text-slate-500">
@@ -106,11 +106,11 @@
         <!-- Rincian Pengambilan & Satuan -->
         <div class="grid grid-cols-2 gap-2 text-xs">
           <div class="p-3 bg-slate-50 rounded-xl border border-slate-200">
-            <div class="text-slate-400 font-bold uppercase text-[10px]">Metode Ambil</div>
+            <div class="text-slate-400 font-bold uppercase text-xs">Metode Ambil</div>
             <div class="font-extrabold text-slate-800 mt-0.5">Pencari Ambil Sendiri</div>
           </div>
           <div class="p-3 bg-slate-50 rounded-xl border border-slate-200">
-            <div class="text-slate-400 font-bold uppercase text-[10px]">Estimasi Berat</div>
+            <div class="text-slate-400 font-bold uppercase text-xs">Estimasi Berat</div>
             <div class="font-extrabold text-slate-800 mt-0.5">
               {{ listing.berat_per_satuan_kg ? `~${listing.berat_per_satuan_kg} kg/${listing.satuan}` : 'Sesuai kesepakatan' }}
             </div>
@@ -188,7 +188,7 @@
               <span class="text-xs font-bold text-slate-600">{{ listing.satuan }}</span>
             </div>
           </div>
-          <p class="text-[11px] text-slate-600 leading-relaxed">
+          <p class="text-xs text-slate-600 leading-relaxed">
             Menekan tombol <strong>Hubungi Pemasok</strong> akan membuka ruang chat di TemuUsaha untuk menyepakati detail pesanan, harga, dan jadwal penjemputan.
           </p>
         </div>
@@ -206,7 +206,7 @@
           <!-- Tanya jawab melalui chat sebelum koordinasi lanjutan -->
           <button
             @click="$emit('contact-chat', { listing, quantity: requestedQty })"
-            class="w-full min-h-[44px] py-3 px-4 bg-[#065F46] hover:bg-[#064E3B] text-white font-bold text-xs sm:text-sm rounded-xl transition flex items-center justify-center gap-2"
+            class="w-full min-h-[44px] py-3 px-4 bg-[#065F46] hover:bg-[#044E3B] text-white font-bold text-xs sm:text-sm rounded-xl transition flex items-center justify-center gap-2"
           >
             <span>Hubungi Pemasok</span>
             <span>({{ requestedQty }} {{ listing.satuan }})</span>
@@ -214,12 +214,12 @@
 
           <!-- Tombol Laporkan Postingan -->
           <div class="flex flex-wrap justify-between items-center gap-2 pt-2">
-            <span class="text-[11px] text-slate-600">
+            <span class="text-xs text-slate-600">
               Menemukan Bahan Kimia Berbahaya / Medis atau pelanggaran?
             </span>
             <button
               @click="$emit('open-report', listing)"
-              class="min-h-[44px] px-2 text-xs text-[#B91C1C] hover:underline font-bold flex items-center gap-1"
+              class="min-h-[44px] px-2 text-xs text-[#B42318] hover:underline font-bold flex items-center gap-1"
             >
               <span>Laporkan Postingan</span>
             </button>

@@ -8,7 +8,7 @@
     <!-- Baris 1: Label & Tombol Lokasi Saya -->
     <div class="space-y-1">
       <div class="flex items-center justify-between gap-2">
-        <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-600">
+        <span class="text-xs font-semibold uppercase tracking-wider text-slate-600">
           Jangkauan Pencarian
         </span>
         <button
@@ -82,7 +82,7 @@
           placeholder="Contoh: 150, 500"
           @keyup.enter="applyRadiusInput"
           @change="applyRadiusInput"
-          class="min-h-[44px] min-w-0 flex-1 rounded-xl border border-[#D7E0DD] bg-[#F7FAF9] px-3 text-sm text-slate-900 outline-none focus:ring-2 focus:ring-[#065F46] focus:bg-white"
+          class="min-h-[44px] min-w-0 flex-1 rounded-xl border border-[#D7E0DD] bg-white px-3 text-sm text-slate-900 outline-none focus:ring-2 focus:ring-[#065F46] focus:bg-white"
         />
         <button
           type="button"
@@ -92,11 +92,11 @@
           Terapkan
         </button>
       </div>
-      <p v-if="validationMessage" class="text-xs font-semibold text-[#B91C1C]" role="alert">{{ validationMessage }}</p>
+      <p v-if="validationMessage" class="text-xs font-semibold text-[#B42318]" role="alert">{{ validationMessage }}</p>
     </div>
 
     <!-- Info Privasi Jarak -->
-    <div class="p-2.5 bg-[#F7FAF9] border border-[#D7E0DD] rounded-xl text-[11px] text-slate-600">
+    <div class="p-2.5 bg-[#F7FAF9] border border-[#D7E0DD] rounded-xl text-xs text-slate-600">
       Jarak hanya perkiraan. Alamat tepat Anda tidak ditampilkan di katalog.
     </div>
     </div>

@@ -1,5 +1,5 @@
 <template>
-  <div class="space-y-6 pb-16">
+  <div class="space-y-6 pt-20 pb-16 sm:pt-24">
     <!-- Tombol Kembali & Bagikan -->
     <div class="flex flex-wrap items-center justify-between gap-2">
       <button
@@ -214,7 +214,8 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed } from 'vue';
+import { ref, computed, watch, onBeforeUnmount } from 'vue';
+import { setStoreSeoMeta } from '../composables/useAppRouter';
 import { safeThemeColor, contrastTextColor, safeBannerUrl, hasPromo } from '../lib/storefront';
 import { normalizeWhatsAppNumber } from '../lib/whatsapp';
 import { UserProfile, ShowcaseProduct, WasteListing, UnifiedCatalogCategory } from '../types';
@@ -223,8 +224,6 @@ import ShowcaseCard from './ShowcaseCard.vue';
 import ListingCard from './ListingCard.vue';
 import { createQrMatrix } from '../lib/qrCode';
 import { showToast } from '../composables/useToast';
-import { onBeforeUnmount, watch } from 'vue';
-import { setStoreSeoMeta } from '../composables/useAppRouter';
 import { useModalDismiss } from '../composables/useModalDismiss';
 
 const props = defineProps<{

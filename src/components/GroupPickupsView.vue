@@ -17,7 +17,7 @@
           <button
             type="button"
             @click="openNewKloterModal"
-            class="bg-[#065F46] hover:bg-[#064E3B] text-white font-bold text-xs sm:text-sm px-4 py-2.5 rounded-xl min-h-[44px] transition"
+            class="bg-[#065F46] hover:bg-[#044E3B] text-white font-bold text-xs sm:text-sm px-4 py-2.5 rounded-xl min-h-[44px] transition"
           >
             <span>Buka Kloter Patungan Baru</span>
           </button>
@@ -82,7 +82,7 @@
     <!-- MODAL GABUNG KLOTER -->
     <div
       v-if="activeJoinPickup"
-      class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto"
+      class="fixed inset-0 z-50 bg-[#0F2A24]/40 flex items-center justify-center p-4 overflow-y-auto"
       @click.self="activeJoinPickup = null"
     >
       <div class="bg-white rounded-3xl max-w-md w-full p-5 sm:p-6 shadow-xl space-y-4">
@@ -109,7 +109,7 @@
             Sisa Kuota Tersedia: {{ Math.max(0, activeJoinPickup.target_volume - activeJoinPickup.volume_terkumpul) }} {{ activeJoinPickup.satuan }}
           </p>
           <p class="text-amber-800 font-bold">
-            Estimasi Biaya Patungan: Rp {{ (activeJoinPickup.estimasi_patungan_per_orang || 0).toLocaleString('id-ID') }}
+            Estimasi Biaya Patungan: Rp{{ (activeJoinPickup.estimasi_patungan_per_orang || 0).toLocaleString('id-ID') }}
           </p>
         </div>
 
@@ -154,7 +154,7 @@
             </button>
             <button
               type="submit"
-              class="px-5 py-2.5 rounded-xl bg-[#065F46] hover:bg-[#064E3B] text-white text-xs font-bold min-h-[44px]"
+              class="px-5 py-2.5 rounded-xl bg-[#065F46] hover:bg-[#044E3B] text-white text-xs font-bold min-h-[44px]"
             >
               Konfirmasi Bergabung
             </button>
@@ -166,7 +166,7 @@
     <!-- MODAL BUKA KLOTER BARU -->
     <div
       v-if="isNewKloterModalOpen"
-      class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto"
+      class="fixed inset-0 z-50 bg-[#0F2A24]/40 flex items-center justify-center p-4 overflow-y-auto"
       @click.self="isNewKloterModalOpen = false"
     >
       <div class="bg-white rounded-3xl max-w-lg w-full p-5 sm:p-6 shadow-xl space-y-4 my-8">

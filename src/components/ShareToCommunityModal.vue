@@ -1,5 +1,5 @@
 <template>
-  <div class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-3 backdrop-blur-[1px] sm:p-4" @click.self="$emit('close')">
+  <div class="fixed inset-0 z-50 flex items-center justify-center bg-[#0F2A24]/40 p-3 sm:p-4" @click.self="$emit('close')">
     <section class="flex max-h-[88dvh] w-full max-w-lg flex-col overflow-hidden rounded-2xl border border-[#D7E0DD] bg-white shadow-xl" role="dialog" aria-modal="true" aria-labelledby="share-community-title">
       <header class="flex shrink-0 items-start justify-between gap-3 border-b border-slate-200 px-4 py-3.5 sm:px-5">
         <div class="min-w-0">
@@ -18,7 +18,7 @@
       <div class="rounded-xl border border-slate-200 bg-slate-50 p-3">
         <strong class="block truncate text-sm text-slate-900">{{ source.title }}</strong>
         <p class="mt-1 text-xs text-slate-600">
-          Rp {{ money(source.price) }} / {{ source.unit }} · Stok {{ amount(source.stock) }} {{ source.unit }}
+          Rp{{ money(source.price) }} / {{ source.unit }} · Stok {{ amount(source.stock) }} {{ source.unit }}
         </p>
       </div>
 
@@ -39,7 +39,7 @@
       </div>
       <footer v-if="!isLoading && !error" class="flex shrink-0 flex-col-reverse gap-2 border-t border-slate-200 bg-slate-50/70 px-4 py-3 sm:flex-row sm:justify-end sm:px-5">
         <button type="button" @click="$emit('close')" class="min-h-11 whitespace-nowrap rounded-xl border border-slate-300 bg-white px-4 text-sm font-semibold text-slate-700 hover:bg-slate-50">Batal</button>
-        <button type="submit" :disabled="!eligibleGroups.length || source.stock <= 0 || isSaving" class="min-h-11 whitespace-nowrap rounded-xl bg-[#065F46] px-4 text-sm font-bold text-white hover:bg-[#064E3B] disabled:cursor-not-allowed disabled:opacity-50">{{ isSaving ? 'Membagikan...' : 'Buat Rencana Pembelian' }}</button>
+        <button type="submit" :disabled="!eligibleGroups.length || source.stock <= 0 || isSaving" class="min-h-11 whitespace-nowrap rounded-xl bg-[#065F46] px-4 text-sm font-bold text-white hover:bg-[#044E3B] disabled:cursor-not-allowed disabled:opacity-50">{{ isSaving ? 'Membagikan...' : 'Buat Rencana Pembelian' }}</button>
       </footer>
       </form>
     </section>
