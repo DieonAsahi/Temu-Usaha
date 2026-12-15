@@ -4,8 +4,8 @@
   <!-- LANGKAH 1-2: Verifikasi email dan Lengkapi Profil, kartu tengah dengan stepper -->
   <main v-if="onboardingStep" class="flex min-h-screen w-full flex-1 flex-col bg-canvas">
     <header class="mx-auto flex w-full max-w-[1440px] items-center justify-between px-6 py-6 sm:px-[60px]">
-      <button type="button" aria-label="TemuUsaha, ke beranda" @click="$emit('navigate', '/')">
-        <img src="/Logo TemuUsaha.png" alt="TemuUsaha" class="h-12 w-auto origin-left scale-125 object-contain sm:h-14" />
+      <button type="button" class="min-w-[160px] overflow-visible sm:min-w-[190px]" aria-label="TemuUsaha, ke beranda" @click="$emit('navigate', '/')">
+        <img src="/Logo TemuUsaha.png" alt="TemuUsaha" class="-my-3 h-16 w-auto object-contain sm:-my-4 sm:h-20" />
       </button>
       <button type="button" class="inline-flex items-center gap-2 text-sm text-ink-2 hover:text-ink" @click="leaveOnboarding">
         <UiIcon name="log-out" :size="20" />

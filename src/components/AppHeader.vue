@@ -3,8 +3,8 @@
   <header class="sticky top-2 z-40 w-full px-3 pt-2 sm:px-6 lg:top-4 lg:pt-4">
     <div class="mx-auto flex h-16 w-full max-w-content min-w-0 items-center justify-between gap-2 rounded-full border border-line bg-white pl-3 pr-2 sm:pl-5">
       <!-- Logo -->
-      <button type="button" class="flex shrink-0 items-center gap-2.5" aria-label="TemuUsaha, ke beranda" @click="$emit('navigate-home')">
-        <img src="/Logo TemuUsaha.png" alt="TemuUsaha" class="h-12 w-auto origin-left scale-125 object-contain sm:h-14" />
+      <button type="button" class="flex min-w-[160px] shrink-0 items-center gap-2.5 overflow-visible sm:min-w-[190px]" aria-label="TemuUsaha, ke beranda" @click="$emit('navigate-home')">
+        <img src="/Logo TemuUsaha.png" alt="TemuUsaha" class="-my-3 h-16 w-auto object-contain sm:-my-4 sm:h-20" />
         <span v-if="variant === 'admin'" class="rounded-full bg-mint-tint px-2.5 py-0.5 text-xs font-medium text-brand">Admin</span>
       </button>
 
