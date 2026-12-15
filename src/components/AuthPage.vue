@@ -64,21 +64,29 @@
               autocomplete="one-time-code"
               maxlength="1"
               :aria-label="`Digit ${index + 1}`"
-              :aria-invalid="Boolean(authError)"
+              :aria-invalid="Boolean(authError || fieldErrors.otpCode)"
               :class="[
                 'h-14 w-12 rounded-control border bg-white text-center text-2xl font-semibold text-ink focus:outline-none focus:ring-2',
-                authError ? 'border-danger focus:ring-danger' : 'border-line focus:border-teal focus:ring-teal'
+                authError || fieldErrors.otpCode ? 'border-danger focus:ring-danger' : 'border-line focus:border-teal focus:ring-teal'
               ]"
-              @input="onOtpInput($event, index)"
+              @input="clearFieldError('otpCode'); onOtpInput($event, index)"
               @keydown.backspace="onOtpBackspace($event, index)"
               @paste.prevent="onOtpPaste"
             />
           </div>
 
-          <p v-if="authError" role="alert" class="mt-4 flex items-center gap-1.5 text-sm text-danger">
+          <p v-if="fieldErrors.otpCode" role="alert" class="mt-3 text-xs text-[#DC2626]">{{ fieldErrors.otpCode }}</p>
+          <p v-else-if="authError" role="alert" class="mt-4 flex items-center gap-1.5 text-sm text-danger">
             <UiIcon name="alert-circle" :size="16" />{{ authError }}
           </p>
           <p v-else-if="authInfo" class="mt-4 text-sm text-brand">{{ authInfo }}</p>
+
+          <p v-if="otpExpirySeconds > 0" class="mt-4 text-xs text-ink-2">
+            Kode OTP berlaku selama 60 menit (sisa waktu <span class="font-semibold tabular-nums text-ink">{{ formattedOtpExpiry }}</span>)
+          </p>
+          <p v-else role="alert" class="mt-4 text-xs font-medium text-[#DC2626]">
+            Masa berlaku kode OTP (60 menit) telah habis. Silakan kirim ulang kode baru.
+          </p>
 
           <p class="mt-3 text-sm text-ink-2">
             Belum menerima kode?
@@ -92,7 +100,7 @@
             </button>
           </p>
 
-          <UiButton type="submit" block class="mt-6" :loading="isSubmitting">{{ isSubmitting ? 'Memverifikasi...' : 'Verifikasi' }}</UiButton>
+          <UiButton type="submit" block class="mt-6" :loading="isSubmitting" :disabled="otpExpirySeconds <= 0">{{ isSubmitting ? 'Memverifikasi...' : 'Verifikasi' }}</UiButton>
         </form>
 
         <!-- Lengkapi profil usaha -->
@@ -101,10 +109,10 @@
           <p class="mt-2 text-sm text-ink-2">Bantu anggota komunitas mengenalmu. Kamu bisa melewati langkah ini dan melengkapinya nanti.</p>
 
           <div class="mt-6 space-y-6">
-            <UiField label="Nama Usaha" for-id="onb-store" helper="Dipakai sebagai nama Toko Saya. Bisa diubah kapan saja.">
+            <UiField label="Nama Usaha" for-id="onb-store" helper="Dipakai sebagai nama Toko Saya. Bisa diubah kapan saja." :error="fieldErrors.storeName">
               <div class="relative">
-                <UiIcon name="store" :size="20" class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink-3" />
-                <input id="onb-store" v-model.trim="onboardingForm.storeName" type="text" placeholder="Contoh: Kopi Bu Sari" :class="[inputClass, 'pl-10']" />
+                <UiIcon name="store" :size="20" :class="['pointer-events-none absolute left-3 top-1/2 -translate-y-1/2', fieldErrors.storeName ? 'text-[#DC2626]' : 'text-ink-3']" />
+                <input id="onb-store" v-model.trim="onboardingForm.storeName" type="text" placeholder="Contoh: Kopi Bu Sari" :aria-invalid="Boolean(fieldErrors.storeName)" :class="[inputClass, 'pl-10', fieldErrors.storeName ? inputErrorClass : '']" @input="clearFieldError('storeName')" />
               </div>
             </UiField>
             <UiField label="Area / Kota" for-id="onb-area" helper="Lokasi tepatmu dikaburkan dan tidak ditampilkan ke publik.">
@@ -123,7 +131,8 @@
             </UiField>
           </div>
 
-          <p v-if="authError" role="alert" class="mt-4 flex items-center gap-1.5 text-sm text-danger">
+          <p v-if="fieldErrors.otpCode" role="alert" class="mt-3 text-xs text-[#DC2626]">{{ fieldErrors.otpCode }}</p>
+          <p v-else-if="authError" role="alert" class="mt-4 flex items-center gap-1.5 text-sm text-danger">
             <UiIcon name="alert-circle" :size="16" />{{ authError }}
           </p>
 
@@ -246,22 +255,24 @@
         <!-- FORM MASUK -->
         <div v-if="mode === 'login'" class="mt-6">
           <form novalidate class="space-y-6" @submit.prevent="submitLogin">
-            <UiField label="Email" for-id="login-email" required>
+            <UiField label="Email" for-id="login-email" required :error="fieldErrors.loginEmail">
               <div class="relative">
-                <UiIcon name="mail" :size="20" class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink-3" />
-                <input id="login-email" v-model.trim="loginForm.identifier" type="email" autocomplete="email" placeholder="nama@gmail.com" :class="[inputClass, 'pl-10']" />
+                <UiIcon name="mail" :size="20" :class="['pointer-events-none absolute left-3 top-1/2 -translate-y-1/2', fieldErrors.loginEmail ? 'text-[#DC2626]' : 'text-ink-3']" />
+                <input id="login-email" v-model.trim="loginForm.identifier" type="email" autocomplete="email" placeholder="nama@gmail.com" :aria-invalid="Boolean(fieldErrors.loginEmail)" :class="[inputClass, 'pl-10', fieldErrors.loginEmail ? inputErrorClass : '']" @input="clearFieldError('loginEmail')" />
               </div>
             </UiField>
-            <UiField label="Password" for-id="login-password" required>
+            <UiField label="Password" for-id="login-password" required :error="fieldErrors.loginPassword">
               <div class="relative">
-                <UiIcon name="lock" :size="20" class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink-3" />
+                <UiIcon name="lock" :size="20" :class="['pointer-events-none absolute left-3 top-1/2 -translate-y-1/2', fieldErrors.loginPassword ? 'text-[#DC2626]' : 'text-ink-3']" />
                 <input
                   id="login-password"
                   v-model="loginForm.password"
                   :type="showPassword ? 'text' : 'password'"
                   autocomplete="current-password"
                   placeholder="Minimal 6 karakter"
-                  :class="[inputClass, 'pl-10 pr-11']"
+                  :aria-invalid="Boolean(fieldErrors.loginPassword)"
+                  :class="[inputClass, 'pl-10 pr-11', fieldErrors.loginPassword ? inputErrorClass : '']"
+                  @input="clearFieldError('loginPassword')"
                 />
                 <button type="button" class="absolute right-1 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-control text-ink-3 hover:text-ink" :aria-label="showPassword ? 'Sembunyikan password' : 'Tampilkan password'" @click="showPassword = !showPassword">
                   <UiIcon :name="showPassword ? 'eye-off' : 'eye'" :size="20" />
@@ -286,34 +297,36 @@
 
         <!-- FORM DAFTAR -->
         <form v-else novalidate class="mt-6 space-y-6" @submit.prevent="submitRegister">
-          <UiField label="Nama" for-id="reg-name" required>
+          <UiField label="Nama" for-id="reg-name" required :error="fieldErrors.regName">
             <div class="relative">
-              <UiIcon name="user" :size="20" class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink-3" />
-              <input id="reg-name" v-model.trim="registerForm.nama" type="text" autocomplete="name" placeholder="Nama lengkap" :class="[inputClass, 'pl-10']" />
+              <UiIcon name="user" :size="20" :class="['pointer-events-none absolute left-3 top-1/2 -translate-y-1/2', fieldErrors.regName ? 'text-[#DC2626]' : 'text-ink-3']" />
+              <input id="reg-name" v-model.trim="registerForm.nama" type="text" autocomplete="name" placeholder="Nama lengkap" :aria-invalid="Boolean(fieldErrors.regName)" :class="[inputClass, 'pl-10', fieldErrors.regName ? inputErrorClass : '']" @input="clearFieldError('regName')" />
             </div>
           </UiField>
-          <UiField label="Nama Toko" for-id="reg-username" required>
+          <UiField label="Nama Toko" for-id="reg-username" required :error="fieldErrors.regUsername">
             <div class="relative">
-              <UiIcon name="at-sign" :size="20" class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink-3" />
-              <input id="reg-username" v-model.trim="registerForm.username" type="text" autocomplete="username" placeholder="kopi_busari" :class="[inputClass, 'pl-10']" />
+              <UiIcon name="at-sign" :size="20" :class="['pointer-events-none absolute left-3 top-1/2 -translate-y-1/2', fieldErrors.regUsername ? 'text-[#DC2626]' : 'text-ink-3']" />
+              <input id="reg-username" v-model.trim="registerForm.username" type="text" autocomplete="username" placeholder="kopi_busari" :aria-invalid="Boolean(fieldErrors.regUsername)" :class="[inputClass, 'pl-10', fieldErrors.regUsername ? inputErrorClass : '']" @input="clearFieldError('regUsername')" />
             </div>
           </UiField>
-          <UiField label="Email" for-id="reg-email" required>
+          <UiField label="Email" for-id="reg-email" required :error="fieldErrors.regEmail">
             <div class="relative">
-              <UiIcon name="mail" :size="20" class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink-3" />
-              <input id="reg-email" v-model.trim="registerForm.email" type="email" autocomplete="email" placeholder="nama@gmail.com" :class="[inputClass, 'pl-10']" />
+              <UiIcon name="mail" :size="20" :class="['pointer-events-none absolute left-3 top-1/2 -translate-y-1/2', fieldErrors.regEmail ? 'text-[#DC2626]' : 'text-ink-3']" />
+              <input id="reg-email" v-model.trim="registerForm.email" type="email" autocomplete="email" placeholder="nama@gmail.com" :aria-invalid="Boolean(fieldErrors.regEmail)" :class="[inputClass, 'pl-10', fieldErrors.regEmail ? inputErrorClass : '']" @input="clearFieldError('regEmail')" />
             </div>
           </UiField>
-          <UiField label="Password" for-id="reg-password" required>
+          <UiField label="Password" for-id="reg-password" required :error="fieldErrors.regPassword">
             <div class="relative">
-              <UiIcon name="lock" :size="20" class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink-3" />
+              <UiIcon name="lock" :size="20" :class="['pointer-events-none absolute left-3 top-1/2 -translate-y-1/2', fieldErrors.regPassword ? 'text-[#DC2626]' : 'text-ink-3']" />
               <input
                 id="reg-password"
                 v-model="registerForm.password"
                 :type="showPassword ? 'text' : 'password'"
                 autocomplete="new-password"
                 placeholder="Minimal 8 karakter"
-                :class="[inputClass, 'pl-10 pr-11']"
+                :aria-invalid="Boolean(fieldErrors.regPassword)"
+                :class="[inputClass, 'pl-10 pr-11', fieldErrors.regPassword ? inputErrorClass : '']"
+                @input="clearFieldError('regPassword')"
               />
               <button type="button" class="absolute right-1 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-control text-ink-3 hover:text-ink" :aria-label="showPassword ? 'Sembunyikan password' : 'Tampilkan password'" @click="showPassword = !showPassword">
                 <UiIcon :name="showPassword ? 'eye-off' : 'eye'" :size="20" />
@@ -346,7 +359,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } 
 import { supabase } from '../lib/supabase';
 import { createGoogleNonce, loadGoogleIdentityScript } from '../lib/googleAuth';
 import { useWasteApp } from '../composables/useWasteApp';
-import { mapSafeErrorMessage } from '../lib/safeError';
+import { mapAuthErrorMessage } from '../lib/safeError';
 import UiButton from './ui/UiButton.vue';
 import UiField from './ui/UiField.vue';
 import UiIcon from './ui/UiIcon.vue';
@@ -401,13 +414,41 @@ const {
 const isSubmitting = ref(false);
 const authError = ref('');
 const authInfo = ref('');
+const fieldErrors = reactive<Record<string, string>>({});
 const otpStep = ref(false);
 const otpEmail = ref('');
 const otpCode = ref('');
 const resendCountdown = ref(0);
+const otpExpirySeconds = ref(3600);
 const googleButtonContainer = ref<HTMLElement | null>(null);
 const useGisButton = ref(Boolean(import.meta.env.GOOGLE_CLIENT_ID?.trim() && supabase));
 let countdownTimer: ReturnType<typeof setInterval> | null = null;
+let otpExpiryTimer: ReturnType<typeof setInterval> | null = null;
+
+const formattedOtpExpiry = computed(() => {
+  const mins = Math.floor(otpExpirySeconds.value / 60);
+  const secs = otpExpirySeconds.value % 60;
+  return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+});
+
+function startOtpExpiryTimer() {
+  if (otpExpiryTimer) {
+    clearInterval(otpExpiryTimer);
+    otpExpiryTimer = null;
+  }
+  otpExpirySeconds.value = 3600;
+  otpExpiryTimer = setInterval(() => {
+    if (otpExpirySeconds.value <= 1) {
+      otpExpirySeconds.value = 0;
+      if (otpExpiryTimer) {
+        clearInterval(otpExpiryTimer);
+        otpExpiryTimer = null;
+      }
+      return;
+    }
+    otpExpirySeconds.value -= 1;
+  }, 1000);
+}
 
 const loginForm = reactive({
   identifier: '',
@@ -435,9 +476,18 @@ const confirmMismatch = computed(
   () => confirmTouched.value && registerForm.confirmPassword.length > 0 && registerForm.password !== registerForm.confirmPassword
 );
 
+function clearFieldError(field: string) {
+  if (fieldErrors[field]) {
+    delete fieldErrors[field];
+  }
+}
+
 function clearMessages() {
   authError.value = '';
   authInfo.value = '';
+  for (const key of Object.keys(fieldErrors)) {
+    delete fieldErrors[key];
+  }
 }
 
 function startResendTimer() {
@@ -479,21 +529,22 @@ function isValidEmail(email: string) {
 async function submitLogin() {
   clearMessages();
   const email = loginForm.identifier.trim();
-  if (!isValidEmail(email)) {
-    authError.value = 'Masukkan alamat email yang valid.';
-    return;
+  if (!email) {
+    fieldErrors.loginEmail = 'Email wajib diisi.';
+  } else if (!isValidEmail(email)) {
+    fieldErrors.loginEmail = 'Format email tidak valid. Contoh: nama@gmail.com';
   }
-  if (loginForm.password.length < 6) {
-    authError.value = 'Password minimal 6 karakter.';
-    return;
+  if (!loginForm.password) {
+    fieldErrors.loginPassword = 'Password wajib diisi.';
   }
+  if (fieldErrors.loginEmail || fieldErrors.loginPassword) return;
 
   isSubmitting.value = true;
   try {
     await loginWithPassword(email, loginForm.password);
     emit('authenticated');
   } catch (err) {
-    authError.value = mapSafeErrorMessage(err, 'Email atau password tidak sesuai.');
+    authError.value = mapAuthErrorMessage(err, 'Email atau password salah. Periksa kembali data Anda.');
   } finally {
     isSubmitting.value = false;
   }
@@ -532,7 +583,8 @@ async function initGoogleButton() {
           if (error) throw error;
           emit('authenticated');
         } catch (err) {
-          authError.value = mapSafeErrorMessage(err, 'Gagal masuk dengan Google.');
+          console.error('[Google SignIn Error]', err);
+          authError.value = 'Login dengan Google gagal, harap coba lagi.';
         } finally {
           isSubmitting.value = false;
         }
@@ -554,9 +606,45 @@ async function initGoogleButton() {
   }
 }
 
+function resetSubmittingState() {
+  isSubmitting.value = false;
+}
+
+function handleVisibilityReset() {
+  if (document.visibilityState === 'visible') {
+    isSubmitting.value = false;
+  }
+}
+
 onMounted(() => {
+  window.addEventListener('pageshow', resetSubmittingState);
+  document.addEventListener('visibilitychange', handleVisibilityReset);
+
+  const searchParams = new URLSearchParams(window.location.search);
+  const hashParams = new URLSearchParams(window.location.hash.replace(/^#/, ''));
+  const oauthError = searchParams.get('error') || hashParams.get('error');
+  const oauthErrorDesc = searchParams.get('error_description') || hashParams.get('error_description');
+  if (oauthError || oauthErrorDesc) {
+    console.error('[Google OAuth Error]', oauthError, oauthErrorDesc);
+    authError.value = 'Login dengan Google gagal, harap coba lagi.';
+    isSubmitting.value = false;
+  }
+
   if (useGisButton.value && props.mode === 'login') {
     void initGoogleButton();
+  }
+});
+
+onBeforeUnmount(() => {
+  window.removeEventListener('pageshow', resetSubmittingState);
+  document.removeEventListener('visibilitychange', handleVisibilityReset);
+  if (countdownTimer) {
+    clearInterval(countdownTimer);
+    countdownTimer = null;
+  }
+  if (otpExpiryTimer) {
+    clearInterval(otpExpiryTimer);
+    otpExpiryTimer = null;
   }
 });
 
@@ -575,7 +663,9 @@ async function submitGoogle() {
   try {
     await continueWithGoogle();
   } catch (err) {
-    authError.value = mapSafeErrorMessage(err, 'Gagal masuk dengan Google.');
+    console.error('[Google OAuth Fallback Error]', err);
+    authError.value = 'Login dengan Google gagal, harap coba lagi.';
+  } finally {
     isSubmitting.value = false;
   }
 }
@@ -587,24 +677,31 @@ async function submitRegister() {
   const email = registerForm.email.trim();
 
   if (nama.length < 2) {
-    authError.value = 'Nama minimal 2 karakter.';
-    return;
+    fieldErrors.regName = 'Nama lengkap minimal 2 karakter.';
   }
-  if (!/^[a-z0-9_]+$/.test(username)) {
-    authError.value = 'Username hanya boleh berisi huruf kecil, angka, dan garis bawah (_) tanpa spasi.';
-    return;
+  if (!username) {
+    fieldErrors.regUsername = 'Nama toko wajib diisi untuk akun UMKM.';
+  } else if (!/^[a-z0-9_]+$/.test(username)) {
+    fieldErrors.regUsername = 'Username hanya boleh berisi huruf kecil, angka, dan garis bawah (_) tanpa spasi.';
   }
-  if (!isValidEmail(email)) {
-    authError.value = 'Masukkan alamat email yang valid.';
-    return;
+  if (!email) {
+    fieldErrors.regEmail = 'Email wajib diisi.';
+  } else if (!isValidEmail(email)) {
+    fieldErrors.regEmail = 'Format email tidak valid. Contoh: nama@gmail.com';
   }
   if (registerForm.password.length < 8) {
-    authError.value = 'Password minimal 8 karakter.';
-    return;
+    fieldErrors.regPassword = 'Password minimal 8 karakter.';
   }
   if (registerForm.password !== registerForm.confirmPassword) {
     confirmTouched.value = true;
-    authError.value = 'Konfirmasi password harus sama persis.';
+  }
+  if (
+    fieldErrors.regName ||
+    fieldErrors.regUsername ||
+    fieldErrors.regEmail ||
+    fieldErrors.regPassword ||
+    registerForm.password !== registerForm.confirmPassword
+  ) {
     return;
   }
 
@@ -621,11 +718,12 @@ async function submitRegister() {
       otpEmail.value = email;
       otpStep.value = true;
       startResendTimer();
+      startOtpExpiryTimer();
     } else {
       profileStep.value = true;
     }
   } catch (err) {
-    authError.value = mapSafeErrorMessage(err, 'Pendaftaran akun belum dapat diproses.');
+    authError.value = mapAuthErrorMessage(err, 'Terjadi kendala koneksi saat memproses permintaan. Silakan coba beberapa saat lagi.');
   } finally {
     isSubmitting.value = false;
   }
@@ -633,22 +731,30 @@ async function submitRegister() {
 
 async function submitOtpVerification() {
   clearMessages();
+  if (otpExpirySeconds.value <= 0) {
+    fieldErrors.otpCode = 'Kode OTP tidak valid atau sudah kedaluwarsa.';
+    return;
+  }
   if (!/^\d{6}$/.test(otpCode.value.trim())) {
-    authError.value = 'Masukkan kode verifikasi 6 digit angka.';
+    fieldErrors.otpCode = 'Masukkan 6 digit kode OTP berupa angka.';
     return;
   }
   isSubmitting.value = true;
   try {
     const result = await verifyEmailOtp(otpEmail.value, otpCode.value.trim());
     if (!result.success) {
-      authError.value = 'Kode tidak sesuai. Periksa kembali 6 digit kode.';
+      fieldErrors.otpCode = 'Kode OTP tidak valid atau sudah kedaluwarsa.';
       return;
     }
     otpStep.value = false;
     otpCode.value = '';
+    if (otpExpiryTimer) {
+      clearInterval(otpExpiryTimer);
+      otpExpiryTimer = null;
+    }
     profileStep.value = true;
   } catch (err) {
-    authError.value = mapSafeErrorMessage(err, 'Verifikasi kode OTP gagal.');
+    authError.value = mapAuthErrorMessage(err, 'Kode OTP tidak valid atau sudah kedaluwarsa. Periksa kembali atau kirim ulang kode.');
   } finally {
     isSubmitting.value = false;
   }
@@ -661,13 +767,14 @@ async function resendOtp() {
   try {
     const result = await sendOtpEmail(otpEmail.value);
     if (!result.success) {
-      authError.value = 'Gagal mengirim ulang kode verifikasi.';
+      authError.value = 'Terlalu banyak permintaan kode. Tunggu sebentar sebelum mencoba lagi.';
       return;
     }
     startResendTimer();
+    startOtpExpiryTimer();
     authInfo.value = 'Kode verifikasi baru telah dikirim ke email Anda.';
   } catch (err) {
-    authError.value = mapSafeErrorMessage(err, 'Gagal mengirim ulang kode verifikasi.');
+    authError.value = mapAuthErrorMessage(err, 'Terjadi kendala koneksi saat memproses permintaan. Silakan coba beberapa saat lagi.');
   } finally {
     isSubmitting.value = false;
   }
@@ -680,7 +787,7 @@ async function submitOnboardingProfile() {
     return;
   }
   if (onboardingForm.storeName && onboardingForm.storeName.length < 3) {
-    authError.value = 'Nama Usaha minimal 3 karakter.';
+    fieldErrors.storeName = 'Nama Usaha minimal 3 karakter.';
     return;
   }
   isSubmitting.value = true;
@@ -688,7 +795,7 @@ async function submitOnboardingProfile() {
     await completeOnboardingProfile({ storeName: onboardingForm.storeName, areaKota: onboardingForm.areaKota });
     emit('authenticated');
   } catch (err) {
-    authError.value = mapSafeErrorMessage(err, 'Profil usaha belum dapat disimpan.');
+    authError.value = mapAuthErrorMessage(err, 'Profil usaha belum dapat disimpan.');
   } finally {
     isSubmitting.value = false;
   }

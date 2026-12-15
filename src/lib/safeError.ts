@@ -20,3 +20,45 @@ export function mapSafeErrorMessage(error: unknown, fallback = 'Permintaan belum
   if (message.includes('bukan peserta ruang chat')) return 'Anda bukan peserta ruang chat ini.';
   return fallback;
 }
+
+/** Pemeta pesan error khusus autentikasi (Supabase Auth & database) agar ramah pengguna. */
+export function mapAuthErrorMessage(
+  error: unknown,
+  fallback = 'Terjadi kendala koneksi saat memproses permintaan. Silakan coba beberapa saat lagi.'
+): string {
+  const raw =
+    error instanceof Error
+      ? error.message
+      : typeof error === 'object' && error !== null && 'message' in error
+        ? String((error as { message?: unknown }).message ?? '')
+        : typeof error === 'string'
+          ? error
+          : '';
+  const msg = raw.toLowerCase();
+
+  if (msg.includes('invalid login credentials')) {
+    return 'Email atau password salah. Periksa kembali data Anda.';
+  }
+  if (msg.includes('email not confirmed')) {
+    return 'Email belum diverifikasi. Masukkan kode OTP 6 digit dari email Anda.';
+  }
+  if (msg.includes('user already registered') || msg.includes('already been registered')) {
+    return 'Email ini sudah terdaftar. Silakan masuk atau gunakan email lain.';
+  }
+  if (msg.includes('token has expired') || msg.includes('otp_expired') || msg.includes('invalid token')) {
+    return 'Kode OTP tidak valid atau sudah kedaluwarsa. Periksa kembali atau kirim ulang kode.';
+  }
+  if (msg.includes('email rate limit exceeded') || msg.includes('over_email_send_rate_limit') || msg.includes('rate limit')) {
+    return 'Terlalu banyak permintaan kode. Tunggu sebentar sebelum mencoba lagi.';
+  }
+  if (msg.includes('password should be at least')) {
+    return 'Password minimal 8 karakter.';
+  }
+  if (msg.includes('nama toko') || msg.includes('username') || msg.includes('duplicate key')) {
+    return 'Nama toko sudah digunakan. Silakan pilih nama lain.';
+  }
+  if (msg.includes('network') || msg.includes('fetch') || msg.includes('timeout')) {
+    return 'Terjadi kendala koneksi saat memproses permintaan. Silakan coba beberapa saat lagi.';
+  }
+  return fallback;
+}
