@@ -48,7 +48,10 @@
 
         <!-- Verifikasi email -->
         <form v-if="onboardingStep === 'verify'" novalidate class="mt-8" @submit.prevent="submitOtpVerification">
-          <h1 class="text-[28px] font-semibold leading-9 text-ink">Cek emailmu</h1>
+          <div class="flex items-center gap-2">
+            <h1 class="text-[28px] font-semibold leading-9 text-ink">Cek emailmu</h1>
+            <UiInfoTooltip text="Masukkan 6 digit angka dari email Anda (cek folder Spam jika belum masuk). Kode berlaku 60 menit." />
+          </div>
           <p class="mt-2 text-sm text-ink-2">
             Kami mengirim kode 6 digit ke <span class="font-medium text-ink">{{ maskedOtpEmail }}</span>. Masukkan kode itu di bawah untuk mengaktifkan akun.
           </p>
@@ -75,9 +78,11 @@
             />
           </div>
 
-          <p v-if="fieldErrors.otpCode" role="alert" class="mt-3 text-xs text-[#DC2626]">{{ fieldErrors.otpCode }}</p>
-          <p v-else-if="authError" role="alert" class="mt-4 flex items-center gap-1.5 text-sm text-danger">
-            <UiIcon name="alert-circle" :size="16" />{{ authError }}
+          <p v-if="fieldErrors.otpCode" role="alert" class="mt-3 flex items-center gap-1.5 text-xs font-medium text-[#DC2626]">
+            <UiIcon name="alert-circle" :size="15" class="shrink-0" />{{ fieldErrors.otpCode }}
+          </p>
+          <p v-else-if="authError" role="alert" class="mt-3 flex items-center gap-1.5 text-xs font-medium text-[#DC2626]">
+            <UiIcon name="alert-circle" :size="15" class="shrink-0" />{{ authError }}
           </p>
           <p v-else-if="authInfo" class="mt-4 text-sm text-brand">{{ authInfo }}</p>
 
@@ -101,6 +106,13 @@
           </p>
 
           <UiButton type="submit" block class="mt-6" :loading="isSubmitting" :disabled="otpExpirySeconds <= 0">{{ isSubmitting ? 'Memverifikasi...' : 'Verifikasi' }}</UiButton>
+          <button
+            type="button"
+            class="mt-3 w-full text-center text-sm font-medium text-ink-2 transition hover:text-ink"
+            @click="backToRegisterFromOtp"
+          >
+            ← Kembali ke form daftar
+          </button>
         </form>
 
         <!-- Lengkapi profil usaha -->
@@ -109,7 +121,13 @@
           <p class="mt-2 text-sm text-ink-2">Bantu anggota komunitas mengenalmu. Kamu bisa melewati langkah ini dan melengkapinya nanti.</p>
 
           <div class="mt-6 space-y-6">
-            <UiField label="Nama Usaha" for-id="onb-store" helper="Dipakai sebagai nama Toko Saya. Bisa diubah kapan saja." :error="fieldErrors.storeName">
+            <UiField for-id="onb-store" helper="Dipakai sebagai nama Toko Saya. Bisa diubah kapan saja." :error="fieldErrors.storeName">
+              <template #label>
+                <span class="inline-flex items-center gap-1.5">
+                  Nama Usaha
+                  <UiInfoTooltip text="Nama usaha atau profil yang ditampilkan saat bertransaksi di komunitas." />
+                </span>
+              </template>
               <div class="relative">
                 <UiIcon name="store" :size="20" :class="['pointer-events-none absolute left-3 top-1/2 -translate-y-1/2', fieldErrors.storeName ? 'text-[#DC2626]' : 'text-ink-3']" />
                 <input id="onb-store" v-model.trim="onboardingForm.storeName" type="text" placeholder="Contoh: Kopi Bu Sari" :aria-invalid="Boolean(fieldErrors.storeName)" :class="[inputClass, 'pl-10', fieldErrors.storeName ? inputErrorClass : '']" @input="clearFieldError('storeName')" />
@@ -131,9 +149,11 @@
             </UiField>
           </div>
 
-          <p v-if="fieldErrors.otpCode" role="alert" class="mt-3 text-xs text-[#DC2626]">{{ fieldErrors.otpCode }}</p>
-          <p v-else-if="authError" role="alert" class="mt-4 flex items-center gap-1.5 text-sm text-danger">
-            <UiIcon name="alert-circle" :size="16" />{{ authError }}
+          <p v-if="fieldErrors.otpCode" role="alert" class="mt-3 flex items-center gap-1.5 text-xs font-medium text-[#DC2626]">
+            <UiIcon name="alert-circle" :size="15" class="shrink-0" />{{ fieldErrors.otpCode }}
+          </p>
+          <p v-else-if="authError" role="alert" class="mt-3 flex items-center gap-1.5 text-xs font-medium text-[#DC2626]">
+            <UiIcon name="alert-circle" :size="15" class="shrink-0" />{{ authError }}
           </p>
 
           <UiButton type="submit" block class="mt-8" :loading="isSubmitting">{{ isSubmitting ? 'Menyimpan...' : 'Mulai Belanja Bareng' }}</UiButton>
@@ -297,25 +317,49 @@
 
         <!-- FORM DAFTAR -->
         <form v-else novalidate class="mt-6 space-y-6" @submit.prevent="submitRegister">
-          <UiField label="Nama" for-id="reg-name" required :error="fieldErrors.regName">
+          <UiField for-id="reg-name" required :error="fieldErrors.regName">
+            <template #label>
+              <span class="inline-flex items-center gap-1.5">
+                Nama
+                <UiInfoTooltip text="Gunakan nama asli atau nama penanggung jawab usaha (min. 2 karakter)." />
+              </span>
+            </template>
             <div class="relative">
               <UiIcon name="user" :size="20" :class="['pointer-events-none absolute left-3 top-1/2 -translate-y-1/2', fieldErrors.regName ? 'text-[#DC2626]' : 'text-ink-3']" />
               <input id="reg-name" v-model.trim="registerForm.nama" type="text" autocomplete="name" placeholder="Nama lengkap" :aria-invalid="Boolean(fieldErrors.regName)" :class="[inputClass, 'pl-10', fieldErrors.regName ? inputErrorClass : '']" @input="clearFieldError('regName')" />
             </div>
           </UiField>
-          <UiField label="Nama Toko" for-id="reg-username" required :error="fieldErrors.regUsername">
+          <UiField for-id="reg-username" required :error="fieldErrors.regUsername">
+            <template #label>
+              <span class="inline-flex items-center gap-1.5">
+                Nama Toko
+                <UiInfoTooltip text="Nama unik toko/usaha Anda yang akan tampil di etalase publik." />
+              </span>
+            </template>
             <div class="relative">
               <UiIcon name="at-sign" :size="20" :class="['pointer-events-none absolute left-3 top-1/2 -translate-y-1/2', fieldErrors.regUsername ? 'text-[#DC2626]' : 'text-ink-3']" />
               <input id="reg-username" v-model.trim="registerForm.username" type="text" autocomplete="username" placeholder="kopi_busari" :aria-invalid="Boolean(fieldErrors.regUsername)" :class="[inputClass, 'pl-10', fieldErrors.regUsername ? inputErrorClass : '']" @input="clearFieldError('regUsername')" />
             </div>
           </UiField>
-          <UiField label="Email" for-id="reg-email" required :error="fieldErrors.regEmail">
+          <UiField for-id="reg-email" required :error="fieldErrors.regEmail">
+            <template #label>
+              <span class="inline-flex items-center gap-1.5">
+                Email
+                <UiInfoTooltip text="Gunakan email aktif (contoh: nama@gmail.com) untuk menerima kode OTP." />
+              </span>
+            </template>
             <div class="relative">
               <UiIcon name="mail" :size="20" :class="['pointer-events-none absolute left-3 top-1/2 -translate-y-1/2', fieldErrors.regEmail ? 'text-[#DC2626]' : 'text-ink-3']" />
               <input id="reg-email" v-model.trim="registerForm.email" type="email" autocomplete="email" placeholder="nama@gmail.com" :aria-invalid="Boolean(fieldErrors.regEmail)" :class="[inputClass, 'pl-10', fieldErrors.regEmail ? inputErrorClass : '']" @input="clearFieldError('regEmail')" />
             </div>
           </UiField>
-          <UiField label="Password" for-id="reg-password" required :error="fieldErrors.regPassword">
+          <UiField for-id="reg-password" required :error="fieldErrors.regPassword">
+            <template #label>
+              <span class="inline-flex items-center gap-1.5">
+                Password
+                <UiInfoTooltip text="Minimal 8 karakter. Disarankan kombinasi huruf dan angka." />
+              </span>
+            </template>
             <div class="relative">
               <UiIcon name="lock" :size="20" :class="['pointer-events-none absolute left-3 top-1/2 -translate-y-1/2', fieldErrors.regPassword ? 'text-[#DC2626]' : 'text-ink-3']" />
               <input
@@ -333,18 +377,27 @@
               </button>
             </div>
           </UiField>
-          <UiField label="Konfirmasi Password" for-id="reg-confirm" required :error="confirmMismatch ? 'Konfirmasi password harus sama persis.' : undefined">
+          <UiField for-id="reg-confirm" required :error="confirmMismatch ? 'Konfirmasi password harus sama persis.' : undefined">
+            <template #label>
+              <span class="inline-flex items-center gap-1.5">
+                Konfirmasi Password
+                <UiInfoTooltip text="Ketik ulang password yang sama persis." />
+              </span>
+            </template>
             <div class="relative">
               <UiIcon name="lock" :size="20" :class="['pointer-events-none absolute left-3 top-1/2 -translate-y-1/2', confirmMismatch ? 'text-danger' : 'text-ink-3']" />
               <input
                 id="reg-confirm"
                 v-model="registerForm.confirmPassword"
-                :type="showPassword ? 'text' : 'password'"
+                :type="showConfirmPassword ? 'text' : 'password'"
                 autocomplete="new-password"
                 placeholder="Ulangi password"
                 :aria-invalid="confirmMismatch"
-                :class="[inputClass, 'pl-10', confirmMismatch ? inputErrorClass : '']"
+                :class="[inputClass, 'pl-10 pr-11', confirmMismatch ? inputErrorClass : '']"
               />
+              <button type="button" class="absolute right-1 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-control text-ink-3 hover:text-ink" :aria-label="showConfirmPassword ? 'Sembunyikan konfirmasi password' : 'Tampilkan konfirmasi password'" @click="showConfirmPassword = !showConfirmPassword">
+                <UiIcon :name="showConfirmPassword ? 'eye-off' : 'eye'" :size="20" />
+              </button>
             </div>
           </UiField>
           <UiButton type="submit" block :loading="isSubmitting">{{ isSubmitting ? 'Mendaftarkan...' : 'Daftar' }}</UiButton>
@@ -363,12 +416,14 @@ import { mapAuthErrorMessage } from '../lib/safeError';
 import UiButton from './ui/UiButton.vue';
 import UiField from './ui/UiField.vue';
 import UiIcon from './ui/UiIcon.vue';
+import UiInfoTooltip from './ui/UiInfoTooltip.vue';
 import UiTabs from './ui/UiTabs.vue';
 import { inputClass, inputErrorClass } from './ui/inputClass';
 import { AREA_KOTA_OPTIONS } from '../lib/areas';
 
 const showIllustration = ref(true);
 const showPassword = ref(false);
+const showConfirmPassword = ref(false);
 const confirmTouched = ref(false);
 const onboardingForm = reactive({ storeName: '', areaKota: '' });
 const otpRefs: HTMLInputElement[] = [];
@@ -532,7 +587,7 @@ async function submitLogin() {
   if (!email) {
     fieldErrors.loginEmail = 'Email wajib diisi.';
   } else if (!isValidEmail(email)) {
-    fieldErrors.loginEmail = 'Format email tidak valid. Contoh: nama@gmail.com';
+    fieldErrors.loginEmail = 'Format email tidak valid.';
   }
   if (!loginForm.password) {
     fieldErrors.loginPassword = 'Password wajib diisi.';
@@ -687,7 +742,7 @@ async function submitRegister() {
   if (!email) {
     fieldErrors.regEmail = 'Email wajib diisi.';
   } else if (!isValidEmail(email)) {
-    fieldErrors.regEmail = 'Format email tidak valid. Contoh: nama@gmail.com';
+    fieldErrors.regEmail = 'Format email tidak valid.';
   }
   if (registerForm.password.length < 8) {
     fieldErrors.regPassword = 'Password minimal 8 karakter.';
@@ -732,18 +787,18 @@ async function submitRegister() {
 async function submitOtpVerification() {
   clearMessages();
   if (otpExpirySeconds.value <= 0) {
-    fieldErrors.otpCode = 'Kode OTP tidak valid atau sudah kedaluwarsa.';
+    fieldErrors.otpCode = 'Kode OTP sudah kedaluwarsa. Silakan kirim ulang kode.';
     return;
   }
   if (!/^\d{6}$/.test(otpCode.value.trim())) {
-    fieldErrors.otpCode = 'Masukkan 6 digit kode OTP berupa angka.';
+    fieldErrors.otpCode = 'Masukkan 6 digit kode OTP.';
     return;
   }
   isSubmitting.value = true;
   try {
     const result = await verifyEmailOtp(otpEmail.value, otpCode.value.trim());
     if (!result.success) {
-      fieldErrors.otpCode = 'Kode OTP tidak valid atau sudah kedaluwarsa.';
+      fieldErrors.otpCode = 'Kode tidak sesuai. Periksa kembali 6 digit kode.';
       return;
     }
     otpStep.value = false;
@@ -754,9 +809,22 @@ async function submitOtpVerification() {
     }
     profileStep.value = true;
   } catch (err) {
-    authError.value = mapAuthErrorMessage(err, 'Kode OTP tidak valid atau sudah kedaluwarsa. Periksa kembali atau kirim ulang kode.');
+    const mapped = mapAuthErrorMessage(err, 'Kode tidak sesuai. Periksa kembali 6 digit kode.');
+    fieldErrors.otpCode = mapped.includes('kedaluwarsa')
+      ? 'Kode OTP sudah kedaluwarsa. Silakan kirim ulang kode.'
+      : mapped;
   } finally {
     isSubmitting.value = false;
+  }
+}
+
+function backToRegisterFromOtp() {
+  otpStep.value = false;
+  otpCode.value = '';
+  clearMessages();
+  if (otpExpiryTimer) {
+    clearInterval(otpExpiryTimer);
+    otpExpiryTimer = null;
   }
 }
 

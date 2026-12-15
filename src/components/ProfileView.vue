@@ -50,7 +50,13 @@
 
             <p class="micro-label mt-8 text-ink-3">Informasi pribadi</p>
             <div class="mt-4 grid gap-6 md:grid-cols-2">
-              <UiField label="Nama Tampilan" for-id="pf-name" required :error="errors.name" :helper="errors.name ? undefined : 'Dipakai di chat dan komunitas. Pakai nama asli agar saling percaya.'">
+              <UiField for-id="pf-name" required :error="errors.name" :helper="errors.name ? undefined : 'Dipakai di chat dan komunitas. Pakai nama asli agar saling percaya.'">
+                <template #label>
+                  <span class="inline-flex items-center gap-1.5">
+                    Nama Tampilan
+                    <UiInfoTooltip text="Gunakan nama asli atau nama penanggung jawab usaha (min. 2 karakter)." />
+                  </span>
+                </template>
                 <div class="relative">
                   <UiIcon name="user" :size="20" :class="['pointer-events-none absolute left-3 top-1/2 -translate-y-1/2', errors.name ? 'text-danger' : 'text-ink-3']" />
                   <input id="pf-name" v-model="form.nama" type="text" autocomplete="name" maxlength="80" :aria-invalid="Boolean(errors.name)" :class="[inputClass, 'pl-10', errors.name ? inputErrorClass : '']" />
@@ -62,7 +68,13 @@
                   <input id="pf-email" :value="user.email || ''" type="email" readonly :class="[inputClass, 'pl-10']" />
                 </div>
               </UiField>
-              <UiField label="Nomor WhatsApp" for-id="pf-wa" required :error="errors.wa" :helper="errors.wa ? undefined : waHelper">
+              <UiField for-id="pf-wa" required :error="errors.wa" :helper="errors.wa ? undefined : waHelper">
+                <template #label>
+                  <span class="inline-flex items-center gap-1.5">
+                    Nomor WhatsApp
+                    <UiInfoTooltip text="Format aktif 08... atau 628..., hanya dibagikan jika Anda mengizinkan." />
+                  </span>
+                </template>
                 <div :class="['flex overflow-hidden rounded-control border bg-white focus-within:ring-2', errors.wa ? 'border-danger focus-within:ring-danger' : 'border-line focus-within:border-teal focus-within:ring-teal']">
                   <span class="flex w-[60px] shrink-0 items-center justify-center border-r border-line bg-surface-soft text-sm text-ink-2">+62</span>
                   <input
@@ -224,6 +236,7 @@ import { normalizeWhatsAppNumber } from '../lib/whatsapp';
 import UiButton from './ui/UiButton.vue';
 import UiField from './ui/UiField.vue';
 import UiIcon from './ui/UiIcon.vue';
+import UiInfoTooltip from './ui/UiInfoTooltip.vue';
 import UiToggle from './ui/UiToggle.vue';
 import { inputClass, inputErrorClass } from './ui/inputClass';
 
