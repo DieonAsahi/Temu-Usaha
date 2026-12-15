@@ -184,25 +184,24 @@
     </section>
 
     <!-- 6. Footer -->
-    <footer class="mt-24 rounded-card bg-[#065F46] px-8 py-12 text-white lg:px-12">
+    <footer class="mt-24 border-t border-[#D7E0DD] pt-10">
       <div class="grid gap-10 md:grid-cols-12">
         <div class="md:col-span-6">
-          <div class="inline-flex items-center gap-2.5">
-            <img src="/Logo%20(1).png" alt="TemuUsaha" class="h-9 w-9 rounded-lg object-contain" />
-            <span class="text-xl font-bold tracking-tight text-white">TemuUsaha</span>
-          </div>
-          <p class="mt-3 max-w-[320px] text-sm text-white/90">Belanja Bersama. Tumbuh Bersama.</p>
+          <p class="text-xl font-bold tracking-tight">
+            <span class="text-[#111827]">Temu</span><span class="text-[#065F46]">Usaha</span>
+          </p>
+          <p class="mt-3 max-w-[320px] text-sm text-[#4B5563]">Belanja Bersama. Tumbuh Bersama.</p>
         </div>
         <nav v-for="column in footerColumns" :key="column.title" class="md:col-span-2" :aria-label="column.title">
-          <p class="micro-label text-white/65">{{ column.title }}</p>
+          <p class="text-xs font-semibold uppercase tracking-wider text-[#6B7280]">{{ column.title }}</p>
           <ul class="mt-3 space-y-2">
             <li v-for="link in column.links" :key="link.label">
-              <button type="button" class="text-sm text-white/90 transition hover:text-white" @click="link.action()">{{ link.label }}</button>
+              <button type="button" class="text-sm text-[#1F2937] transition hover:text-[#065F46]" @click="link.action()">{{ link.label }}</button>
             </li>
           </ul>
         </nav>
       </div>
-      <p class="mt-10 border-t border-white/15 pt-6 text-sm text-white/65">© {{ year }} TemuUsaha. Dibuat di Semarang.</p>
+      <p class="mt-10 border-t border-[#D7E0DD] pt-6 text-xs text-[#6B7280]">© {{ year }} TemuUsaha. Dibuat di Semarang.</p>
     </footer>
   </div>
 </template>
