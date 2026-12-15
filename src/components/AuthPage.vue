@@ -5,7 +5,7 @@
   <main v-if="onboardingStep" class="flex min-h-screen w-full flex-1 flex-col bg-canvas">
     <header class="mx-auto flex w-full max-w-[1440px] items-center justify-between px-6 py-6 sm:px-[60px]">
       <button type="button" aria-label="TemuUsaha, ke beranda" @click="$emit('navigate', '/')">
-        <img src="/logo-temuusaha.png" alt="TemuUsaha" width="60" height="40" class="h-10 w-[60px] object-contain" />
+        <img src="/Logo TemuUsaha.png" alt="TemuUsaha" class="h-10 sm:h-11 w-auto object-contain" />
       </button>
       <button type="button" class="inline-flex items-center gap-2 text-sm text-ink-2 hover:text-ink" @click="leaveOnboarding">
         <UiIcon name="log-out" :size="20" />
@@ -171,11 +171,11 @@
         <div class="relative mt-10 hidden max-w-[664px] lg:block">
           <img
             v-if="showIllustration"
-            src="/Kolaborasi_Ceria_di_Pasar_UMKM.png"
-            alt="Ilustrasi pelaku UMKM berbelanja bersama di pasar"
+            :src="mode === 'register' ? '/Register.png' : '/Login.png'"
+            :alt="mode === 'register' ? 'Ilustrasi pendaftaran UMKM TemuUsaha' : 'Ilustrasi pelaku UMKM berbelanja bersama di pasar'"
             width="540"
             height="284"
-            class="ml-2 w-[540px]"
+            class="ml-2 w-[540px] object-contain"
             @error="showIllustration = false"
           />
 

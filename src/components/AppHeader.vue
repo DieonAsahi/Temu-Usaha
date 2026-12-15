@@ -4,7 +4,7 @@
     <div class="mx-auto flex h-16 w-full max-w-content min-w-0 items-center justify-between gap-2 rounded-full border border-line bg-white pl-3 pr-2 sm:pl-5">
       <!-- Logo -->
       <button type="button" class="flex shrink-0 items-center gap-2.5" aria-label="TemuUsaha, ke beranda" @click="$emit('navigate-home')">
-        <img src="/Logo TemuUsaha.png" alt="TemuUsaha" class="h-8 sm:h-9 w-auto object-contain" />
+        <img src="/Logo TemuUsaha.png" alt="TemuUsaha" class="h-10 sm:h-11 w-auto object-contain" />
         <span v-if="variant === 'admin'" class="rounded-full bg-mint-tint px-2.5 py-0.5 text-xs font-medium text-brand">Admin</span>
       </button>
 
