@@ -93,13 +93,27 @@
           <span class="flex h-10 w-10 items-center justify-center rounded-full bg-mint-tint text-brand"><UiIcon name="layout-grid" :size="20" /></span>
           <h3 class="mt-5 text-xl font-semibold leading-7 text-ink">Katalog UMKM</h3>
           <p class="mt-2 text-sm text-ink-2">Cari bahan baku, kemasan, dan produk di sekitarmu.</p>
-          <div class="mt-auto pt-6">
+          <div class="mt-5">
             <div class="flex h-10 items-center gap-2 rounded-control border border-line bg-surface-soft px-3 text-sm text-ink-3">
-              <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.5" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path stroke-linecap="round" d="m20 20-4-4" /></svg>
-              Cari tepung, kemasan, kopi
+              <svg class="h-4 w-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.5" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path stroke-linecap="round" d="m20 20-4-4" /></svg>
+              <span class="truncate">Cari tepung, kardus, atau toko</span>
             </div>
             <div class="mt-3 flex flex-wrap gap-2">
-              <span v-for="chip in ['Bahan baku', 'Kemasan', 'Kuliner', 'Kerajinan']" :key="chip" class="rounded-full bg-mint-tint px-2.5 py-0.5 text-xs font-medium text-brand">{{ chip }}</span>
+              <span v-for="chip in ['Bahan Baku', 'Kemasan', 'Kuliner', 'Kerajinan']" :key="chip" class="rounded-full bg-mint-tint px-2.5 py-0.5 text-xs font-medium text-brand">{{ chip }}</span>
+            </div>
+          </div>
+          <div class="mt-auto grid grid-cols-4 gap-2.5 pt-5">
+            <div class="aspect-square overflow-hidden rounded-xl bg-amber-50 p-2 flex items-center justify-center border border-line" title="Tepung Terigu">
+              <svg viewBox="0 0 48 48" class="h-full w-full text-amber-700" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M14 14h20l3 24H11l3-24Z" fill="#FEF3C7" /><path d="M18 14c0-3 2.5-5 6-5s6 2 6 5" /><path d="M19 25h10M21 30h6" stroke-linecap="round" /></svg>
+            </div>
+            <div class="aspect-square overflow-hidden rounded-xl bg-emerald-50 p-2 flex items-center justify-center border border-line" title="Gula & Beras">
+              <svg viewBox="0 0 48 48" class="h-full w-full text-brand" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="12" y="12" width="24" height="26" rx="4" fill="#D1FAE5" /><path d="M18 22h12M18 28h8" stroke-linecap="round" /></svg>
+            </div>
+            <div class="aspect-square overflow-hidden rounded-xl bg-stone-100 p-2 flex items-center justify-center border border-line" title="Biji Kopi">
+              <svg viewBox="0 0 48 48" class="h-full w-full text-stone-700" fill="none" stroke="currentColor" stroke-width="1.8"><ellipse cx="20" cy="24" rx="7" ry="10" transform="rotate(-20 20 24)" fill="#D6D3D1" /><ellipse cx="30" cy="25" rx="6" ry="9" transform="rotate(15 30 25)" fill="#A8A29E" /></svg>
+            </div>
+            <div class="aspect-square overflow-hidden rounded-xl bg-orange-50 p-2 flex items-center justify-center border border-line" title="Karung Kopi">
+              <svg viewBox="0 0 48 48" class="h-full w-full text-orange-800" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M13 18c0-3 4-5 11-5s11 2 11 5l2 18c0 2-2 4-4 4H15c-2 0-4-2-4-4l2-18Z" fill="#FFEDD5" /><path d="M16 13l2-4h12l2 4" /></svg>
             </div>
           </div>
         </article>
