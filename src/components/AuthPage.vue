@@ -342,6 +342,8 @@
 
 <script setup lang="ts">
 import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue';
+import { supabase } from '../lib/supabase';
+import { createGoogleNonce, loadGoogleIdentityScript } from '../lib/googleAuth';
 import { useWasteApp } from '../composables/useWasteApp';
 import { mapSafeErrorMessage } from '../lib/safeError';
 import UiButton from './ui/UiButton.vue';
@@ -497,6 +499,54 @@ async function submitLogin() {
 async function submitGoogle() {
   clearMessages();
   isSubmitting.value = true;
+  const googleClientId = import.meta.env.GOOGLE_CLIENT_ID?.trim();
+
+  if (googleClientId && supabase) {
+    try {
+      await loadGoogleIdentityScript();
+      const googleId = window.google?.accounts?.id;
+      if (!googleId) {
+        throw new Error('Google Identity Services tidak tersedia.');
+      }
+
+      const { rawNonce, hashedNonce } = await createGoogleNonce();
+      googleId.initialize({
+        client_id: googleClientId,
+        nonce: hashedNonce,
+        callback: async (response) => {
+          try {
+            if (!supabase) throw new Error('Supabase belum dikonfigurasi.');
+            const { error } = await supabase.auth.signInWithIdToken({
+              provider: 'google',
+              token: response.credential,
+              nonce: rawNonce
+            });
+            if (error) throw error;
+            emit('authenticated');
+          } catch (err) {
+            authError.value = mapSafeErrorMessage(err, 'Gagal masuk dengan Google.');
+          } finally {
+            isSubmitting.value = false;
+          }
+        }
+      });
+
+      googleId.prompt((notification) => {
+        if (notification.isNotDisplayed?.() || notification.isSkippedMoment?.()) {
+          void continueWithGoogle().catch((err) => {
+            authError.value = mapSafeErrorMessage(err, 'Gagal masuk dengan Google.');
+            isSubmitting.value = false;
+          });
+        } else if (notification.isDismissedMoment?.()) {
+          isSubmitting.value = false;
+        }
+      });
+      return;
+    } catch {
+      // Fallback ke OAuth standar jika GIS gagal dimuat
+    }
+  }
+
   try {
     await continueWithGoogle();
   } catch (err) {
