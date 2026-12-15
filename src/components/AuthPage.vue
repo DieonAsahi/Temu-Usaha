@@ -180,7 +180,7 @@
           />
 
           <!-- Kartu A: progres patungan -->
-          <div class="absolute -top-[60px] left-[440px] w-56 rounded-card rounded-bl-[4px] border border-line bg-white p-4">
+          <div class="animate-temu-float absolute -top-[60px] left-[440px] w-56 rounded-card rounded-bl-[4px] border border-line bg-white p-4">
             <p class="micro-label text-ink-3">Patungan Tepung</p>
             <p class="mt-1 text-sm font-semibold text-ink">10 dari 10 kg terkumpul</p>
             <div class="mt-3 h-2 w-full overflow-hidden rounded-full bg-surface-soft" role="progressbar" aria-valuemin="0" aria-valuemax="10" aria-valuenow="10">
@@ -189,7 +189,7 @@
           </div>
 
           <!-- Kartu B: hemat -->
-          <div class="mt-6 inline-flex items-center gap-3 rounded-card border border-line bg-white py-3 pl-3 pr-5">
+          <div class="animate-temu-float-slow mt-6 inline-flex items-center gap-3 rounded-card border border-line bg-white py-3 pl-3 pr-5">
             <span class="flex h-8 w-8 items-center justify-center rounded-full bg-mint-tint text-brand"><UiIcon name="check" :size="16" /></span>
             <span>
               <span class="block text-sm font-semibold text-brand">Hemat Rp15.000</span>

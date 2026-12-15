@@ -4,10 +4,7 @@
     <div class="mx-auto flex h-16 w-full max-w-content min-w-0 items-center justify-between gap-2 rounded-full border border-line bg-white pl-3 pr-2 sm:pl-5">
       <!-- Logo -->
       <button type="button" class="flex shrink-0 items-center gap-2.5" aria-label="TemuUsaha, ke beranda" @click="$emit('navigate-home')">
-        <span class="flex h-9 w-9 items-center justify-center rounded-full bg-brand text-white">
-          <UiIcon name="shopping-basket" :size="18" />
-        </span>
-        <span class="text-base font-semibold text-ink">TemuUsaha</span>
+        <img src="/Logo TemuUsaha.png" alt="TemuUsaha" class="h-8 sm:h-9 w-auto object-contain" />
         <span v-if="variant === 'admin'" class="rounded-full bg-mint-tint px-2.5 py-0.5 text-xs font-medium text-brand">Admin</span>
       </button>
 
