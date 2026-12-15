@@ -4,23 +4,23 @@
     <!-- 1. Hero -->
     <section class="grid items-start gap-10 lg:grid-cols-12 lg:gap-6">
       <div class="lg:col-span-7">
-        <p class="micro-label text-ink-3">PLATFORM PENGADAAN BERSAMA</p>
-        <h1 class="mt-4 text-[40px] font-semibold leading-[48px] tracking-[-0.02em] text-ink sm:text-[56px] sm:leading-[64px]">
+        <p class="hero-stagger micro-label text-ink-3" style="--delay: 0ms">PLATFORM PENGADAAN BERSAMA</p>
+        <h1 class="hero-stagger mt-4 text-[40px] font-semibold leading-[48px] tracking-[-0.02em] text-ink sm:text-[56px] sm:leading-[64px]" style="--delay: 80ms">
           Belanja bahan bareng.<br />Usaha tumbuh bareng.
         </h1>
-        <p class="mt-5 max-w-[560px] text-base text-ink-2">
+        <p class="hero-stagger mt-5 max-w-[560px] text-base text-ink-2" style="--delay: 160ms">
           Gabungkan belanja bahan baku dengan UMKM lain, cek apakah patungan benar-benar lebih hemat, bagi ongkir secara adil, lalu catat otomatis ke Buku Kas dan HPP.
         </p>
-        <div class="mt-8 flex flex-wrap gap-4">
+        <div class="hero-stagger mt-8 flex flex-wrap gap-4" style="--delay: 240ms">
           <UiButton @click="$emit('register')">Daftar Gratis</UiButton>
           <UiButton variant="secondary" @click="$emit('catalog')">Lihat Katalog</UiButton>
         </div>
-        <ul class="mt-6 flex flex-wrap gap-x-6 gap-y-2 text-sm text-ink-2">
+        <ul class="hero-stagger mt-6 flex flex-wrap gap-x-6 gap-y-2 text-sm text-ink-2" style="--delay: 320ms">
           <li v-for="point in heroPoints" :key="point" class="inline-flex items-center gap-1.5"><UiIcon name="check" :size="16" class="text-brand" />{{ point }}</li>
         </ul>
       </div>
 
-      <article class="rounded-card border border-line bg-white p-6 lg:col-span-5" aria-label="Contoh cek hemat patungan">
+      <article class="hero-stagger rounded-card border border-line bg-white p-6 transition-all duration-300 hover:-translate-y-1 hover:shadow-md lg:col-span-5" style="--delay: 180ms" aria-label="Contoh cek hemat patungan">
         <div class="flex items-start justify-between gap-3">
           <div>
             <p class="micro-label text-ink-3">PATUNGAN TEPUNG TERIGU 10 KG</p>
@@ -66,7 +66,7 @@
       <h2 id="fitur-title" class="mt-2 max-w-[640px] text-[28px] font-semibold leading-9 text-ink sm:text-[40px] sm:leading-[48px]">Satu tempat untuk belanja, hitung, dan berjualan</h2>
 
       <div class="mt-10 grid gap-6 lg:grid-cols-12">
-        <article class="rounded-card border border-line bg-white p-8 lg:col-span-7">
+        <article v-reveal="240" class="rounded-card border border-line bg-white p-8 transition-all duration-300 hover:-translate-y-1 hover:shadow-md lg:col-span-7">
           <span class="flex h-10 w-10 items-center justify-center rounded-full bg-mint-tint text-brand"><UiIcon name="users" :size="20" /></span>
           <h3 class="mt-5 text-xl font-semibold leading-7 text-ink">Belanja Bareng</h3>
           <p class="mt-2 text-sm text-ink-2">Gabung komunitas, isi porsimu, dan bagi ongkir secara adil. Harga grosir jadi terjangkau untuk usaha kecil.</p>
@@ -79,7 +79,7 @@
           </div>
         </article>
 
-        <article class="flex flex-col rounded-card bg-brand p-8 text-white lg:col-span-5">
+        <article v-reveal="80" class="flex flex-col rounded-card bg-brand p-8 text-white transition-all duration-300 hover:-translate-y-1 hover:shadow-md lg:col-span-5">
           <p class="micro-label text-mint">HPP bahan per unit</p>
           <p class="mt-3 text-[40px] font-semibold leading-[48px]">Rp1.100</p>
           <p class="mt-2 text-sm text-mint-tint">Rp33.000 untuk 30 porsi. Saran harga jual margin 30%: Rp1.600</p>
@@ -89,7 +89,7 @@
           </div>
         </article>
 
-        <article class="flex flex-col rounded-card border border-line bg-white p-8 lg:col-span-5">
+        <article v-reveal="160" class="flex flex-col rounded-card border border-line bg-white p-8 transition-all duration-300 hover:-translate-y-1 hover:shadow-md lg:col-span-5">
           <span class="flex h-10 w-10 items-center justify-center rounded-full bg-mint-tint text-brand"><UiIcon name="layout-grid" :size="20" /></span>
           <h3 class="mt-5 text-xl font-semibold leading-7 text-ink">Katalog UMKM</h3>
           <p class="mt-2 text-sm text-ink-2">Cari bahan baku, kemasan, dan produk di sekitarmu.</p>
@@ -103,22 +103,14 @@
             </div>
           </div>
           <div class="mt-auto grid grid-cols-4 gap-2.5 pt-5">
-            <div class="aspect-square overflow-hidden rounded-xl bg-amber-50 p-2 flex items-center justify-center border border-line" title="Tepung Terigu">
-              <svg viewBox="0 0 48 48" class="h-full w-full text-amber-700" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M14 14h20l3 24H11l3-24Z" fill="#FEF3C7" /><path d="M18 14c0-3 2.5-5 6-5s6 2 6 5" /><path d="M19 25h10M21 30h6" stroke-linecap="round" /></svg>
-            </div>
-            <div class="aspect-square overflow-hidden rounded-xl bg-emerald-50 p-2 flex items-center justify-center border border-line" title="Gula & Beras">
-              <svg viewBox="0 0 48 48" class="h-full w-full text-brand" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="12" y="12" width="24" height="26" rx="4" fill="#D1FAE5" /><path d="M18 22h12M18 28h8" stroke-linecap="round" /></svg>
-            </div>
-            <div class="aspect-square overflow-hidden rounded-xl bg-stone-100 p-2 flex items-center justify-center border border-line" title="Biji Kopi">
-              <svg viewBox="0 0 48 48" class="h-full w-full text-stone-700" fill="none" stroke="currentColor" stroke-width="1.8"><ellipse cx="20" cy="24" rx="7" ry="10" transform="rotate(-20 20 24)" fill="#D6D3D1" /><ellipse cx="30" cy="25" rx="6" ry="9" transform="rotate(15 30 25)" fill="#A8A29E" /></svg>
-            </div>
-            <div class="aspect-square overflow-hidden rounded-xl bg-orange-50 p-2 flex items-center justify-center border border-line" title="Karung Kopi">
-              <svg viewBox="0 0 48 48" class="h-full w-full text-orange-800" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M13 18c0-3 4-5 11-5s11 2 11 5l2 18c0 2-2 4-4 4H15c-2 0-4-2-4-4l2-18Z" fill="#FFEDD5" /><path d="M16 13l2-4h12l2 4" /></svg>
-            </div>
+            <img src="/5%2C%20Row%202_%205/Tepung%20terigu.png" alt="Tepung terigu" class="aspect-square w-full rounded-xl border border-[#D7E0DD]/60 object-cover" loading="lazy" />
+            <img src="/5%2C%20Row%202_%205/Gula%20pasir.png" alt="Gula pasir" class="aspect-square w-full rounded-xl border border-[#D7E0DD]/60 object-cover" loading="lazy" />
+            <img src="/5%2C%20Row%202_%205/Biji%20kopi.png" alt="Biji kopi" class="aspect-square w-full rounded-xl border border-[#D7E0DD]/60 object-cover" loading="lazy" />
+            <img src="/5%2C%20Row%202_%205/Biji%20kopi-1.png" alt="Karung biji kopi" class="aspect-square w-full rounded-xl border border-[#D7E0DD]/60 object-cover" loading="lazy" />
           </div>
         </article>
 
-        <article class="rounded-card border border-line bg-white p-8 lg:col-span-7">
+        <article v-reveal="240" class="rounded-card border border-line bg-white p-8 transition-all duration-300 hover:-translate-y-1 hover:shadow-md lg:col-span-7">
           <span class="flex h-10 w-10 items-center justify-center rounded-full bg-mint-tint text-brand"><UiIcon name="store" :size="20" /></span>
           <h3 class="mt-5 text-xl font-semibold leading-7 text-ink">Toko Publik Gratis</h3>
           <p class="mt-2 text-sm text-ink-2">Halaman toko dengan tautan sendiri dan kode QR. Pembeli bisa menemukanmu lewat Google.</p>
@@ -177,7 +169,7 @@
     </section>
 
     <!-- 5. CTA penutup -->
-    <section class="mt-24 grid items-center gap-8 overflow-hidden rounded-card bg-brand px-8 py-10 text-white lg:grid-cols-12 lg:px-12 lg:py-12">
+    <section v-reveal="0" class="mt-24 grid items-center gap-8 overflow-hidden rounded-card bg-brand px-8 py-10 text-white lg:grid-cols-12 lg:px-12 lg:py-12">
       <div class="lg:col-span-6">
         <h2 class="text-[28px] font-semibold leading-9 sm:text-[40px] sm:leading-[48px]">Siap belanja bahan lebih hemat?</h2>
         <p class="mt-3 text-sm text-mint-tint">Gabung gratis, tanpa komisi transaksi.</p>
@@ -187,7 +179,7 @@
         </div>
       </div>
       <div class="flex justify-center lg:col-span-6 lg:justify-end">
-        <img src="/Kolaborasi_Ceria_di_Pasar_UMKM.png" alt="Kolaborasi UMKM TemuUsaha" class="max-h-[260px] w-auto object-contain" />
+        <img src="/Kolaborasi_Ceria_di_Pasar_UMKM.png" alt="Kolaborasi UMKM TemuUsaha" class="landing-float max-h-[260px] w-auto object-contain" />
       </div>
     </section>
 
@@ -222,6 +214,30 @@ const emit = defineEmits<{
   (e: 'catalog'): void;
   (e: 'help'): void;
 }>();
+
+const vReveal = {
+  mounted(el: HTMLElement, binding: { value?: number }) {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const delay = binding.value ?? 0;
+    el.style.opacity = '0';
+    el.style.transform = 'translateY(24px)';
+    el.style.transition = `opacity 650ms ease-out ${delay}ms, transform 650ms ease-out ${delay}ms`;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (entry.isIntersecting) {
+            el.style.opacity = '1';
+            el.style.transform = 'translateY(0)';
+            observer.unobserve(el);
+          }
+        }
+      },
+      { threshold: 0.12 }
+    );
+    observer.observe(el);
+  }
+};
 
 const year = new Date().getFullYear();
 
@@ -279,3 +295,45 @@ const footerColumns = [
   }
 ];
 </script>
+
+<style scoped>
+@keyframes heroFadeUp {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes landingFloat {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-6px);
+  }
+}
+
+.hero-stagger {
+  opacity: 0;
+  animation: heroFadeUp 650ms ease-out var(--delay, 0ms) forwards;
+}
+
+.landing-float {
+  animation: landingFloat 5s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero-stagger {
+    opacity: 1;
+    animation: none;
+  }
+  .landing-float {
+    animation: none;
+  }
+}
+</style>
