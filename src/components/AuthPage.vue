@@ -273,7 +273,8 @@
           <div class="my-5 flex items-center gap-3 text-sm text-ink-3">
             <span class="h-px flex-1 bg-line"></span><span>atau</span><span class="h-px flex-1 bg-line"></span>
           </div>
-          <UiButton variant="secondary" block :disabled="isSubmitting" @click="submitGoogle">
+          <div v-if="useGisButton" ref="googleButtonContainer" class="flex min-h-[44px] w-full justify-center" />
+          <UiButton v-else variant="secondary" block :disabled="isSubmitting" @click="submitGoogle">
             <template #icon>
               <svg class="h-5 w-5 shrink-0" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
                 <path d="M21.35 11.1H12v2.98h5.35c-.23 1.4-1.66 4.1-5.35 4.1-3.22 0-5.85-2.67-5.85-5.96S8.78 6.26 12 6.26c1.83 0 3.06.78 3.76 1.45l2.57-2.47C16.68 3.7 14.54 2.75 12 2.75 6.89 2.75 2.75 6.89 2.75 12s4.14 9.25 9.25 9.25c5.34 0 8.88-3.75 8.88-9.04 0-.61-.07-1.07-.15-1.53Z" />
@@ -341,7 +342,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue';
 import { supabase } from '../lib/supabase';
 import { createGoogleNonce, loadGoogleIdentityScript } from '../lib/googleAuth';
 import { useWasteApp } from '../composables/useWasteApp';
@@ -404,6 +405,8 @@ const otpStep = ref(false);
 const otpEmail = ref('');
 const otpCode = ref('');
 const resendCountdown = ref(0);
+const googleButtonContainer = ref<HTMLElement | null>(null);
+const useGisButton = ref(Boolean(import.meta.env.GOOGLE_CLIENT_ID?.trim() && supabase));
 let countdownTimer: ReturnType<typeof setInterval> | null = null;
 
 const loginForm = reactive({
@@ -496,57 +499,79 @@ async function submitLogin() {
   }
 }
 
+async function initGoogleButton() {
+  const googleClientId = import.meta.env.GOOGLE_CLIENT_ID?.trim();
+  if (!googleClientId || !supabase || !googleButtonContainer.value) {
+    useGisButton.value = false;
+    return;
+  }
+
+  try {
+    await loadGoogleIdentityScript();
+    const googleId = window.google?.accounts?.id;
+    if (!googleId || !googleButtonContainer.value) {
+      useGisButton.value = false;
+      return;
+    }
+
+    const { rawNonce, hashedNonce } = await createGoogleNonce();
+    googleId.initialize({
+      client_id: googleClientId,
+      nonce: hashedNonce,
+      ux_mode: 'popup',
+      callback: async (response) => {
+        clearMessages();
+        isSubmitting.value = true;
+        try {
+          if (!supabase) throw new Error('Supabase belum dikonfigurasi.');
+          const { error } = await supabase.auth.signInWithIdToken({
+            provider: 'google',
+            token: response.credential,
+            nonce: rawNonce
+          });
+          if (error) throw error;
+          emit('authenticated');
+        } catch (err) {
+          authError.value = mapSafeErrorMessage(err, 'Gagal masuk dengan Google.');
+        } finally {
+          isSubmitting.value = false;
+        }
+      }
+    });
+
+    googleButtonContainer.value.innerHTML = '';
+    const containerWidth = Math.min(Math.max(googleButtonContainer.value.clientWidth || 360, 220), 400);
+    googleId.renderButton(googleButtonContainer.value, {
+      type: 'standard',
+      theme: 'outline',
+      size: 'large',
+      text: 'signin_with',
+      shape: 'pill',
+      width: containerWidth
+    });
+  } catch {
+    useGisButton.value = false;
+  }
+}
+
+onMounted(() => {
+  if (useGisButton.value && props.mode === 'login') {
+    void initGoogleButton();
+  }
+});
+
+watch(
+  () => props.mode,
+  (newMode) => {
+    if (newMode === 'login' && useGisButton.value) {
+      void nextTick(() => initGoogleButton());
+    }
+  }
+);
+
 async function submitGoogle() {
   clearMessages();
   isSubmitting.value = true;
-  const googleClientId = import.meta.env.GOOGLE_CLIENT_ID?.trim();
-
-  if (googleClientId && supabase) {
-    try {
-      await loadGoogleIdentityScript();
-      const googleId = window.google?.accounts?.id;
-      if (!googleId) {
-        throw new Error('Google Identity Services tidak tersedia.');
-      }
-
-      const { rawNonce, hashedNonce } = await createGoogleNonce();
-      googleId.initialize({
-        client_id: googleClientId,
-        nonce: hashedNonce,
-        callback: async (response) => {
-          try {
-            if (!supabase) throw new Error('Supabase belum dikonfigurasi.');
-            const { error } = await supabase.auth.signInWithIdToken({
-              provider: 'google',
-              token: response.credential,
-              nonce: rawNonce
-            });
-            if (error) throw error;
-            emit('authenticated');
-          } catch (err) {
-            authError.value = mapSafeErrorMessage(err, 'Gagal masuk dengan Google.');
-          } finally {
-            isSubmitting.value = false;
-          }
-        }
-      });
-
-      googleId.prompt((notification) => {
-        if (notification.isNotDisplayed?.() || notification.isSkippedMoment?.()) {
-          void continueWithGoogle().catch((err) => {
-            authError.value = mapSafeErrorMessage(err, 'Gagal masuk dengan Google.');
-            isSubmitting.value = false;
-          });
-        } else if (notification.isDismissedMoment?.()) {
-          isSubmitting.value = false;
-        }
-      });
-      return;
-    } catch {
-      // Fallback ke OAuth standar jika GIS gagal dimuat
-    }
-  }
-
   try {
     await continueWithGoogle();
   } catch (err) {

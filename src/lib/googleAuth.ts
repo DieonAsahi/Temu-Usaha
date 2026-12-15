@@ -12,6 +12,7 @@ interface GoogleAccountsId {
     client_id: string;
     nonce?: string;
     callback: (response: GoogleCredentialResponse) => void;
+    ux_mode?: 'popup' | 'redirect';
     auto_select?: boolean;
     cancel_on_tap_outside?: boolean;
   }) => void;
