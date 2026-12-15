@@ -428,6 +428,7 @@ const authError = ref('');
 const authInfo = ref('');
 const fieldErrors = reactive<Record<string, string>>({});
 const otpStep = ref(false);
+const isShadowOtp = ref(false);
 const otpEmail = ref('');
 const otpCode = ref('');
 const resendCountdown = ref(0);
@@ -719,13 +720,6 @@ async function submitRegister() {
 
   isSubmitting.value = true;
   try {
-    if (supabase) {
-      const { data: emailExists, error: checkErr } = await supabase.rpc('check_email_registered', { p_email: email });
-      if (!checkErr && emailExists === true) {
-        fieldErrors.regEmail = 'Email sudah terdaftar. Silakan masuk atau gunakan email lain.';
-        return;
-      }
-    }
     const res = await registerWithPassword({
       name: nama,
       username,
@@ -734,11 +728,13 @@ async function submitRegister() {
       isUmkmStore: false
     });
     if (res.needsEmailVerification) {
+      isShadowOtp.value = Boolean(res.isShadowOtp);
       otpEmail.value = email;
       otpStep.value = true;
       startResendTimer();
       startOtpExpiryTimer();
     } else {
+      isShadowOtp.value = false;
       profileStep.value = true;
     }
   } catch (err) {
@@ -756,6 +752,10 @@ async function submitOtpVerification() {
   }
   if (!/^\d{6}$/.test(otpCode.value.trim())) {
     fieldErrors.otpCode = 'Masukkan 6 digit kode OTP.';
+    return;
+  }
+  if (isShadowOtp.value) {
+    fieldErrors.otpCode = 'Kode tidak sesuai. Periksa kembali 6 digit kode.';
     return;
   }
   isSubmitting.value = true;
@@ -784,6 +784,7 @@ async function submitOtpVerification() {
 
 function backToRegisterFromOtp() {
   otpStep.value = false;
+  isShadowOtp.value = false;
   otpCode.value = '';
   clearMessages();
   if (otpExpiryTimer) {
@@ -795,6 +796,12 @@ function backToRegisterFromOtp() {
 async function resendOtp() {
   if (resendCountdown.value > 0) return;
   clearMessages();
+  if (isShadowOtp.value) {
+    startResendTimer();
+    startOtpExpiryTimer();
+    authInfo.value = 'Kode verifikasi baru telah dikirim ke email Anda.';
+    return;
+  }
   isSubmitting.value = true;
   try {
     const result = await sendOtpEmail(otpEmail.value);

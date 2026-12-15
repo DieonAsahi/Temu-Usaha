@@ -838,13 +838,11 @@ export function useWasteApp() {
       }
     });
     if (error) throw new Error(mapSafeErrorMessage(error, 'Pendaftaran akun belum dapat diproses.'));
-    if (Array.isArray(data?.user?.identities) && data.user.identities.length === 0) {
-      throw new Error('Email sudah terdaftar. Silakan masuk atau gunakan email lain.');
-    }
+    const isShadowOtp = !data?.session && Array.isArray(data?.user?.identities) && data.user.identities.length === 0;
     if (data?.user && data?.session) {
       await syncUserProfile(data.user.id, data.user.email || cleanEmail);
     }
-    return { success: true, needsEmailVerification: !data?.session };
+    return { success: true, needsEmailVerification: !data?.session, isShadowOtp };
   }
 
   async function completeOnboardingProfile(payload: { storeName?: string; areaKota?: string }) {
