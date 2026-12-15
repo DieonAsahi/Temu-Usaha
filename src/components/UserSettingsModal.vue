@@ -80,7 +80,7 @@
           </div>
 
           <div>
-            <label class="text-xs font-bold text-slate-700">Nama Tampilan <strong class="text-red-500">*</strong></label>
+            <label class="text-xs font-bold text-slate-700">Nama Tampilan <strong class="text-red-500">*</strong><UiInfoTooltip text="Gunakan nama asli atau nama penanggung jawab usaha (min. 2 karakter)." /></label>
             <input
               type="text"
               v-model="profileForm.nama_tampilan"
@@ -104,7 +104,7 @@
 
           <div>
             <label class="text-xs font-bold text-slate-700">
-              Nama Toko / Profesi <strong v-if="onboarding" class="text-red-500">*</strong><span v-else class="text-slate-600 font-normal">(Opsional)</span>
+              Nama Toko / Profesi <strong v-if="onboarding" class="text-red-500">*</strong><span v-else class="text-slate-600 font-normal">(Opsional)</span><UiInfoTooltip text="Nama usaha atau profil yang ditampilkan saat bertransaksi di komunitas." />
             </label>
             <input
               type="text"
@@ -213,7 +213,7 @@
           </div>
 
           <div>
-            <label class="text-xs font-bold text-slate-700">Nomor WhatsApp <strong class="text-red-500">*</strong></label>
+            <label class="text-xs font-bold text-slate-700">Nomor WhatsApp <strong class="text-red-500">*</strong><UiInfoTooltip text="Gunakan nomor aktif format 08... atau 628... untuk koordinasi pesanan." /></label>
             <input
               type="text"
               v-model="profileForm.no_wa"
@@ -351,6 +351,7 @@
 
 <script setup lang="ts">
 import { ref, reactive } from 'vue';
+import UiInfoTooltip from './ui/UiInfoTooltip.vue';
 import { useWasteApp } from '../composables/useWasteApp';
 import { showToast } from '../composables/useToast';
 import { normalizeWhatsAppNumber } from '../lib/whatsapp';

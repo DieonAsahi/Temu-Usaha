@@ -505,7 +505,7 @@ export function useWasteApp() {
           typeof localStorage !== 'undefined' &&
           localStorage.getItem(`temuusaha_onboarding_dismissed_${userId}`) === '1';
         if (!profile.no_wa?.trim() && !onboardingDismissed) {
-          isProfileModalOpen.value = true;
+          // Jangan auto-open modal Lengkapi Profil; pengguna dapat membukanya secara eksplisit dari halaman Akun.
         }
         const { data: emailVerified, error: verificationError } = await supabase.rpc('sync_my_email_verification');
         if (verificationError) throw verificationError;
@@ -535,7 +535,7 @@ export function useWasteApp() {
         if (insertError) throw insertError;
         currentUser.value = defaultProfile;
         profiles.value.push(defaultProfile);
-        isProfileModalOpen.value = true;
+        // Jangan auto-open modal Lengkapi Profil; biarkan pengguna melengkapi melalui Step 2 atau tombol eksplisit.
         const { data: emailVerified, error: verificationError } = await supabase.rpc('sync_my_email_verification');
         if (verificationError) throw verificationError;
         currentUser.value.email_terverifikasi = Boolean(emailVerified);

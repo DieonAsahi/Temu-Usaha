@@ -310,12 +310,6 @@
               <input id="reg-name" v-model.trim="registerForm.nama" type="text" autocomplete="name" placeholder="Nama lengkap" :aria-invalid="Boolean(fieldErrors.regName)" :class="[inputClass, 'pl-10', fieldErrors.regName ? inputErrorClass : '']" @input="clearFieldError('regName')" />
             </div>
           </UiField>
-          <UiField label="Nama Toko" for-id="reg-username" required :error="fieldErrors.regUsername" tooltip="Nama usaha/toko yang akan tampil di etalase publik TemuUsaha.">
-            <div class="relative">
-              <UiIcon name="at-sign" :size="20" :class="['pointer-events-none absolute left-3 top-1/2 -translate-y-1/2', fieldErrors.regUsername ? 'text-[#DC2626]' : 'text-ink-3']" />
-              <input id="reg-username" v-model.trim="registerForm.username" type="text" autocomplete="username" placeholder="kopi_busari" :aria-invalid="Boolean(fieldErrors.regUsername)" :class="[inputClass, 'pl-10', fieldErrors.regUsername ? inputErrorClass : '']" @input="clearFieldError('regUsername')" />
-            </div>
-          </UiField>
           <UiField label="Email" for-id="reg-email" required :error="fieldErrors.regEmail" tooltip="Wajib format email aktif (contoh: nama@gmail.com) untuk menerima kode OTP.">
             <div class="relative">
               <UiIcon name="mail" :size="20" :class="['pointer-events-none absolute left-3 top-1/2 -translate-y-1/2', fieldErrors.regEmail ? 'text-[#DC2626]' : 'text-ink-3']" />
@@ -686,16 +680,10 @@ async function submitGoogle() {
 async function submitRegister() {
   clearMessages();
   const nama = registerForm.nama.trim();
-  const username = registerForm.username.trim();
   const email = registerForm.email.trim();
 
   if (nama.length < 2) {
     fieldErrors.regName = 'Nama lengkap minimal 2 karakter.';
-  }
-  if (!username) {
-    fieldErrors.regUsername = 'Nama toko wajib diisi untuk akun UMKM.';
-  } else if (!/^[a-z0-9_]+$/.test(username)) {
-    fieldErrors.regUsername = 'Username hanya boleh berisi huruf kecil, angka, dan garis bawah (_) tanpa spasi.';
   }
   if (!email) {
     fieldErrors.regEmail = 'Email wajib diisi.';
@@ -710,7 +698,6 @@ async function submitRegister() {
   }
   if (
     fieldErrors.regName ||
-    fieldErrors.regUsername ||
     fieldErrors.regEmail ||
     fieldErrors.regPassword ||
     registerForm.password !== registerForm.confirmPassword
@@ -722,7 +709,7 @@ async function submitRegister() {
   try {
     const res = await registerWithPassword({
       name: nama,
-      username,
+      username: '',
       email,
       password: registerForm.password,
       isUmkmStore: false
