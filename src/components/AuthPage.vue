@@ -5,7 +5,7 @@
   <main v-if="onboardingStep" class="flex min-h-screen w-full flex-1 flex-col bg-canvas">
     <header class="mx-auto flex w-full max-w-[1440px] items-center justify-between px-6 py-6 sm:px-[60px]">
       <button type="button" aria-label="TemuUsaha, ke beranda" @click="$emit('navigate', '/')">
-        <img src="/Logo TemuUsaha.png" alt="TemuUsaha" class="h-10 sm:h-11 w-auto object-contain" />
+        <img src="/Logo TemuUsaha.png" alt="TemuUsaha" class="h-12 w-auto origin-left scale-125 object-contain sm:h-14" />
       </button>
       <button type="button" class="inline-flex items-center gap-2 text-sm text-ink-2 hover:text-ink" @click="leaveOnboarding">
         <UiIcon name="log-out" :size="20" />
@@ -139,7 +139,7 @@
   </main>
 
   <!-- MASUK / DAFTAR -->
-  <main v-else class="relative isolate flex min-h-screen w-full flex-1 overflow-hidden bg-canvas">
+  <main v-else class="relative isolate m-0 flex min-h-screen w-full flex-1 overflow-hidden bg-canvas p-0">
     <div
       aria-hidden="true"
       class="pointer-events-none absolute -left-[250px] -top-[170px] -z-10 h-[1000px] w-[1000px] rounded-full"
@@ -201,11 +201,32 @@
 
       <!-- Kanan: kartu form -->
       <section class="w-full max-w-[440px] justify-self-center rounded-modal border border-line bg-white p-6 sm:p-10 lg:justify-self-end">
-        <UiTabs
-          :model-value="mode"
-          :tabs="[{ value: 'login', label: 'Masuk' }, { value: 'register', label: 'Daftar' }]"
-          @update:model-value="(value) => $emit('navigate', value === 'register' ? '/register' : '/login')"
-        />
+        <div class="grid w-full grid-cols-2 rounded-full border border-[#D7E0DD] bg-[#F4F7F6] p-1" role="tablist" aria-label="Pilih mode autentikasi">
+          <button
+            type="button"
+            role="tab"
+            :aria-selected="mode === 'login'"
+            :class="[
+              'rounded-full py-2.5 text-center text-sm transition',
+              mode === 'login' ? 'bg-[#E3F1EC] font-semibold text-[#065F46]' : 'font-medium text-ink-2 hover:text-ink'
+            ]"
+            @click="$emit('navigate', '/login')"
+          >
+            Masuk
+          </button>
+          <button
+            type="button"
+            role="tab"
+            :aria-selected="mode === 'register'"
+            :class="[
+              'rounded-full py-2.5 text-center text-sm transition',
+              mode === 'register' ? 'bg-[#E3F1EC] font-semibold text-[#065F46]' : 'font-medium text-ink-2 hover:text-ink'
+            ]"
+            @click="$emit('navigate', '/register')"
+          >
+            Daftar
+          </button>
+        </div>
 
         <h2 class="mt-6 text-[28px] font-semibold leading-9 text-ink">
           {{ mode === 'register' ? 'Buat akun gratis' : 'Selamat datang kembali' }}
