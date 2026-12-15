@@ -4,12 +4,12 @@
     <!-- 1. Hero -->
     <section class="grid items-start gap-10 lg:grid-cols-12 lg:gap-6">
       <div class="lg:col-span-7">
-        <p class="micro-label text-ink-3">Platform belanja bareng untuk UMKM</p>
+        <p class="micro-label text-ink-3">PLATFORM PENGADAAN BERSAMA</p>
         <h1 class="mt-4 text-[40px] font-semibold leading-[48px] tracking-[-0.02em] text-ink sm:text-[56px] sm:leading-[64px]">
           Belanja bahan bareng.<br />Usaha tumbuh bareng.
         </h1>
         <p class="mt-5 max-w-[560px] text-base text-ink-2">
-          Patungan bahan baku dengan UMKM sekitarmu, hitung HPP dan harga jual dengan rapi, lalu jualan lewat toko publik gratis.
+          Gabungkan belanja bahan baku dengan UMKM lain, cek apakah patungan benar-benar lebih hemat, bagi ongkir secara adil, lalu catat otomatis ke Buku Kas dan HPP.
         </p>
         <div class="mt-8 flex flex-wrap gap-4">
           <UiButton @click="$emit('register')">Daftar Gratis</UiButton>
@@ -23,7 +23,7 @@
       <article class="rounded-card border border-line bg-white p-6 lg:col-span-5" aria-label="Contoh cek hemat patungan">
         <div class="flex items-start justify-between gap-3">
           <div>
-            <p class="micro-label text-ink-3">Cek hemat patungan</p>
+            <p class="micro-label text-ink-3">PATUNGAN TEPUNG TERIGU 10 KG</p>
             <h2 class="mt-1 text-xl font-semibold leading-7 text-ink">Smart Cost Check</h2>
           </div>
           <span class="shrink-0 rounded-full bg-spark px-3 py-1 text-xs font-semibold text-ink">Hemat Rp15.000</span>
@@ -31,7 +31,7 @@
         <div class="mt-5 overflow-hidden rounded-control border border-line">
           <table class="w-full text-left text-sm">
             <thead class="bg-surface-soft text-ink-2">
-              <tr><th scope="col" class="px-4 py-2 font-medium">Barang</th><th scope="col" class="px-4 py-2 text-right font-medium">Porsi</th><th scope="col" class="px-4 py-2 text-right font-medium">Bayar</th></tr>
+              <tr><th scope="col" class="px-4 py-2 font-medium">Anggota</th><th scope="col" class="px-4 py-2 text-right font-medium">Porsi</th><th scope="col" class="px-4 py-2 text-right font-medium">Total Bayar</th></tr>
             </thead>
             <tbody class="divide-y divide-line">
               <tr v-for="row in costRows" :key="row.item">
@@ -44,9 +44,20 @@
         </div>
         <p class="mt-4 flex items-start gap-2 rounded-control bg-mint-tint px-4 py-3 text-sm text-brand">
           <UiIcon name="check" :size="16" class="mt-0.5 shrink-0" />
-          Lebih hemat Rp15.000 dibanding beli eceran, sudah termasuk bagian ongkir.
+          Total grup Rp165.000 (sudah termasuk ongkir Rp20.000)
         </p>
       </article>
+    </section>
+
+    <!-- 1b. Bar statistik 4 kolom -->
+    <section class="mt-12 rounded-card border border-line bg-white p-6 sm:p-8" aria-label="Statistik platform">
+      <div class="grid grid-cols-2 gap-6 lg:grid-cols-4">
+        <div v-for="stat in stats" :key="stat.label" class="flex flex-col gap-1">
+          <UiIcon :name="stat.icon" :size="20" class="text-teal" />
+          <p class="mt-2 text-[28px] font-semibold leading-9 text-ink sm:text-[32px]">{{ stat.value }}</p>
+          <p class="text-sm text-ink-2">{{ stat.label }}</p>
+        </div>
+      </div>
     </section>
 
     <!-- 2. Fitur (bento) -->
@@ -152,14 +163,17 @@
     </section>
 
     <!-- 5. CTA penutup -->
-    <section class="mt-24 flex flex-col gap-6 rounded-card bg-mint-tint px-8 py-12 sm:flex-row sm:items-center sm:justify-between sm:px-12">
-      <div>
-        <h2 class="text-[28px] font-semibold leading-9 text-ink sm:text-[40px] sm:leading-[48px]">Siap belanja bahan lebih hemat?</h2>
-        <p class="mt-2 text-sm text-ink-2">Gratis selamanya. Tanpa komisi transaksi.</p>
+    <section class="mt-24 grid items-center gap-8 overflow-hidden rounded-card bg-brand px-8 py-10 text-white lg:grid-cols-12 lg:px-12 lg:py-12">
+      <div class="lg:col-span-6">
+        <h2 class="text-[28px] font-semibold leading-9 sm:text-[40px] sm:leading-[48px]">Siap belanja bahan lebih hemat?</h2>
+        <p class="mt-3 text-sm text-mint-tint">Gabung gratis, tanpa komisi transaksi.</p>
+        <div class="mt-6 flex flex-wrap gap-3">
+          <button type="button" class="inline-flex h-11 items-center rounded-full bg-white px-6 text-sm font-semibold text-brand transition hover:bg-mint-tint" @click="$emit('register')">Daftar Gratis</button>
+          <button type="button" class="inline-flex h-11 items-center rounded-full border border-white/30 px-6 text-sm font-semibold text-white transition hover:bg-white/10" @click="$emit('login')">Masuk</button>
+        </div>
       </div>
-      <div class="flex shrink-0 gap-4">
-        <UiButton @click="$emit('register')">Daftar Gratis</UiButton>
-        <UiButton variant="secondary" @click="$emit('login')">Masuk</UiButton>
+      <div class="flex justify-center lg:col-span-6 lg:justify-end">
+        <img src="/Kolaborasi_Ceria_di_Pasar_UMKM.png" alt="Kolaborasi UMKM TemuUsaha" class="max-h-[260px] w-auto object-contain" />
       </div>
     </section>
 
@@ -167,11 +181,8 @@
     <footer class="mt-24 border-t border-line pt-10">
       <div class="grid gap-10 md:grid-cols-12">
         <div class="md:col-span-6">
-          <div class="flex items-center gap-2.5">
-            <span class="flex h-9 w-9 items-center justify-center rounded-full bg-brand text-white"><UiIcon name="shopping-basket" :size="18" /></span>
-            <span class="text-base font-semibold text-ink">TemuUsaha</span>
-          </div>
-          <p class="mt-3 max-w-[320px] text-sm text-ink-2">Belanja bersama, tumbuh bersama. Platform kolaborasi pengadaan untuk UMKM.</p>
+          <img src="/Logo TemuUsaha.png" alt="TemuUsaha" class="h-8 w-auto object-contain" />
+          <p class="mt-3 max-w-[320px] text-sm text-ink-2">Belanja Bersama. Tumbuh Bersama.</p>
         </div>
         <nav v-for="column in footerColumns" :key="column.title" class="md:col-span-2" :aria-label="column.title">
           <p class="micro-label text-ink-3">{{ column.title }}</p>
@@ -200,12 +211,19 @@ const emit = defineEmits<{
 
 const year = new Date().getFullYear();
 
-const heroPoints = ['Gratis tanpa komisi', 'Lokasi tepat dikaburkan', 'Chat teks di aplikasi'];
+const heroPoints = ['Gratis tanpa komisi', 'Chat transparan, nama asli', 'Halaman toko gratis'];
+
+const stats = [
+  { value: '1.284', label: 'UMKM bergabung', icon: 'users' },
+  { value: '86', label: 'komunitas aktif', icon: 'users' },
+  { value: '3.420', label: 'barang di katalog', icon: 'package' },
+  { value: '412', label: 'pesanan selesai', icon: 'check-circle' }
+];
 
 const costRows = [
-  { item: 'Tepung terigu', qty: '10 kg', pay: 'Rp125.000' },
-  { item: 'Gula pasir', qty: '5 kg', pay: 'Rp79.000' },
-  { item: 'Kardus kue', qty: '100 pcs', pay: 'Rp180.000' }
+  { item: 'Kopi Bu Sari', qty: '1 kg', pay: 'Rp16.500' },
+  { item: 'Roti Pak Dwi', qty: '2 kg', pay: 'Rp33.000' },
+  { item: 'Batik Kencana', qty: '7 kg', pay: 'Rp115.500' }
 ];
 
 const steps = [
