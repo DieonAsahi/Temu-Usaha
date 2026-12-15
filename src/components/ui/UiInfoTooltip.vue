@@ -2,19 +2,17 @@
   <span ref="rootRef" class="relative inline-flex items-center align-middle">
     <button
       type="button"
-      class="inline-flex h-4 w-4 items-center justify-center rounded-full border border-ink-3/60 text-[10px] font-bold leading-none text-ink-3 transition hover:border-brand hover:text-brand focus:outline-none focus:ring-2 focus:ring-brand/30"
+      class="ml-1.5 inline-flex h-4 w-4 items-center justify-center rounded-full border border-[#065F46]/40 text-[11px] font-semibold leading-none text-[#065F46] transition hover:border-[#065F46] focus:outline-none focus:ring-2 focus:ring-[#065F46]/30"
       :aria-label="label || 'Informasi pengisian'"
       :aria-expanded="isOpen"
-      @click.stop="toggle"
-      @mouseenter="isOpen = true"
-      @mouseleave="isOpen = false"
+      @click.stop.prevent="isOpen = !isOpen"
     >
       !
     </button>
     <span
       v-if="isOpen"
       role="tooltip"
-      class="absolute bottom-full left-1/2 z-50 mb-2 w-60 -translate-x-1/2 rounded-lg border border-line bg-ink px-3 py-2 text-xs font-normal leading-relaxed text-white shadow-lg"
+      class="absolute bottom-full left-1/2 z-30 mb-2 w-max max-w-[240px] -translate-x-1/2 rounded-lg border border-line bg-ink px-3 py-2 text-xs font-normal leading-relaxed text-white shadow-lg"
     >
       {{ text }}
     </span>
@@ -31,10 +29,6 @@ defineProps<{
 
 const isOpen = ref(false);
 const rootRef = ref<HTMLElement | null>(null);
-
-function toggle() {
-  isOpen.value = !isOpen.value;
-}
 
 function handleOutsideClick(event: MouseEvent) {
   if (!isOpen.value) return;

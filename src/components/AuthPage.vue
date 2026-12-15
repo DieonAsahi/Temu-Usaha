@@ -121,13 +121,7 @@
           <p class="mt-2 text-sm text-ink-2">Bantu anggota komunitas mengenalmu. Kamu bisa melewati langkah ini dan melengkapinya nanti.</p>
 
           <div class="mt-6 space-y-6">
-            <UiField for-id="onb-store" helper="Dipakai sebagai nama Toko Saya. Bisa diubah kapan saja." :error="fieldErrors.storeName">
-              <template #label>
-                <span class="inline-flex items-center gap-1.5">
-                  Nama Usaha
-                  <UiInfoTooltip text="Nama usaha atau profil yang ditampilkan saat bertransaksi di komunitas." />
-                </span>
-              </template>
+            <UiField label="Nama Usaha" for-id="onb-store" helper="Dipakai sebagai nama Toko Saya. Bisa diubah kapan saja." :error="fieldErrors.storeName" tooltip="Nama usaha atau profil yang ditampilkan saat bertransaksi di komunitas.">
               <div class="relative">
                 <UiIcon name="store" :size="20" :class="['pointer-events-none absolute left-3 top-1/2 -translate-y-1/2', fieldErrors.storeName ? 'text-[#DC2626]' : 'text-ink-3']" />
                 <input id="onb-store" v-model.trim="onboardingForm.storeName" type="text" placeholder="Contoh: Kopi Bu Sari" :aria-invalid="Boolean(fieldErrors.storeName)" :class="[inputClass, 'pl-10', fieldErrors.storeName ? inputErrorClass : '']" @input="clearFieldError('storeName')" />
@@ -317,49 +311,25 @@
 
         <!-- FORM DAFTAR -->
         <form v-else novalidate class="mt-6 space-y-6" @submit.prevent="submitRegister">
-          <UiField for-id="reg-name" required :error="fieldErrors.regName">
-            <template #label>
-              <span class="inline-flex items-center gap-1.5">
-                Nama
-                <UiInfoTooltip text="Gunakan nama asli atau nama penanggung jawab usaha (min. 2 karakter)." />
-              </span>
-            </template>
+          <UiField label="Nama" for-id="reg-name" required :error="fieldErrors.regName" tooltip="Isi nama lengkap asli atau penanggung jawab usaha (minimal 2 karakter).">
             <div class="relative">
               <UiIcon name="user" :size="20" :class="['pointer-events-none absolute left-3 top-1/2 -translate-y-1/2', fieldErrors.regName ? 'text-[#DC2626]' : 'text-ink-3']" />
               <input id="reg-name" v-model.trim="registerForm.nama" type="text" autocomplete="name" placeholder="Nama lengkap" :aria-invalid="Boolean(fieldErrors.regName)" :class="[inputClass, 'pl-10', fieldErrors.regName ? inputErrorClass : '']" @input="clearFieldError('regName')" />
             </div>
           </UiField>
-          <UiField for-id="reg-username" required :error="fieldErrors.regUsername">
-            <template #label>
-              <span class="inline-flex items-center gap-1.5">
-                Nama Toko
-                <UiInfoTooltip text="Nama unik toko/usaha Anda yang akan tampil di etalase publik." />
-              </span>
-            </template>
+          <UiField label="Nama Toko" for-id="reg-username" required :error="fieldErrors.regUsername" tooltip="Nama usaha/toko yang akan tampil di etalase publik TemuUsaha.">
             <div class="relative">
               <UiIcon name="at-sign" :size="20" :class="['pointer-events-none absolute left-3 top-1/2 -translate-y-1/2', fieldErrors.regUsername ? 'text-[#DC2626]' : 'text-ink-3']" />
               <input id="reg-username" v-model.trim="registerForm.username" type="text" autocomplete="username" placeholder="kopi_busari" :aria-invalid="Boolean(fieldErrors.regUsername)" :class="[inputClass, 'pl-10', fieldErrors.regUsername ? inputErrorClass : '']" @input="clearFieldError('regUsername')" />
             </div>
           </UiField>
-          <UiField for-id="reg-email" required :error="fieldErrors.regEmail">
-            <template #label>
-              <span class="inline-flex items-center gap-1.5">
-                Email
-                <UiInfoTooltip text="Gunakan email aktif (contoh: nama@gmail.com) untuk menerima kode OTP." />
-              </span>
-            </template>
+          <UiField label="Email" for-id="reg-email" required :error="fieldErrors.regEmail" tooltip="Wajib format email aktif (contoh: nama@gmail.com) untuk menerima kode OTP.">
             <div class="relative">
               <UiIcon name="mail" :size="20" :class="['pointer-events-none absolute left-3 top-1/2 -translate-y-1/2', fieldErrors.regEmail ? 'text-[#DC2626]' : 'text-ink-3']" />
               <input id="reg-email" v-model.trim="registerForm.email" type="email" autocomplete="email" placeholder="nama@gmail.com" :aria-invalid="Boolean(fieldErrors.regEmail)" :class="[inputClass, 'pl-10', fieldErrors.regEmail ? inputErrorClass : '']" @input="clearFieldError('regEmail')" />
             </div>
           </UiField>
-          <UiField for-id="reg-password" required :error="fieldErrors.regPassword">
-            <template #label>
-              <span class="inline-flex items-center gap-1.5">
-                Password
-                <UiInfoTooltip text="Minimal 8 karakter. Disarankan kombinasi huruf dan angka." />
-              </span>
-            </template>
+          <UiField label="Password" for-id="reg-password" required :error="fieldErrors.regPassword" tooltip="Minimal 8 karakter, disarankan kombinasi huruf dan angka.">
             <div class="relative">
               <UiIcon name="lock" :size="20" :class="['pointer-events-none absolute left-3 top-1/2 -translate-y-1/2', fieldErrors.regPassword ? 'text-[#DC2626]' : 'text-ink-3']" />
               <input
@@ -377,13 +347,7 @@
               </button>
             </div>
           </UiField>
-          <UiField for-id="reg-confirm" required :error="confirmMismatch ? 'Konfirmasi password harus sama persis.' : undefined">
-            <template #label>
-              <span class="inline-flex items-center gap-1.5">
-                Konfirmasi Password
-                <UiInfoTooltip text="Ketik ulang password yang sama persis." />
-              </span>
-            </template>
+          <UiField label="Konfirmasi Password" for-id="reg-confirm" required :error="confirmMismatch ? 'Konfirmasi password harus sama persis.' : undefined" tooltip="Ketik ulang password yang sama persis dengan kolom di atas.">
             <div class="relative">
               <UiIcon name="lock" :size="20" :class="['pointer-events-none absolute left-3 top-1/2 -translate-y-1/2', confirmMismatch ? 'text-danger' : 'text-ink-3']" />
               <input
