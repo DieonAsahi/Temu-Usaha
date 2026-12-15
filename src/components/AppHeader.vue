@@ -5,7 +5,7 @@
       <!-- Logo -->
       <button type="button" class="flex min-w-[160px] shrink-0 items-center gap-2.5 overflow-visible sm:min-w-[190px]" aria-label="TemuUsaha, ke beranda" @click="$emit('navigate-home')">
         <img src="/Logo TemuUsaha.png" alt="TemuUsaha" class="-my-3 h-16 w-auto object-contain sm:-my-4 sm:h-20" />
-        <span v-if="variant === 'admin'" class="rounded-full bg-mint-tint px-2.5 py-0.5 text-xs font-medium text-brand">Admin</span>
+        <span v-if="variant === 'admin'" class="inline-flex h-6 items-center gap-1 rounded-full bg-mint-tint px-2 text-xs font-medium uppercase tracking-[0.04em] text-brand"><UiIcon name="shield-check" :size="14" />Admin</span>
       </button>
 
       <!-- Menu kapsul desktop -->
@@ -144,7 +144,7 @@ const menuItems = computed(() => {
     return [
       { key: 'dasbor', label: 'Dasbor', icon: 'layout-grid', active: adminTab.value === 'dasbor', count: 0, onClick: () => (adminTab.value = 'dasbor') },
       { key: 'laporan', label: 'Laporan', icon: 'flag', active: adminTab.value === 'laporan', count: adminPendingCount.value, onClick: () => (adminTab.value = 'laporan') },
-      { key: 'audit', label: 'Log Audit', icon: 'file-text', active: adminTab.value === 'audit', count: 0, onClick: () => (adminTab.value = 'audit') }
+      { key: 'audit', label: 'Log Audit', icon: 'scroll-text', active: adminTab.value === 'audit', count: 0, onClick: () => (adminTab.value = 'audit') }
     ];
   }
   if (variant.value === 'guest') {

@@ -90,6 +90,8 @@ const { loadUserCatalogSignals, recordCatalogSignal, refreshConfirmedPurchases }
 // Auth Modal state
 const isAuthModalOpen = ref<boolean>(false);
 const isProfileModalOpen = ref<boolean>(false);
+/** true setelah sesi Supabase selesai dibaca, agar halaman terlindungi (mis. /admin) tidak menolak pengguna sebelum profilnya termuat. */
+const isAuthResolved = ref<boolean>(!isSupabaseConfigured);
 const authModalMessage = ref<string>('Masuk untuk melanjutkan tindakan ini.');
 const completedContextualAction = ref<{ type: string; payload?: unknown; sequence: number } | null>(null);
 let contextualActionSequence = 0;
@@ -504,7 +506,8 @@ export function useWasteApp() {
         const onboardingDismissed =
           typeof localStorage !== 'undefined' &&
           localStorage.getItem(`temuusaha_onboarding_dismissed_${userId}`) === '1';
-        if (!profile.no_wa?.trim() && !onboardingDismissed) {
+        // Admin tidak berjualan, jadi tidak perlu dimintai Lengkapi Profil Usaha.
+        if (profile.peran_sistem !== 'admin' && !profile.no_wa?.trim() && !onboardingDismissed) {
           isProfileModalOpen.value = true;
         }
         const { data: emailVerified, error: verificationError } = await supabase.rpc('sync_my_email_verification');
@@ -621,6 +624,7 @@ export function useWasteApp() {
         showToast(mapSafeErrorMessage(err, 'Sesi masuk belum dapat dibaca.'), 'error');
       } finally {
         authSessionInitPromise = null;
+        isAuthResolved.value = true;
       }
     }
   }
@@ -2720,6 +2724,7 @@ Apakah masih tersedia untuk saya ambil? Terima kasih.`;
     fetchPublicProfiles,
     isAuthenticated,
     isAdmin,
+    isAuthResolved,
     isAccountSanctioned,
     isAuthModalOpen,
     isProfileModalOpen,

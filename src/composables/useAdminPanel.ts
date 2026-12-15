@@ -9,6 +9,8 @@ export interface AdminReportRow {
   target_type: string;
   target_id: string;
   target_title: string;
+  /** Baris kedua kolom Konten (Figma): nama toko pemilik barang, jumlah anggota komunitas, atau tautan toko. */
+  target_subtitle?: string;
   alasan: string;
   keterangan: string;
   foto_bukti: string;
@@ -130,6 +132,8 @@ export function useAdminPanel() {
         };
       });
 
+      await attachTargetSubtitles(reports.value);
+
       auditLogs.value = rawAudits.map((a) => {
         const adminId = String(a.admin_id || '');
         return {
@@ -145,6 +149,65 @@ export function useAdminPanel() {
       });
     } finally {
       isLoading.value = false;
+    }
+  }
+
+  /**
+   * Lengkapi baris kedua tiap laporan seperti di Figma Dasbor Moderasi.
+   * Bersifat best effort: kalau satu kueri ditolak RLS, baris tetap menampilkan nama pelapor.
+   */
+  async function attachTargetSubtitles(rows: AdminReportRow[]) {
+    if (!supabase || !rows.length) return;
+    const db = supabase;
+    const idsOf = (types: string[]) =>
+      Array.from(new Set(rows.filter((r) => types.includes(r.target_type.toLowerCase()) && r.target_id).map((r) => r.target_id)));
+    const productIds = idsOf(['barang', 'produk', 'showcase_product', 'product']);
+    const storeIds = idsOf(['toko', 'profile']);
+    const groupIds = idsOf(['komunitas', 'community']);
+    const subtitles = new Map<string, string>();
+
+    try {
+      const productOwner = new Map<string, string>();
+      if (productIds.length) {
+        const { data } = await db.from('showcase_products').select('id, owner_id').in('id', productIds);
+        for (const p of (data || []) as Array<{ id: string; owner_id?: string }>) {
+          if (p.owner_id) productOwner.set(p.id, p.owner_id);
+        }
+      }
+      const profileIds = Array.from(new Set([...storeIds, ...productOwner.values()]));
+      const profiles = new Map<string, { nama_toko_profesi?: string; nama_tampilan?: string; slug_toko?: string }>();
+      if (profileIds.length) {
+        const { data } = await db.from('public_profiles').select('id, nama_tampilan, nama_toko_profesi, slug_toko').in('id', profileIds);
+        for (const p of (data || []) as Array<{ id: string; nama_tampilan?: string; nama_toko_profesi?: string; slug_toko?: string }>) {
+          profiles.set(p.id, p);
+        }
+      }
+      productOwner.forEach((ownerId, productId) => {
+        const owner = profiles.get(ownerId);
+        const name = owner?.nama_toko_profesi || owner?.nama_tampilan;
+        if (name) subtitles.set(`p:${productId}`, name);
+      });
+      const host = typeof window !== 'undefined' ? window.location.host : 'temuusaha.id';
+      storeIds.forEach((id) => {
+        const slug = profiles.get(id)?.slug_toko;
+        if (slug) subtitles.set(`s:${id}`, `${host}/toko/${slug}`);
+      });
+      if (groupIds.length) {
+        const { data } = await db.from('community_members').select('community_id').eq('status', 'approved').in('community_id', groupIds);
+        const counts = new Map<string, number>();
+        for (const m of (data || []) as Array<{ community_id: string }>) counts.set(m.community_id, (counts.get(m.community_id) || 0) + 1);
+        groupIds.forEach((id) => subtitles.set(`c:${id}`, `${counts.get(id) || 0} anggota`));
+      }
+    } catch {
+      // Abaikan: subjudul hanya pelengkap tampilan.
+    }
+
+    for (const r of rows) {
+      const t = r.target_type.toLowerCase();
+      const key = productIds.includes(r.target_id) && ['barang', 'produk', 'showcase_product', 'product'].includes(t)
+        ? `p:${r.target_id}`
+        : ['toko', 'profile'].includes(t) ? `s:${r.target_id}` : `c:${r.target_id}`;
+      r.target_subtitle = subtitles.get(key);
     }
   }
 
