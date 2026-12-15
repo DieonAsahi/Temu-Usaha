@@ -106,13 +106,6 @@
           </p>
 
           <UiButton type="submit" block class="mt-6" :loading="isSubmitting" :disabled="otpExpirySeconds <= 0">{{ isSubmitting ? 'Memverifikasi...' : 'Verifikasi' }}</UiButton>
-          <button
-            type="button"
-            class="mt-3 w-full text-center text-sm font-medium text-ink-2 transition hover:text-ink"
-            @click="backToRegisterFromOtp"
-          >
-            ← Kembali ke form daftar
-          </button>
         </form>
 
         <!-- Lengkapi profil usaha -->
@@ -347,7 +340,7 @@
               </button>
             </div>
           </UiField>
-          <UiField label="Konfirmasi Password" for-id="reg-confirm" required :error="confirmMismatch ? 'Konfirmasi password harus sama persis.' : undefined" tooltip="Ketik ulang password yang sama persis dengan kolom di atas.">
+          <UiField label="Konfirmasi Password" for-id="reg-confirm" required :error="confirmMismatch ? 'Konfirmasi password harus sama.' : undefined" tooltip="Ketik ulang password yang sama persis dengan kolom di atas.">
             <div class="relative">
               <UiIcon name="lock" :size="20" :class="['pointer-events-none absolute left-3 top-1/2 -translate-y-1/2', confirmMismatch ? 'text-danger' : 'text-ink-3']" />
               <input
@@ -726,6 +719,13 @@ async function submitRegister() {
 
   isSubmitting.value = true;
   try {
+    if (supabase) {
+      const { data: emailExists, error: checkErr } = await supabase.rpc('check_email_registered', { p_email: email });
+      if (!checkErr && emailExists === true) {
+        fieldErrors.regEmail = 'Email sudah terdaftar. Silakan masuk atau gunakan email lain.';
+        return;
+      }
+    }
     const res = await registerWithPassword({
       name: nama,
       username,
@@ -835,7 +835,7 @@ async function submitOnboardingProfile() {
 
 async function leaveOnboarding() {
   if (otpStep.value) {
-    resetOtpStep();
+    backToRegisterFromOtp();
     return;
   }
   profileStep.value = false;

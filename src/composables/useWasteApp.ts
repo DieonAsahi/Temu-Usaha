@@ -838,6 +838,9 @@ export function useWasteApp() {
       }
     });
     if (error) throw new Error(mapSafeErrorMessage(error, 'Pendaftaran akun belum dapat diproses.'));
+    if (Array.isArray(data?.user?.identities) && data.user.identities.length === 0) {
+      throw new Error('Email sudah terdaftar. Silakan masuk atau gunakan email lain.');
+    }
     if (data?.user && data?.session) {
       await syncUserProfile(data.user.id, data.user.email || cleanEmail);
     }
