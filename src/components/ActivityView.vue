@@ -126,10 +126,10 @@
           </p>
           <button
             type="button"
-            class="mt-5 inline-flex items-center gap-2 text-[13px] font-medium text-[#0F2A24] transition hover:text-[#065F46]"
+            class="mt-5 inline-flex h-[40px] items-center justify-center gap-2 rounded-[10px] border border-[#D7E0DD] bg-white px-4 text-[13px] font-medium text-[#0F2A24] transition-colors hover:bg-[#F7FAF9]"
             @click="notifFilter = 'semua'"
           >
-            <UiIcon name="settings" :size="16" />
+            <UiIcon name="settings" :size="16" class="h-4 w-4 text-[#4B5F59]" />
             Pengaturan notifikasi
           </button>
         </div>
