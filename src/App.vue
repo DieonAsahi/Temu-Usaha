@@ -508,6 +508,7 @@
 
 <script setup lang="ts">
 import { ref, computed, defineAsyncComponent, onMounted, watch, nextTick } from 'vue';
+import { applySeoMeta, resolveRouteSeoMeta } from './composables/useSeoMeta';
 import { mapSafeErrorMessage } from './lib/safeError';
 import {
   WasteListing,
@@ -621,6 +622,14 @@ const isAuthView = computed(
 );
 /** Tamu yang membuka / melihat Landing; katalog tamu ada di /katalog. */
 const isLanding = computed(() => !isAuthenticated.value && currentPath.value === '/');
+
+watch(
+  currentPath,
+  (path) => {
+    applySeoMeta(resolveRouteSeoMeta(path));
+  },
+  { immediate: true }
+);
 const authPageMode = computed<'login' | 'register'>(() =>
   currentPath.value === '/register' ? 'register' : 'login'
 );

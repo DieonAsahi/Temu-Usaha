@@ -33,7 +33,10 @@ export default async function handler(req: Request): Promise<Response> {
   const supabaseAnonKey = process.env.SUPABASE_ANON_KEY || '';
 
   const urls: string[] = [
-    `<url><loc>${escapeXml(origin)}/</loc><changefreq>daily</changefreq><priority>1.0</priority></url>`
+    `<url><loc>${escapeXml(origin)}/</loc><changefreq>daily</changefreq><priority>1.0</priority></url>`,
+    `<url><loc>${escapeXml(origin)}/katalog</loc><changefreq>daily</changefreq><priority>0.9</priority></url>`,
+    `<url><loc>${escapeXml(origin)}/login</loc><changefreq>monthly</changefreq><priority>0.5</priority></url>`,
+    `<url><loc>${escapeXml(origin)}/register</loc><changefreq>monthly</changefreq><priority>0.5</priority></url>`
   ];
 
   if (supabaseUrl && supabaseAnonKey) {
@@ -63,7 +66,7 @@ export default async function handler(req: Request): Promise<Response> {
     status: 200,
     headers: {
       'Content-Type': 'application/xml; charset=utf-8',
-      'Cache-Control': 'public, s-maxage=300, stale-while-revalidate=600'
+      'Cache-Control': 'public, s-maxage=3600, stale-while-revalidate=86400'
     }
   });
 }

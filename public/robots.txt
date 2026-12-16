@@ -1,6 +1,8 @@
 User-agent: *
 Allow: /
-Allow: /toko/
 Disallow: /admin
+Disallow: /akun
+Disallow: /kas
+Disallow: /komunitas
 
-Sitemap: /api/sitemap.xml
+Sitemap: https://temuusaha-eta.vercel.app/api/sitemap.xml
