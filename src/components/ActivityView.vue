@@ -152,7 +152,7 @@
           </template>
         </ul>
         <div class="my-4 border-t border-[#D7E0DD]" />
-        <button type="button" class="flex w-full items-center gap-2 px-2 py-2 text-[13px] font-medium text-[#065F46] hover:underline"><UiIcon name="settings" :size="16" class="h-4 w-4 text-[#4B5F59]" />Pengaturan notifikasi</button>
+        <button type="button" class="flex w-full items-center gap-2 px-2 py-2 text-[13px] font-medium text-[#065F46] hover:underline"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" class="h-4 w-4 text-[#4B5F59]"><path d="M10.4 2h3.2l.5 2.1a8.3 8.3 0 0 1 1.7.7l1.9-1L20 6.1l-1 1.9c.3.5.6 1.1.7 1.7l2.1.5v3.2l-2.1.5a8.3 8.3 0 0 1-.7 1.7l1 1.9-2.3 2.3-1.9-1a8.3 8.3 0 0 1-1.7.7l-.5 2.1h-3.2l-.5-2.1a8.3 8.3 0 0 1-1.7-.7l-1.9 1L4 18l1-1.9a8.3 8.3 0 0 1-.7-1.7l-2.1-.5v-3.2l2.1-.5A8.3 8.3 0 0 1 5 8.5L4 6.6l2.3-2.3 1.9 1a8.3 8.3 0 0 1 1.7-.7L10.4 2z" /><circle cx="12" cy="12" r="3" /></svg>Pengaturan notifikasi</button>
       </aside>
     </div>
 
