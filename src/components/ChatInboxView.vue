@@ -24,11 +24,17 @@
                 <UiIcon v-if="entry.kind === 'community'" name="users" :size="16" /><template v-else>{{ initials(entry.title) }}</template>
               </span>
               <span class="min-w-0 flex-1">
-                <span class="flex items-start justify-between gap-2">
-                  <span class="line-clamp-1 text-sm font-semibold text-ink">{{ entry.title }}</span>
-                  <span class="shrink-0 text-xs text-ink-3">{{ entry.time }}</span>
+                <span class="block truncate text-sm font-semibold text-ink">{{ entry.title }}</span>
+                <span class="mt-0.5 line-clamp-2 block text-sm text-ink-2">{{ entry.subtitle }}</span>
+              </span>
+              <span class="flex shrink-0 flex-col items-end justify-between gap-1.5">
+                <span :class="['text-[11px]', entry.unreadCount > 0 ? 'font-semibold text-[#065F46]' : 'font-normal text-[#7A8C86]']">{{ entry.time }}</span>
+                <span
+                  v-if="entry.unreadCount > 0"
+                  class="inline-flex h-[20px] min-w-[20px] items-center justify-center rounded-full bg-[#065F46] px-1.5 text-[11px] font-semibold leading-none text-white"
+                >
+                  {{ entry.unreadCount }}
                 </span>
-                <span class="line-clamp-2 text-sm text-ink-2">{{ entry.subtitle }}</span>
               </span>
             </button>
           </li>
@@ -169,6 +175,7 @@ interface InboxEntry {
   headerSubtitle: string;
   time: string;
   sortAt: string;
+  unreadCount: number;
   room?: ChatRoom;
   communityId?: string;
   partnerId?: string;
@@ -214,16 +221,26 @@ function initials(name: string) {
   const parts = name.trim().split(/\s+/);
   return ((parts[0]?.[0] || '') + (parts[1]?.[0] || '')).toUpperCase() || 'TU';
 }
+function isSameCalendarDay(a: Date, b: Date): boolean {
+  return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
+}
+
 function shortTime(value: string) {
   const date = new Date(value);
-  const days = Math.floor((Date.now() - date.getTime()) / 86400000);
-  if (days < 1 && new Date().getDate() === date.getDate()) return date.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
-  if (days < 2) return 'Kemarin';
+  const now = new Date();
+  if (isSameCalendarDay(date, now)) {
+    return date.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
+  }
+  const yesterday = new Date(now);
+  yesterday.setDate(now.getDate() - 1);
+  if (isSameCalendarDay(date, yesterday)) return 'Kemarin';
+  const days = Math.floor((now.getTime() - date.getTime()) / 86400000);
   if (days < 7) return date.toLocaleDateString('id-ID', { weekday: 'short' });
   return date.toLocaleDateString('id-ID', { day: 'numeric', month: 'short' });
 }
 
-const latestByRoom = ref<Record<string, { message: string; created_at: string }>>({});
+const latestByRoom = ref<Record<string, { message: string; created_at: string; sender_id?: string }>>({});
+const unreadByRoom = ref<Record<string, number>>({});
 
 function stripMarkdownPreview(text: string): string {
   return text.replace(/\*\*/g, '').trim();
@@ -244,7 +261,7 @@ const directEntries = computed<InboxEntry[]>(() => directRooms.value.map((room) 
     key: `d-${room.id}`, kind: 'direct', room, partnerId: partnerId || undefined, title,
     subtitle,
     headerSubtitle: [isSeller ? 'Penjual' : 'Pembeli', partner?.nama_tampilan !== title ? partner?.nama_tampilan : '', partner?.area_kota].filter(Boolean).join(' · '),
-    time: shortTime(lastAt), sortAt: lastAt
+    time: shortTime(lastAt), sortAt: lastAt, unreadCount: unreadByRoom.value[room.id] || 0
   };
 }));
 const communityEntries = computed<InboxEntry[]>(() => groups.value
@@ -264,7 +281,8 @@ const communityEntries = computed<InboxEntry[]>(() => groups.value
       key: `c-${group.id}`, kind: 'community', communityId: group.id, title: group.name,
       subtitle,
       headerSubtitle: `Komunitas · ${count} anggota`, time: shortTime(stamp), sortAt: stamp,
-      isLeader: group.leader_id === props.user?.id, room: communityRooms.value[group.id]
+      isLeader: group.leader_id === props.user?.id, room: communityRooms.value[group.id],
+      unreadCount: room?.id ? (unreadByRoom.value[room.id] || 0) : 0
     };
   }));
 const entries = computed(() => [...directEntries.value, ...communityEntries.value].sort((a, b) => b.sortAt.localeCompare(a.sortAt)));
