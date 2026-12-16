@@ -2,12 +2,12 @@
   <!-- Kartu Rekomendasi Horizontal (Gambar 3) -->
   <article
     v-if="featured"
-    class="flex cursor-pointer flex-col justify-between rounded-[16px] border border-[#D7E0DD] bg-white p-6 transition hover:border-mint"
+    class="flex cursor-pointer flex-col rounded-[16px] border border-[#D7E0DD] bg-white p-6 transition hover:border-mint"
     @click="$emit('open-detail', product)"
   >
     <div>
       <p class="mb-4 text-[11px] font-medium uppercase leading-[16px] tracking-[0.05em] text-[#7A8C86]">REKOMENDASI UNTUK USAHAMU</p>
-      <div class="grid grid-cols-1 items-start gap-6 sm:grid-cols-[200px_1fr]">
+      <div class="grid grid-cols-1 items-stretch gap-6 sm:grid-cols-[236px_1fr]">
         <div class="relative aspect-square w-full overflow-hidden rounded-[12px] bg-[#F7FAF9]">
           <img
             :src="product.foto_produk"
@@ -23,25 +23,27 @@
           </span>
         </div>
 
-        <div class="min-w-0">
-          <h3 class="line-clamp-2 text-[18px] font-semibold leading-[26px] text-[#0F2A24]">{{ product.judul_produk }}</h3>
-          <span class="mt-2.5 inline-block rounded-full bg-[#E3F1EC] px-3 py-1 text-[12px] font-medium leading-[16px] text-[#065F46]">
-            {{ product.kategori_kreatif }}
-          </span>
-
-          <div class="mt-3 flex items-center gap-3 text-[13px] leading-[20px]">
-            <span class="font-normal text-[#4B5F59]">Harga satuan</span>
-            <span :class="product.group_price ? 'font-normal line-through text-[#7A8C86]' : 'font-medium text-[#0F2A24]'">
-              {{ formatRupiah(product.harga) }}/{{ product.satuan_jual }}
+        <div class="flex min-w-0 flex-col justify-between py-0.5">
+          <div>
+            <h3 class="line-clamp-2 text-[18px] font-semibold leading-[26px] text-[#0F2A24]">{{ product.judul_produk }}</h3>
+            <span class="mt-2 inline-block self-start rounded-full bg-[#E3F1EC] px-3 py-1 text-[12px] font-medium leading-[16px] text-[#065F46]">
+              {{ product.kategori_kreatif }}
             </span>
-          </div>
 
-          <div class="mt-2">
-            <p class="text-[12px] font-medium leading-[16px] text-[#4B5F59]">Harga grosir</p>
-            <p v-if="product.group_price" class="text-[22px] font-semibold leading-[30px] text-[#065F46]">
-              {{ formatRupiah(product.group_price) }}/{{ product.satuan_jual }}
-            </p>
-            <p v-else class="text-xs text-[#7A8C86]">Belum tersedia</p>
+            <div class="mt-3.5 flex items-center gap-3 text-[13px] leading-[20px]">
+              <span class="font-normal text-[#4B5F59]">Harga satuan</span>
+              <span :class="product.group_price ? 'font-normal line-through text-[#7A8C86]' : 'font-medium text-[#0F2A24]'">
+                {{ formatRupiah(product.harga) }}/{{ product.satuan_jual }}
+              </span>
+            </div>
+
+            <div class="mt-2.5">
+              <p class="text-[12px] font-medium leading-[16px] text-[#4B5F59]">Harga grosir</p>
+              <p v-if="product.group_price" class="text-[22px] font-semibold leading-[30px] text-[#065F46]">
+                {{ formatRupiah(product.group_price) }}/{{ product.satuan_jual }}
+              </p>
+              <p v-else class="text-xs text-[#7A8C86]">Belum tersedia</p>
+            </div>
           </div>
 
           <p class="mt-3 text-[13px] font-normal leading-[20px] text-[#4B5F59]">
@@ -58,7 +60,7 @@
         </svg>
         Patungan minimal {{ product.min_group_qty }} {{ product.satuan_jual }} per grup
       </p>
-      <div class="my-3.5 border-t border-[#D7E0DD]" />
+      <div class="my-3 border-t border-[#D7E0DD]" />
       <p class="truncate text-[13px] font-normal text-[#4B5F59]">
         {{ product.owner_toko || product.owner_nama }}
       </p>
