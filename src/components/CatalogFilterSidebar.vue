@@ -28,6 +28,7 @@
             >
               <img :src="getCategoryIcon(cat)" :alt="cat" class="h-5 w-5 shrink-0 object-contain" />
               <span class="min-w-0 flex-1 truncate">{{ cat === 'Semua' ? 'Semua kategori' : cat }}</span>
+              <span v-if="categoryCounts && categoryCounts[cat] !== undefined" class="ml-auto text-xs tabular-nums text-ink-3">{{ categoryCounts[cat] }}</span>
             </button>
           </li>
         </ul>
@@ -111,6 +112,7 @@ import { inputClass } from './ui/inputClass';
 defineProps<{
   categories: string[];
   category: string;
+  categoryCounts?: Record<string, number>;
   priceMin: number | null;
   priceMax: number | null;
 }>();

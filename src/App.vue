@@ -181,13 +181,6 @@
               </label>
             </div>
 
-            <div
-              v-if="radiusKm === null || radiusKm > 50"
-              class="rounded-control bg-warning-bg px-4 py-3 text-sm text-warning"
-            >
-              Pencarian lintas wilayah dapat menambah ongkos kirim. Sepakati biaya angkut sebelum transaksi.
-            </div>
-
             <!-- State kosong -->
             <div v-if="isCatalogEmpty" class="rounded-card border border-line bg-white px-6 py-16 text-center">
               <span class="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-[#F7FAF9] text-[#42A08A]">

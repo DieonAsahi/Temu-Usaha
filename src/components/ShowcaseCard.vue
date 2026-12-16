@@ -1,118 +1,111 @@
 <template>
-  <!-- Kartu barang katalog sesuai Figma "Katalog UMKM" (8:822): standar 3 kolom, featured 6 kolom horizontal. -->
+  <!-- Kartu Rekomendasi Horizontal (Gambar 3) -->
   <article
-    :class="[
-      'group flex h-full overflow-hidden rounded-card border border-line bg-white transition hover:border-mint',
-      featured ? 'flex-col gap-6 p-6 sm:flex-row' : 'flex-col'
-    ]"
+    v-if="featured"
+    class="flex cursor-pointer flex-col justify-between rounded-[16px] border border-[#D7E0DD] bg-white p-5 transition hover:border-mint"
+    @click="$emit('open-detail', product)"
   >
-    <!-- Foto -->
-    <button
-      type="button"
-      :aria-label="`Lihat detail ${product.judul_produk}`"
-      @click="$emit('open-detail', product)"
-      :class="[
-        'relative block shrink-0 overflow-hidden bg-surface-soft text-left',
-        featured ? 'aspect-square w-full self-start rounded-control sm:w-[200px]' : 'aspect-[4/3] w-full'
-      ]"
-    >
+    <div>
+      <p class="mb-3 text-xs font-medium uppercase tracking-[0.04em] text-[#7A8C86]">REKOMENDASI UNTUK USAHAMU</p>
+      <div class="grid grid-cols-1 items-start gap-5 sm:grid-cols-[210px_1fr]">
+        <div class="relative aspect-square w-full overflow-hidden rounded-[12px] bg-[#F7FAF9]">
+          <img
+            :src="product.foto_produk"
+            :alt="product.judul_produk"
+            class="h-full w-full object-cover"
+            loading="lazy"
+          />
+          <span
+            v-if="product.group_price && product.harga > product.group_price"
+            class="absolute bottom-2.5 right-2.5 rounded-full bg-[#FBBF24] px-3 py-1 text-xs font-semibold text-[#0F2A24]"
+          >
+            Hemat {{ formatRupiah(product.harga - product.group_price) }}/{{ product.satuan_jual }}
+          </span>
+        </div>
+
+        <div class="min-w-0">
+          <h3 class="line-clamp-2 text-xl font-semibold leading-7 text-[#0F2A24]">{{ product.judul_produk }}</h3>
+          <span class="mt-2 inline-block rounded-full bg-[#E3F1EC] px-2.5 py-1 text-xs font-medium text-[#065F46]">
+            {{ product.kategori_kreatif }}
+          </span>
+
+          <div class="mt-3 flex items-center gap-3 text-sm">
+            <span class="text-[#4B5F59]">Harga satuan</span>
+            <span :class="product.group_price ? 'line-through text-[#7A8C86]' : 'font-medium text-[#0F2A24]'">
+              {{ formatRupiah(product.harga) }}/{{ product.satuan_jual }}
+            </span>
+          </div>
+
+          <div class="mt-2">
+            <p class="text-xs font-medium text-[#0F2A24]">Harga grosir</p>
+            <p v-if="product.group_price" class="text-2xl font-semibold text-[#065F46]">
+              {{ formatRupiah(product.group_price) }}/{{ product.satuan_jual }}
+            </p>
+            <p v-else class="text-xs text-[#7A8C86]">Belum tersedia</p>
+          </div>
+
+          <p class="mt-3 text-xs font-medium text-[#0F2A24]">
+            Stok {{ product.status === 'habis' ? 'Habis' : `${product.available_stock ?? 0} ${product.satuan_jual}` }}
+          </p>
+        </div>
+      </div>
+    </div>
+
+    <div class="mt-4">
+      <p v-if="product.min_group_qty" class="flex items-center gap-1.5 text-xs text-[#4B5F59]">
+        <svg class="h-4 w-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.5" aria-hidden="true">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M17 20h5v-1a4 4 0 0 0-5-3.87M9 20H4v-1a4 4 0 0 1 5-3.87m6-4.13a4 4 0 1 1-8 0 4 4 0 0 1 8 0Zm6 1a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z" />
+        </svg>
+        Patungan minimal {{ product.min_group_qty }} {{ product.satuan_jual }} per grup
+      </p>
+      <div class="my-3 border-t border-[#D7E0DD]" />
+      <p class="truncate text-xs text-[#4B5F59]">
+        {{ product.owner_toko || product.owner_nama }}
+      </p>
+    </div>
+  </article>
+
+  <!-- Kartu Produk Standar (Gambar 1) -->
+  <article
+    v-else
+    class="flex h-full cursor-pointer flex-col overflow-hidden rounded-[16px] border border-[#D7E0DD] bg-white transition hover:border-mint"
+    @click="$emit('open-detail', product)"
+  >
+    <div class="aspect-[4/3] w-full overflow-hidden bg-[#F7FAF9]">
       <img
         :src="product.foto_produk"
         :alt="product.judul_produk"
         class="h-full w-full object-cover"
         loading="lazy"
       />
-      <span class="absolute left-3 top-3 rounded-full border border-line bg-white px-2.5 py-0.5 text-xs font-medium text-ink-2">
+    </div>
+
+    <div class="flex flex-1 flex-col p-4">
+      <h3 class="line-clamp-2 text-[17px] font-semibold leading-[24px] text-[#0F2A24]">{{ product.judul_produk }}</h3>
+      <span class="mt-2 self-start rounded-full bg-[#E3F1EC] px-2.5 py-1 text-xs font-medium text-[#065F46]">
         {{ product.kategori_kreatif }}
       </span>
-      <span
-        v-if="product.status === 'habis'"
-        class="absolute right-3 top-3 rounded-full border border-line bg-white px-2.5 py-0.5 text-xs font-medium text-ink-2"
-      >
-        Stok Habis
-      </span>
-    </button>
 
-    <!-- Isi -->
-    <div :class="['flex min-w-0 flex-1 flex-col', featured ? '' : 'p-5']">
-      <span
-        v-if="featured && product.recommendation_badge"
-        class="mb-2 inline-flex w-fit items-center rounded-full bg-spark px-3 py-1 text-xs font-semibold text-ink"
-      >
-        {{ product.recommendation_badge }}
-      </span>
-      <span
-        v-else-if="product.recommendation_badge"
-        class="mb-2 inline-flex w-fit items-center rounded-full bg-mint-tint px-2.5 py-0.5 text-xs font-medium text-brand"
-      >
-        {{ product.recommendation_badge }}
-      </span>
-
-      <h3 :class="['line-clamp-2 font-semibold text-ink', featured ? 'text-[28px] leading-9' : 'text-xl leading-7']">
-        <button type="button" class="text-left hover:text-brand" @click="$emit('open-detail', product)">{{ product.judul_produk }}</button>
-      </h3>
-
-      <p class="mt-2 text-xl font-semibold leading-7 text-ink">
-        {{ formatRupiah(product.harga) }}<span class="text-sm font-normal text-ink-2">/{{ product.satuan_jual }}</span>
-      </p>
-
-      <div class="mt-2 rounded-control bg-surface-soft px-3 py-2">
-        <p class="text-xs text-ink-3">Harga grosir</p>
-        <p v-if="product.group_price" class="text-sm font-semibold text-brand">
-          {{ formatRupiah(product.group_price) }}/{{ product.satuan_jual }}
-          <span v-if="product.min_group_qty" class="font-normal text-ink-2"> · min. {{ product.min_group_qty }} {{ product.satuan_jual }}</span>
-        </p>
-        <p v-else class="text-sm text-ink-3">Belum tersedia</p>
+      <div class="mt-3">
+        <div class="flex items-center justify-between gap-2 text-sm">
+          <span class="text-[#4B5F59]">Harga satuan</span>
+          <span :class="product.group_price ? 'line-through text-[#7A8C86]' : 'font-medium text-[#0F2A24]'">
+            {{ formatRupiah(product.harga) }}/{{ product.satuan_jual }}
+          </span>
+        </div>
+        <div class="mt-2">
+          <p class="text-xs font-medium text-[#0F2A24]">Harga grosir</p>
+          <p v-if="product.group_price" class="text-xl font-semibold text-[#065F46]">
+            {{ formatRupiah(product.group_price) }}/{{ product.satuan_jual }}
+          </p>
+          <p v-else class="text-xs text-[#7A8C86]">Belum tersedia</p>
+        </div>
       </div>
 
-      <p v-if="featured && product.deskripsi" class="mt-3 line-clamp-3 text-sm text-ink-2">{{ product.deskripsi }}</p>
-
-      <!-- Footer: toko + aksi -->
-      <div class="mt-auto pt-4">
-        <div class="flex items-center justify-between gap-3 border-t border-line pt-4">
-          <button
-            type="button"
-            class="min-w-0 text-left"
-            @click="$emit('view-store', product.owner_slug || product.owner_id)"
-          >
-            <span class="block truncate text-sm font-medium text-ink hover:text-brand">{{ product.owner_toko || product.owner_nama }}</span>
-            <span class="block text-xs text-ink-3">{{ product.owner_transaksi_selesai || 0 }} transaksi selesai</span>
-          </button>
-          <button
-            v-if="product.owner_id !== currentUserId"
-            type="button"
-            class="inline-flex h-9 shrink-0 items-center rounded-control border border-line bg-white px-3 text-sm font-medium text-brand hover:bg-surface-soft"
-            @click="$emit('contact-product', product)"
-          >
-            Chat
-          </button>
-        </div>
-
-        <div v-if="product.owner_id === currentUserId" class="mt-3 flex gap-2">
-          <button
-            type="button"
-            class="h-9 rounded-control border border-line bg-white px-3 text-sm font-medium text-ink hover:bg-surface-soft"
-            @click="$emit('edit-product', product)"
-          >
-            Edit
-          </button>
-          <button
-            type="button"
-            class="h-9 flex-1 rounded-control border border-line bg-white px-3 text-sm font-medium text-ink hover:bg-surface-soft"
-            @click="$emit('share-product', product)"
-          >
-            Bagikan ke Komunitas
-          </button>
-        </div>
-        <button v-else-if="product.status === 'aktif' && product.available_stock > 0" type="button" @click="$emit('share-product', product)" class="min-h-[44px] rounded-xl border border-emerald-300 bg-emerald-50 px-3 text-xs font-bold text-emerald-900">Ajukan Beli Bareng</button>
-        <button
-          v-else
-          type="button"
-          class="mt-2 text-xs text-ink-3 hover:text-danger"
-          @click="$emit('report', product)"
-        >
-          Laporkan
-        </button>
+      <div class="mt-auto border-t border-[#D7E0DD] pt-3 text-xs text-[#4B5F59]">
+        <p class="truncate">
+          {{ product.owner_toko || product.owner_nama }} · Stok {{ product.status === 'habis' ? 'Habis' : `${product.available_stock ?? 0} ${product.satuan_jual}` }}
+        </p>
       </div>
     </div>
   </article>
