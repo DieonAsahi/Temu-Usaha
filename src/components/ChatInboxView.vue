@@ -32,8 +32,28 @@
               </span>
             </button>
           </li>
-          <li v-if="!filteredEntries.length" class="px-6 py-10 text-center text-sm text-ink-3">
-            {{ isLoading ? 'Memuat obrolan…' : query ? 'Tidak ada obrolan yang cocok.' : 'Belum ada percakapan. Tekan Hubungi Penjual di halaman barang untuk mulai bertanya.' }}
+          <li v-if="!filteredEntries.length" class="p-4">
+            <div v-if="isLoading || query" class="py-10 text-center text-sm text-ink-3">
+              {{ isLoading ? 'Memuat obrolan…' : 'Tidak ada obrolan yang cocok.' }}
+            </div>
+            <div v-else class="rounded-[16px] border border-[#D7E0DD] bg-white px-6 py-14 text-center">
+              <span class="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-[#F7FAF9] text-[#065F46]">
+                <UiIcon name="message-square" :size="24" />
+              </span>
+              <h3 class="mt-5 text-[20px] font-semibold leading-[28px] text-[#0F2A24]">Belum ada obrolan</h3>
+              <p class="mx-auto mt-2 max-w-[380px] text-[14px] leading-[22px] text-[#4B5F59]">
+                Mulai chat dari halaman barang atau toko, atau gabung ke komunitas untuk ngobrol bareng.
+              </p>
+              <div class="mt-6 flex flex-wrap items-center justify-center gap-3">
+                <button
+                  type="button"
+                  class="inline-flex h-[44px] items-center gap-2 rounded-[10px] border border-[#D7E0DD] bg-white px-5 text-[14px] font-medium text-[#065F46] transition hover:bg-[#F7FAF9]"
+                  @click="$emit('open-catalog')"
+                >
+                  Buka Katalog →
+                </button>
+              </div>
+            </div>
           </li>
         </ul>
       </aside>
@@ -164,6 +184,7 @@ const props = defineProps<{
   initialMessage?: string;
 }>();
 defineEmits<{
+  (e: 'open-catalog'): void;
   (e: 'open-product', product: ShowcaseProduct): void;
   (e: 'open-community', communityId: string): void;
   (e: 'view-store', slug: string): void;
@@ -202,6 +223,12 @@ function shortTime(value: string) {
   return date.toLocaleDateString('id-ID', { day: 'numeric', month: 'short' });
 }
 
+const latestByRoom = ref<Record<string, { message: string; created_at: string }>>({});
+
+function stripMarkdownPreview(text: string): string {
+  return text.replace(/\*\*/g, '').trim();
+}
+
 const directEntries = computed<InboxEntry[]>(() => directRooms.value.map((room) => {
   const partnerId = room.participant_one_id === props.user?.id ? room.participant_two_id : room.participant_one_id;
   const partner = profileOf(partnerId);
@@ -210,11 +237,14 @@ const directEntries = computed<InboxEntry[]>(() => directRooms.value.map((room) 
   const title = partner?.nama_toko_profesi || partner?.nama_tampilan || 'Pengguna TemuUsaha';
   const about = product?.judul_produk || listing?.judul || 'Percakapan langsung';
   const isSeller = Boolean(product && product.owner_id === partnerId) || Boolean(listing && listing.user_id === partnerId);
+  const latest = latestByRoom.value[room.id];
+  const lastAt = latest?.created_at || (room as { updated_at?: string }).updated_at || room.created_at;
+  const subtitle = latest?.message ? stripMarkdownPreview(latest.message) : `Tentang ${about}`;
   return {
     key: `d-${room.id}`, kind: 'direct', room, partnerId: partnerId || undefined, title,
-    subtitle: `Tentang ${about}`,
+    subtitle,
     headerSubtitle: [isSeller ? 'Penjual' : 'Pembeli', partner?.nama_tampilan !== title ? partner?.nama_tampilan : '', partner?.area_kota].filter(Boolean).join(' · '),
-    time: shortTime(room.created_at), sortAt: room.created_at
+    time: shortTime(lastAt), sortAt: lastAt
   };
 }));
 const communityEntries = computed<InboxEntry[]>(() => groups.value
@@ -222,10 +252,17 @@ const communityEntries = computed<InboxEntry[]>(() => groups.value
   .map((group) => {
     const count = members.value.filter((m) => m.community_id === group.id && m.status === 'approved').length || 1;
     const buy = groupBuys.value.find((b) => b.community_id === group.id && buyStatus(b) !== 'completed' && buyStatus(b) !== 'cancelled');
-    const stamp = buy?.created_at || group.created_at;
+    const room = communityRooms.value[group.id] as ({ id?: string; updated_at?: string; created_at?: string } | undefined);
+    const latest = room?.id ? latestByRoom.value[room.id] : undefined;
+    const stamp = latest?.created_at || room?.updated_at || room?.created_at || buy?.created_at || group.created_at;
+    const subtitle = latest?.message
+      ? stripMarkdownPreview(latest.message)
+      : buy
+        ? `Paket ${buy.product_name}: ${STATUS_LABEL[buyStatus(buy)]}`
+        : group.description || 'Obrolan komunitas';
     return {
       key: `c-${group.id}`, kind: 'community', communityId: group.id, title: group.name,
-      subtitle: buy ? `Paket ${buy.product_name}: ${STATUS_LABEL[buyStatus(buy)]}` : group.description || 'Obrolan komunitas',
+      subtitle,
       headerSubtitle: `Komunitas · ${count} anggota`, time: shortTime(stamp), sortAt: stamp,
       isLeader: group.leader_id === props.user?.id, room: communityRooms.value[group.id]
     };

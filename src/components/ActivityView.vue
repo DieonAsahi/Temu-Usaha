@@ -114,9 +114,24 @@
             <button v-if="visibleNotifs.length < filteredNotifs.length" type="button" class="inline-flex items-center gap-1 font-medium text-brand hover:underline" @click="notifLimit += 10">Muat lebih banyak<UiIcon name="chevron-down" :size="14" /></button>
           </div>
         </template>
-        <div v-else class="px-6 py-12 text-center">
-          <span class="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-mint-tint text-brand"><UiIcon name="bell" :size="22" /></span>
-          <p class="mt-4 font-semibold text-ink">{{ notifFilter === 'unread' ? 'Semua sudah dibaca' : 'Belum ada notifikasi' }}</p>
+        <div v-else class="px-6 py-14 text-center">
+          <span class="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-[#F7FAF9] text-[#065F46]">
+            <UiIcon name="bell" :size="24" />
+          </span>
+          <h3 class="mt-5 text-[20px] font-semibold leading-[28px] text-[#0F2A24]">
+            {{ notifFilter === 'unread' ? 'Semua sudah dibaca' : 'Belum ada notifikasi' }}
+          </h3>
+          <p class="mx-auto mt-2 max-w-[340px] text-[14px] leading-[22px] text-[#4B5F59]">
+            Kabar paket beli bareng, pesan, dan permintaan gabung akan muncul di sini.
+          </p>
+          <button
+            type="button"
+            class="mt-5 inline-flex items-center gap-2 text-[13px] font-medium text-[#0F2A24] transition hover:text-[#065F46]"
+            @click="notifFilter = 'semua'"
+          >
+            <UiIcon name="settings" :size="16" />
+            Pengaturan notifikasi
+          </button>
         </div>
       </section>
       <aside class="rounded-card border border-line bg-white p-6 lg:col-span-4">

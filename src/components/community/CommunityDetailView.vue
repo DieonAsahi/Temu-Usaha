@@ -123,11 +123,23 @@
           </template>
         </article>
       </div>
-      <div v-else class="rounded-card border border-line bg-white px-6 py-12 text-center">
-        <span class="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-mint-tint text-brand"><UiIcon name="package" :size="24" /></span>
-        <p class="mt-4 text-base font-semibold text-ink">Belum ada paket aktif</p>
-        <p class="mt-1 text-sm text-ink-2">Bagikan barang dari Katalog ke komunitas ini untuk membuka paket beli bareng.</p>
-        <UiButton class="mt-4" variant="secondary" @click="$emit('go-catalog')"><template #icon><UiIcon name="layout-grid" :size="16" /></template>Cari di Katalog</UiButton>
+      <div v-else class="rounded-[16px] border border-[#D7E0DD] bg-white px-6 py-14 text-center">
+        <span class="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-[#F7FAF9] text-[#065F46]">
+          <UiIcon name="package" :size="24" />
+        </span>
+        <h3 class="mt-5 text-[20px] font-semibold leading-[28px] text-[#0F2A24]">Belum ada paket beli bareng</h3>
+        <p class="mx-auto mt-2 max-w-[380px] text-[14px] leading-[22px] text-[#4B5F59]">
+          Bagikan barang dari Katalog ke komunitas untuk membuka paket pertama.
+        </p>
+        <div class="mt-6 flex flex-wrap items-center justify-center gap-3">
+          <button
+            type="button"
+            class="inline-flex h-[44px] items-center gap-2 rounded-[10px] border border-[#D7E0DD] bg-white px-5 text-[14px] font-medium text-[#065F46] transition hover:bg-[#F7FAF9]"
+            @click="$emit('go-catalog')"
+          >
+            Buka Katalog →
+          </button>
+        </div>
       </div>
 
       <section v-if="completedBuys.length" class="mt-16">

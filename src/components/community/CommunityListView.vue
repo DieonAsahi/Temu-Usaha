@@ -80,10 +80,32 @@
           <UiButton size="sm" variant="secondary" @click="$emit('open', group.id)">Buka Komunitas<UiIcon name="arrow-up-right" :size="14" /></UiButton>
         </article>
       </div>
-      <div v-else class="mt-4 rounded-card border border-line bg-white px-6 py-12 text-center">
-        <span class="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-mint-tint text-brand"><UiIcon name="users" :size="24" /></span>
-        <p class="mt-4 text-base font-semibold text-ink">{{ query ? 'Komunitas tidak ditemukan' : 'Belum ikut komunitas' }}</p>
-        <p class="mt-1 text-sm text-ink-2">Gabung komunitas di sekitarmu atau buat komunitas baru untuk mulai belanja bareng.</p>
+      <div v-else class="mt-4 rounded-[16px] border border-[#D7E0DD] bg-white px-6 py-14 text-center">
+        <span class="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-[#F7FAF9] text-[#065F46]">
+          <UiIcon name="users" :size="24" />
+        </span>
+        <h3 class="mt-5 text-[20px] font-semibold leading-[28px] text-[#0F2A24]">
+          {{ query ? 'Komunitas tidak ditemukan' : 'Kamu belum bergabung ke komunitas' }}
+        </h3>
+        <p class="mx-auto mt-2 max-w-[380px] text-[14px] leading-[22px] text-[#4B5F59]">
+          Gabung atau buat komunitas untuk mulai belanja bareng.
+        </p>
+        <div class="mt-6 flex flex-wrap items-center justify-center gap-3">
+          <button
+            type="button"
+            class="inline-flex h-[44px] items-center rounded-[10px] border border-[#D7E0DD] bg-white px-5 text-[14px] font-medium text-[#065F46] transition hover:bg-[#F7FAF9]"
+            @click="tab = 'temukan'"
+          >
+            Temukan Komunitas
+          </button>
+          <button
+            type="button"
+            class="inline-flex h-[44px] items-center rounded-[10px] px-4 text-[14px] font-medium text-[#0F2A24] transition hover:text-[#065F46]"
+            @click="$emit('create')"
+          >
+            Buat Komunitas
+          </button>
+        </div>
       </div>
 
       <section v-if="nearby.length" class="mt-16" aria-labelledby="nearby-title">
