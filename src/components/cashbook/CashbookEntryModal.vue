@@ -10,10 +10,10 @@
       class="flex max-h-[88dvh] w-full max-w-[560px] flex-col overflow-hidden rounded-t-modal border border-line bg-white shadow-overlay sm:rounded-modal"
       @submit.prevent="submit"
     >
-      <header class="flex items-start justify-between gap-4 border-b border-line px-6 py-5">
+      <header class="flex items-start justify-between gap-4 border-b border-[#D7E0DD] px-6 py-5">
         <div>
-          <h2 id="cashbook-modal-title" class="text-xl font-semibold leading-7 text-ink">{{ initial ? 'Ubah Catatan' : 'Catat Transaksi' }}</h2>
-          <p class="mt-1 text-sm text-ink-2">Catatan hanya terlihat olehmu.</p>
+          <h2 id="cashbook-modal-title" class="text-xl font-semibold leading-7 text-[#0F2A24]">{{ initial ? 'Ubah Catatan' : 'Catat Transaksi' }}</h2>
+          <p class="mt-1 text-sm text-[#4B5F59]">Tambah catatan pemasukan atau pengeluaran.</p>
         </div>
         <button type="button" class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-ink-3 hover:bg-surface-soft hover:text-ink" aria-label="Tutup" @click="$emit('close')">
           <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.5" aria-hidden="true"><path stroke-linecap="round" d="M6 6l12 12M18 6 6 18" /></svg>
@@ -21,151 +21,177 @@
       </header>
 
       <div class="flex-1 space-y-5 overflow-y-auto px-6 py-5">
-        <UiTabs
-          :model-value="form.entry_type"
-          :tabs="[{ value: 'pemasukan', label: 'Pemasukan' }, { value: 'pengeluaran', label: 'Pengeluaran' }]"
-          @update:model-value="(value) => setType(value as CashbookEntryType)"
-        />
+        <div class="mb-5 grid grid-cols-2 rounded-full border border-[#D7E0DD] bg-[#F7FAF9] p-1">
+          <button
+            type="button"
+            :class="[
+              'rounded-full py-2 text-sm transition',
+              form.entry_type === 'pengeluaran' ? 'bg-[#E3F1EC] font-semibold text-[#065F46]' : 'font-medium text-[#4B5F59] hover:text-[#0F2A24]'
+            ]"
+            @click="setType('pengeluaran')"
+          >
+            Pengeluaran
+          </button>
+          <button
+            type="button"
+            :class="[
+              'rounded-full py-2 text-sm transition',
+              form.entry_type === 'pemasukan' ? 'bg-[#E3F1EC] font-semibold text-[#065F46]' : 'font-medium text-[#4B5F59] hover:text-[#0F2A24]'
+            ]"
+            @click="setType('pemasukan')"
+          >
+            Pemasukan
+          </button>
+        </div>
 
-        <!-- Kategori biaya -->
-        <fieldset v-if="form.entry_type === 'pengeluaran'">
-          <legend class="text-sm font-medium text-ink">Kategori biaya<span class="ml-0.5 font-semibold text-danger" aria-hidden="true">*</span></legend>
-          <div class="mt-2 grid gap-2 sm:grid-cols-3">
-            <label
-              v-for="option in scopeOptions"
-              :key="option.value"
-              :class="[
-                'flex cursor-pointer flex-col rounded-control border px-3 py-2.5 transition',
-                form.cost_scope === option.value ? 'border-brand bg-mint-tint' : 'border-line bg-white hover:bg-surface-soft'
-              ]"
-            >
-              <input v-model="form.cost_scope" type="radio" name="cost-scope" :value="option.value" class="sr-only" />
-              <span :class="['text-sm', form.cost_scope === option.value ? 'font-semibold text-brand' : 'font-medium text-ink']">{{ option.label }}</span>
-              <span class="text-xs text-ink-3">{{ option.help }}</span>
-            </label>
-          </div>
-        </fieldset>
-
-        <UiField
-          :label="isBatch ? 'Nama batch / produk' : 'Judul'"
-          for-id="cb-title"
-          required
-          :error="errors.title"
-        >
+        <!-- Baris 1: Judul * -->
+        <UiField label="Judul" for-id="cb-title" required :error="errors.title">
           <input
             id="cb-title"
             v-model="form.title"
             type="text"
             maxlength="160"
             :placeholder="titlePlaceholder"
-            :class="[inputClass, errors.title ? inputErrorClass : '']"
+            :class="[inputClass, 'h-[44px] rounded-[10px] border-[#D7E0DD]', errors.title ? inputErrorClass : '']"
           />
         </UiField>
 
-        <!-- Pemakaian batch: daftar bahan multi-bahan -->
-        <template v-if="isBatch">
-          <div>
-            <p class="text-sm font-medium text-ink">Bahan terpakai</p>
-            <p class="text-xs text-ink-3">Harga per satuan otomatis diambil dari catatan belanja bahan.</p>
-            <ul class="mt-3 space-y-3">
-              <li v-for="(item, index) in recipe" :key="index" class="rounded-control border border-line p-3">
-                <div class="grid gap-3 sm:grid-cols-[minmax(0,1fr)_96px]">
-                  <label class="block">
-                    <span class="text-xs text-ink-2">Bahan</span>
-                    <input
-                      v-model="item.name"
-                      type="text"
-                      :list="`cb-materials`"
-                      placeholder="Contoh: Tepung terigu"
-                      :class="[inputClass, 'mt-1']"
-                      @change="fillUnitCost(item)"
-                    />
-                  </label>
-                  <label class="block">
-                    <span class="text-xs text-ink-2">Qty terpakai</span>
-                    <input v-model.number="item.qty" type="number" min="0" step="any" :class="[inputClass, 'mt-1']" />
-                  </label>
-                </div>
-                <div class="mt-3 grid gap-3 sm:grid-cols-[96px_minmax(0,1fr)_auto] sm:items-end">
-                  <label class="block">
-                    <span class="text-xs text-ink-2">Satuan</span>
-                    <input v-model="item.unit" type="text" placeholder="kg" :class="[inputClass, 'mt-1']" />
-                  </label>
-                  <label class="block">
-                    <span class="text-xs text-ink-2">Harga efektif per satuan (Rp)</span>
-                    <input v-model.number="item.unitCost" type="number" min="0" step="any" :class="[inputClass, 'mt-1']" />
-                  </label>
-                  <button
-                    type="button"
-                    class="h-11 rounded-control px-3 text-sm font-medium text-danger hover:bg-danger-bg disabled:text-ink-3 disabled:hover:bg-transparent"
-                    :disabled="recipe.length === 1"
-                    @click="recipe.splice(index, 1)"
-                  >
-                    Hapus
-                  </button>
-                </div>
-              </li>
-            </ul>
-            <datalist id="cb-materials">
-              <option v-for="material in materials" :key="material.name" :value="material.name">{{ formatRupiah(material.unitCost) }}/{{ material.unit || 'satuan' }}</option>
-            </datalist>
-            <button type="button" class="mt-3 text-sm font-medium text-brand hover:underline" @click="addRecipeItem">+ Tambah bahan</button>
-            <p v-if="errors.recipe" class="mt-2 text-sm text-danger" role="alert">{{ errors.recipe }}</p>
-          </div>
-
-          <div class="grid gap-4 sm:grid-cols-2">
-            <UiField label="Kemasan & operasional (Rp)" for-id="cb-ops">
-              <input id="cb-ops" v-model.number="packagingOps" type="number" min="0" step="any" placeholder="0" :class="inputClass" />
-            </UiField>
-            <UiField label="Unit produksi" for-id="cb-units" required :error="errors.units">
-              <input id="cb-units" v-model.number="form.units_produced" type="number" min="1" step="1" placeholder="Contoh: 30" :class="[inputClass, errors.units ? inputErrorClass : '']" />
-            </UiField>
-          </div>
-
-          <div class="rounded-control bg-surface-soft p-4">
-            <div class="flex justify-between text-sm text-ink-2"><span>Biaya bahan</span><span>{{ formatRupiah(batch.materials) }}</span></div>
-            <div class="mt-1 flex justify-between text-sm text-ink-2"><span>Kemasan & operasional</span><span>{{ formatRupiah(batch.packagingOps) }}</span></div>
-            <div class="mt-2 flex justify-between border-t border-line pt-2 text-sm font-semibold text-ink"><span>Biaya batch</span><span>{{ formatRupiah(batch.total) }}</span></div>
-            <div class="mt-1 flex justify-between text-sm font-semibold text-brand">
-              <span>HPP per unit</span><span>{{ batchHpp === null ? 'Isi unit produksi' : formatRupiah(batchHpp) }}</span>
+        <!-- Baris 2: Nominal * | Tanggal * -->
+        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <UiField label="Nominal" for-id="cb-amount" required :error="errors.amount">
+            <div class="relative">
+              <span class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-[#4B5F59]">Rp</span>
+              <input
+                id="cb-amount"
+                v-model.number="form.amount"
+                type="number"
+                min="0"
+                step="any"
+                placeholder="0"
+                :class="[inputClass, 'h-[44px] rounded-[10px] border-[#D7E0DD] pl-9', errors.amount ? inputErrorClass : '']"
+              />
             </div>
-            <p class="mt-2 text-xs text-ink-3">Pemakaian batch dipakai untuk menghitung HPP dan tidak menambah total pengeluaran.</p>
-          </div>
-        </template>
+          </UiField>
+          <UiField label="Tanggal" for-id="cb-date" required>
+            <input
+              id="cb-date"
+              v-model="form.entry_date"
+              type="date"
+              :class="[inputClass, 'h-[44px] rounded-[10px] border-[#D7E0DD]']"
+            />
+          </UiField>
+        </div>
 
-        <template v-else>
-          <div :class="['grid gap-4', isMaterial ? 'sm:grid-cols-[minmax(0,1fr)_120px_96px]' : 'sm:grid-cols-2']">
-            <UiField :label="isMaterial ? 'Total bayar (Rp)' : 'Nominal (Rp)'" for-id="cb-amount" required :error="errors.amount">
-              <input id="cb-amount" v-model.number="form.amount" type="number" min="0" step="any" placeholder="0" :class="[inputClass, errors.amount ? inputErrorClass : '']" />
-            </UiField>
-            <template v-if="isMaterial">
-              <UiField label="Qty dibeli" for-id="cb-qty" required :error="errors.qty">
-                <input id="cb-qty" v-model.number="form.qty_purchased" type="number" min="0" step="any" placeholder="7" :class="[inputClass, errors.qty ? inputErrorClass : '']" />
-              </UiField>
-              <UiField label="Satuan" for-id="cb-unit">
-                <input id="cb-unit" v-model="unitLabel" type="text" placeholder="kg" :class="inputClass" />
-              </UiField>
-            </template>
-            <UiField v-else label="Tanggal" for-id="cb-date" required>
-              <input id="cb-date" v-model="form.entry_date" type="date" :class="inputClass" />
-            </UiField>
-          </div>
-          <p v-if="isMaterial && effectiveCost > 0" class="rounded-control bg-mint-tint px-3 py-2 text-sm text-brand">
-            Harga efektif {{ formatRupiah(effectiveCost) }}/{{ unitLabel || 'satuan' }}
+        <!-- Baris 3: Kategori Biaya * / Kategori * -->
+        <div>
+          <label for="cb-scope" class="block text-sm font-medium text-[#0F2A24]">
+            {{ form.entry_type === 'pengeluaran' ? 'Kategori Biaya' : 'Kategori' }}<span class="ml-0.5 font-semibold text-[#B42318]" aria-hidden="true">*</span>
+          </label>
+          <select
+            v-if="form.entry_type === 'pengeluaran'"
+            id="cb-scope"
+            v-model="form.cost_scope"
+            class="mt-1.5 block h-[44px] w-full rounded-[10px] border border-[#D7E0DD] bg-white px-3.5 text-sm text-[#0F2A24] focus:border-teal focus:outline-none focus:ring-2 focus:ring-teal"
+          >
+            <option value="belanja_bahan">Belanja Bahan</option>
+            <option value="operasional">Operasional</option>
+            <option value="pemakaian_batch">Pemakaian Batch</option>
+          </select>
+          <select
+            v-else
+            id="cb-scope"
+            class="mt-1.5 block h-[44px] w-full rounded-[10px] border border-[#D7E0DD] bg-white px-3.5 text-sm text-[#0F2A24] focus:border-teal focus:outline-none focus:ring-2 focus:ring-teal"
+          >
+            <option value="penjualan">Penjualan</option>
+          </select>
+          <p class="mt-1.5 text-[12px] text-[#4B5F59]">
+            <template v-if="form.entry_type === 'pemasukan'">Catatan pemasukan usaha akan menambah total pemasukan dan laba bersih bulan ini.</template>
+            <template v-else-if="form.cost_scope === 'pemakaian_batch'">Pemakaian Batch dipakai untuk menghitung HPP dan tidak menambah total pengeluaran.</template>
+            <template v-else-if="form.cost_scope === 'belanja_bahan'">Belanja bahan masuk ke persediaan dan dihitung ke HPP saat dipakai pada batch produksi.</template>
+            <template v-else>Biaya operasional rutin seperti listrik, gas, kemasan, atau sewa.</template>
           </p>
-        </template>
+        </div>
 
-        <UiField v-if="isBatch || isMaterial" label="Tanggal" for-id="cb-date2" required>
-          <input id="cb-date2" v-model="form.entry_date" type="date" :class="inputClass" />
-        </UiField>
+        <!-- Sub-card HITUNG HPP BATCH -->
+        <div v-if="isBatch" class="mt-4 rounded-[14px] border border-[#D7E0DD] bg-[#F7FAF9]/70 p-4">
+          <p class="mb-3 text-[11px] font-semibold uppercase tracking-[0.04em] text-[#0F2A24]">HITUNG HPP BATCH</p>
+          <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <UiField label="Unit Produksi" for-id="cb-units" :error="errors.units" helper="Minimal 1.">
+              <div class="relative">
+                <input
+                  id="cb-units"
+                  v-model.number="form.units_produced"
+                  type="number"
+                  min="1"
+                  step="1"
+                  placeholder="30"
+                  :class="[inputClass, 'h-[44px] rounded-[10px] border-[#D7E0DD] bg-white pr-14', errors.units ? inputErrorClass : '']"
+                />
+                <span class="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs text-[#4B5F59]">porsi</span>
+              </div>
+            </UiField>
+            <UiField label="Target Margin" for-id="cb-margin" helper="0 sampai 500%.">
+              <div class="relative">
+                <input
+                  id="cb-margin"
+                  type="number"
+                  min="0"
+                  max="500"
+                  step="1"
+                  placeholder="30"
+                  :class="[inputClass, 'h-[44px] rounded-[10px] border-[#D7E0DD] bg-white pr-8']"
+                />
+                <span class="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs text-[#4B5F59]">%</span>
+              </div>
+            </UiField>
+          </div>
+        </div>
+
+        <!-- Sub-card DETAIL PERSEDIAAN -->
+        <div v-else-if="isMaterial" class="mt-4 rounded-[14px] border border-[#D7E0DD] bg-[#F7FAF9]/70 p-4">
+          <p class="mb-3 text-[11px] font-semibold uppercase tracking-[0.04em] text-[#0F2A24]">DETAIL PERSEDIAAN</p>
+          <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <UiField label="Qty Beli" for-id="cb-qty" :error="errors.qty">
+              <input
+                id="cb-qty"
+                v-model.number="form.qty_purchased"
+                type="number"
+                min="0"
+                step="any"
+                placeholder="7"
+                :class="[inputClass, 'h-[44px] rounded-[10px] border-[#D7E0DD] bg-white', errors.qty ? inputErrorClass : '']"
+              />
+            </UiField>
+            <UiField label="Satuan" for-id="cb-unit">
+              <input
+                id="cb-unit"
+                v-model="unitLabel"
+                type="text"
+                placeholder="kg"
+                :class="[inputClass, 'h-[44px] rounded-[10px] border-[#D7E0DD] bg-white']"
+              />
+            </UiField>
+          </div>
+        </div>
 
         <p v-if="serverError" class="rounded-control bg-danger-bg px-3 py-2 text-sm text-danger" role="alert">{{ serverError }}</p>
-        <UiFormNote />
       </div>
 
-      <footer class="flex items-center justify-end gap-3 border-t border-line px-6 py-4">
-        <UiButton variant="ghost" @click="$emit('close')">Batal</UiButton>
-        <UiButton type="submit" :loading="saving">{{ saving ? 'Menyimpan...' : 'Simpan Catatan' }}</UiButton>
+      <footer class="flex items-center justify-between border-t border-[#D7E0DD] px-6 py-4">
+        <button
+          type="button"
+          class="inline-flex h-[44px] items-center rounded-[10px] px-4 text-sm font-medium text-[#0F2A24] transition hover:text-[#065F46]"
+          @click="$emit('close')"
+        >
+          Batal
+        </button>
+        <button
+          type="submit"
+          :disabled="saving"
+          class="inline-flex h-[44px] items-center rounded-[10px] bg-[#065F46] px-5 text-sm font-medium text-white transition hover:bg-[#044E3B] disabled:opacity-50"
+        >
+          {{ saving ? 'Menyimpan...' : 'Simpan Catatan' }}
+        </button>
       </footer>
     </form>
   </div>
