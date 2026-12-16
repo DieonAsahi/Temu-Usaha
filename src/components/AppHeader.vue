@@ -72,24 +72,78 @@
               <UiIcon name="chevron-down" :size="16" class="text-ink-2" />
             </button>
             <div v-if="isMenuOpen" class="fixed inset-0 z-40" aria-hidden="true" @click="isMenuOpen = false" />
-            <div v-if="isMenuOpen" role="menu" class="absolute right-0 top-12 z-50 w-60 rounded-card border border-line bg-white p-2 shadow-overlay">
-              <p class="truncate px-3 pb-2 pt-1 text-sm font-semibold text-ink">{{ currentUser?.nama_tampilan || 'Akun' }}</p>
-              <button type="button" role="menuitem" class="flex w-full items-center gap-2 rounded-control px-3 py-2 text-left text-sm text-ink-2 hover:bg-surface-soft" @click="pick(() => handleTabClick('akun'))">
-                <UiIcon name="user" :size="18" /> Profil Saya
-              </button>
-              <button type="button" role="menuitem" class="flex w-full items-center gap-2 rounded-control px-3 py-2 text-left text-sm text-ink-2 hover:bg-surface-soft" @click="pick(() => $emit('open-settings'))">
-                <UiIcon name="store" :size="18" /> {{ currentUser?.slug_toko ? 'Toko Saya' : 'Buka Toko' }}
-              </button>
-              <button v-if="variant === 'login'" type="button" role="menuitem" class="flex w-full items-center gap-2 rounded-control px-3 py-2 text-left text-sm text-ink-2 hover:bg-surface-soft md:hidden" @click="pick(() => $emit('open-upload'))">
-                <UiIcon name="plus" :size="18" /> Pajang Barang
-              </button>
-              <button v-if="isAdmin && variant !== 'admin'" type="button" role="menuitem" class="flex w-full items-center gap-2 rounded-control px-3 py-2 text-left text-sm text-ink-2 hover:bg-surface-soft" @click="pick(() => $emit('navigate-admin'))">
-                <UiIcon name="shield" :size="18" /> Panel Admin
-              </button>
-              <div class="my-1 border-t border-line" />
-              <button type="button" role="menuitem" class="flex w-full items-center gap-2 rounded-control px-3 py-2 text-left text-sm text-ink-2 hover:bg-surface-soft" @click="pick(handleLogout)">
-                <UiIcon name="log-out" :size="18" /> Keluar
-              </button>
+            <div
+              v-if="isMenuOpen"
+              role="menu"
+              class="absolute right-0 top-12 z-50 w-[280px] overflow-hidden rounded-[16px] border border-[#D7E0DD] bg-white shadow-[0_8px_32px_rgba(15,42,36,0.08)]"
+            >
+              <div class="flex items-center gap-3 p-4">
+                <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#E3F1EC] text-sm font-semibold text-[#065F46]">
+                  {{ initials }}
+                </span>
+                <div class="min-w-0">
+                  <p class="truncate text-[15px] font-semibold leading-tight text-[#0F2A24]">{{ currentUser?.nama_tampilan || 'Akun' }}</p>
+                  <p class="mt-0.5 truncate text-[13px] leading-tight text-[#7A8C86]">{{ currentUser?.nama_toko_profesi || 'Pembeli UMKM' }}</p>
+                </div>
+              </div>
+              <div class="border-t border-[#D7E0DD]" />
+              <div class="space-y-1 p-2">
+                <button
+                  type="button"
+                  role="menuitem"
+                  class="flex w-full items-center gap-3 rounded-[12px] px-3 py-2.5 text-left transition hover:bg-[#F7FAF9]"
+                  @click="pick(() => handleTabClick('akun'))"
+                >
+                  <UiIcon name="user" :size="20" class="shrink-0 text-[#4B5F59]" />
+                  <span class="min-w-0">
+                    <span class="block text-[14px] font-semibold leading-tight text-[#0F2A24]">Profil Saya</span>
+                    <span class="mt-0.5 block text-[12px] leading-tight text-[#7A8C86]">Data pribadi &amp; privasi</span>
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  class="flex w-full items-center gap-3 rounded-[12px] px-3 py-2.5 text-left transition hover:bg-[#F7FAF9]"
+                  @click="pick(() => $emit('open-settings'))"
+                >
+                  <UiIcon name="store" :size="20" class="shrink-0 text-[#4B5F59]" />
+                  <span class="min-w-0">
+                    <span class="block text-[14px] font-semibold leading-tight text-[#0F2A24]">{{ currentUser?.slug_toko ? 'Toko Saya' : 'Buka Toko' }}</span>
+                    <span class="mt-0.5 block text-[12px] leading-tight text-[#7A8C86]">Halaman toko publik</span>
+                  </span>
+                </button>
+                <button
+                  v-if="variant === 'login'"
+                  type="button"
+                  role="menuitem"
+                  class="flex w-full items-center gap-3 rounded-[12px] px-3 py-2.5 text-left transition hover:bg-[#F7FAF9] md:hidden"
+                  @click="pick(() => $emit('open-upload'))"
+                >
+                  <UiIcon name="plus" :size="20" class="shrink-0 text-[#4B5F59]" />
+                  <span class="block text-[14px] font-semibold text-[#0F2A24]">Pajang Barang</span>
+                </button>
+                <button
+                  v-if="isAdmin && variant !== 'admin'"
+                  type="button"
+                  role="menuitem"
+                  class="flex w-full items-center gap-3 rounded-[12px] px-3 py-2.5 text-left transition hover:bg-[#F7FAF9]"
+                  @click="pick(() => $emit('navigate-admin'))"
+                >
+                  <UiIcon name="shield" :size="20" class="shrink-0 text-[#4B5F59]" />
+                  <span class="block text-[14px] font-semibold text-[#0F2A24]">Panel Admin</span>
+                </button>
+              </div>
+              <div class="border-t border-[#D7E0DD]" />
+              <div class="p-2">
+                <button
+                  type="button"
+                  role="menuitem"
+                  class="flex w-full items-center gap-3 rounded-[12px] px-3 py-2.5 text-left text-[14px] font-medium text-[#B42318] transition hover:bg-[#FEF0EE]/60"
+                  @click="pick(handleLogout)"
+                >
+                  <UiIcon name="log-out" :size="20" class="shrink-0" /> Keluar
+                </button>
+              </div>
             </div>
           </div>
         </template>

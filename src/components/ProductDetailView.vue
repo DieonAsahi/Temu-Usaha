@@ -61,9 +61,9 @@
                 <span class="text-ink-2">Harga satuan</span>
                 <span class="text-ink-3 line-through">{{ formatRupiah(product.harga) }}/{{ product.satuan_jual }}</span>
               </div>
-              <div class="mt-3 flex flex-wrap items-end justify-between gap-2">
-                <span class="text-sm font-medium text-ink">Harga grosir</span>
-                <span class="text-[32px] font-semibold leading-10 text-brand">{{ formatRupiah(product.group_price) }}/{{ product.satuan_jual }}</span>
+              <div class="mt-3 flex flex-wrap items-baseline gap-2.5">
+                <span class="text-sm text-[#4B5F59]">Harga grosir</span>
+                <span class="text-[28px] font-semibold leading-[36px] text-[#065F46]">{{ formatRupiah(product.group_price) }}/{{ product.satuan_jual }}</span>
               </div>
               <div v-if="!isSoldOut && savings > 0" class="mt-2 flex justify-end">
                 <span class="rounded-full bg-spark px-3 py-1 text-xs font-semibold text-ink">Hemat {{ formatRupiah(savings) }}/{{ product.satuan_jual }}</span>
@@ -132,7 +132,15 @@
           <p v-if="!isSoldOut" class="mt-4 flex gap-1.5 text-sm text-ink-2">
             <UiIcon name="lock" :size="16" class="mt-0.5 shrink-0" />Nomor WhatsApp hanya dibagikan jika penjual memilih membagikannya di chat.
           </p>
-          <button v-if="!isOwner" type="button" class="mt-3 text-xs text-ink-3 hover:text-danger" @click="$emit('report', product)">Laporkan barang ini</button>
+          <div v-if="!isOwner" class="mt-4 border-t border-[#D7E0DD] pt-4">
+            <button
+              type="button"
+              class="inline-flex items-center gap-2 rounded-[10px] border border-[#B42318] bg-white px-3.5 py-2 text-[13px] font-medium text-[#B42318] transition hover:bg-[#FEF0EE]"
+              @click="$emit('report', product)"
+            >
+              Laporkan barang ini
+            </button>
+          </div>
         </div>
       </aside>
     </div>
@@ -213,10 +221,31 @@ const sellerMeta = computed(() => {
   const parts = [props.seller?.area_kota, `${props.product.owner_transaksi_selesai ?? props.seller?.jumlah_transaksi_selesai ?? 0} transaksi selesai`].filter(Boolean);
   return parts.join(' · ');
 });
+function formatUnitLabel(unit?: string): string {
+  const raw = (unit || '').trim();
+  const key = raw.toLowerCase();
+  const map: Record<string, string> = {
+    kg: 'Kilogram (kg)',
+    g: 'Gram (g)',
+    gram: 'Gram (g)',
+    l: 'Liter (L)',
+    liter: 'Liter (L)',
+    ml: 'Mililiter (ml)',
+    pcs: 'Pieces (pcs)',
+    pack: 'Pack (pack)',
+    dus: 'Dus / Box',
+    box: 'Dus / Box',
+    karung: 'Karung',
+    jerigen: 'Jerigen',
+    lembar: 'Lembar'
+  };
+  return map[key] || raw || '-';
+}
+
 const specRows = computed(() => [
   { term: 'Kategori', detail: categoryLabel.value },
   { term: 'Bahan dasar', detail: props.product.bahan_dasar || '-' },
-  { term: 'Satuan', detail: props.product.satuan_jual },
+  { term: 'Satuan', detail: formatUnitLabel(props.product.satuan_jual) },
   { term: 'Stok tersedia', detail: isSoldOut.value ? 'Habis' : `${props.product.available_stock} ${props.product.satuan_jual}` },
   { term: 'Minimum pesanan', detail: `${props.product.min_order || 1} ${props.product.satuan_jual}` },
   { term: 'Minimum pesanan grup', detail: props.product.min_group_qty ? `${props.product.min_group_qty} ${props.product.satuan_jual}` : '-' }

@@ -111,7 +111,7 @@
               class="shrink-0"
               :model-value="catalogViewMode"
               :tabs="isAuthenticated
-                ? [{ value: 'semua', label: 'Semua' }, { value: 'barang', label: 'Barang' }, { value: 'toko', label: 'Toko UMKM' }]
+                ? [{ value: 'semua', label: 'Semua' }, { value: 'barang', label: 'Barang' }, { value: 'toko', label: 'Toko UMKM' }, { value: 'permintaan', label: 'Permintaan Beli' }]
                 : [{ value: 'semua', label: 'Semua' }, { value: 'barang', label: 'Barang' }, { value: 'toko', label: 'Toko UMKM' }]"
               @update:model-value="(value) => setCatalogViewMode(value as 'semua' | 'barang' | 'toko')"
             />
