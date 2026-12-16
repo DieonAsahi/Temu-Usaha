@@ -10,52 +10,43 @@
         class="flex max-h-[92dvh] w-full max-w-[1040px] flex-col overflow-hidden rounded-modal border border-line bg-white shadow-overlay"
         @submit.prevent="submit"
       >
-        <header class="shrink-0 border-b border-line px-6 py-4 sm:px-8">
-          <div class="flex items-start justify-between gap-3">
-            <div class="min-w-0">
-              <h2 id="qp-title" class="text-xl font-semibold text-ink">
-                {{ editProduct ? 'Edit Barang' : activeMode === 'request' ? 'Pasang Permintaan Beli' : 'Pajang Barang' }}
-              </h2>
-              <p class="mt-0.5 text-sm text-ink-2">
-                {{
-                  activeMode === 'request'
-                    ? 'Beritahu penjual apa yang kamu cari. Penjual yang tertarik akan menghubungimu lewat chat teks.'
-                    : 'Isi detail barang agar UMKM lain bisa menemukan atau patungan bersama.'
-                }}
-              </p>
-            </div>
-            <button type="button" aria-label="Tutup modal" class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-ink-2 hover:bg-surface-soft" @click="emit('close')">
-              <UiIcon name="x" :size="18" />
-            </button>
+        <header class="flex shrink-0 items-start justify-between gap-3 border-b border-line px-6 py-4 sm:px-8">
+          <div class="min-w-0">
+            <h2 id="qp-title" class="text-xl font-semibold text-ink">
+              {{ editProduct ? 'Edit Barang' : activeMode === 'request' ? 'Pasang Permintaan Beli' : 'Pajang Barang' }}
+            </h2>
+            <p class="mt-0.5 text-sm text-ink-2">
+              {{
+                activeMode === 'request'
+                  ? 'Beritahu penjual apa yang kamu cari. Penjual yang tertarik akan menghubungimu lewat chat teks.'
+                  : 'Isi detail barang agar UMKM lain bisa menemukan atau patungan bersama.'
+              }}
+            </p>
           </div>
-
-          <div v-if="!editProduct" class="mt-4 grid grid-cols-2 rounded-full border border-[#D7E0DD] bg-[#F7FAF9] p-1">
-            <button
-              type="button"
-              :class="[
-                'rounded-full py-2 text-sm transition',
-                activeMode === 'product' ? 'bg-[#E3F1EC] font-semibold text-[#065F46]' : 'font-medium text-[#4B5F59] hover:text-[#0F2A24]'
-              ]"
-              @click="activeMode = 'product'"
-            >
-              Pajang Barang
-            </button>
-            <button
-              type="button"
-              :class="[
-                'rounded-full py-2 text-sm transition',
-                activeMode === 'request' ? 'bg-[#E3F1EC] font-semibold text-[#065F46]' : 'font-medium text-[#4B5F59] hover:text-[#0F2A24]'
-              ]"
-              @click="activeMode = 'request'"
-            >
-              Pasang Permintaan Beli
-            </button>
-          </div>
+          <button type="button" aria-label="Tutup modal" class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-ink-2 hover:bg-surface-soft" @click="emit('close')">
+            <UiIcon name="x" :size="18" />
+          </button>
         </header>
 
         <div v-if="activeMode === 'product'" class="grid min-h-0 flex-1 overflow-y-auto lg:grid-cols-12 lg:overflow-hidden">
           <!-- Form -->
           <div class="space-y-6 px-6 py-6 sm:px-8 lg:col-span-7 lg:overflow-y-auto">
+            <div v-if="!editProduct" class="grid grid-cols-2 rounded-full border border-[#D7E0DD] bg-[#F7FAF9] p-1">
+              <button
+                type="button"
+                class="rounded-full bg-[#E3F1EC] py-2 text-sm font-semibold text-[#065F46] transition"
+                @click="activeMode = 'product'"
+              >
+                Pajang Barang
+              </button>
+              <button
+                type="button"
+                class="rounded-full py-2 text-sm font-medium text-[#4B5F59] transition hover:text-[#0F2A24]"
+                @click="activeMode = 'request'"
+              >
+                Pasang Permintaan Beli
+              </button>
+            </div>
             <!-- 1. Foto -->
             <div>
               <p class="text-sm font-medium text-ink">Foto Barang<span class="ml-0.5 text-danger" aria-hidden="true">*</span></p>
@@ -124,7 +115,7 @@
             </div>
 
             <!-- 6. Harga grosir -->
-            <div class="mt-5 border-t border-[#D7E0DD] pt-5">
+            <div class="mt-5 rounded-[14px] border border-[#D7E0DD] bg-[#F7FAF9]/70 p-4 sm:p-5">
               <p class="text-xs font-semibold uppercase tracking-[0.04em] text-[#0F2A24]">HARGA GROSIR</p>
               <p class="mt-1 text-[13px] text-[#4B5F59]">Isi bila barang ini bisa dibeli bareng komunitas dengan harga lebih murah.</p>
               <div class="mt-3.5 grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -179,6 +170,22 @@
         <!-- Tab Pasang Permintaan Beli -->
         <div v-else class="grid min-h-0 flex-1 overflow-y-auto lg:grid-cols-12 lg:overflow-hidden">
           <div class="space-y-5 px-6 py-6 sm:px-8 lg:col-span-7 lg:overflow-y-auto">
+            <div v-if="!editProduct" class="grid grid-cols-2 rounded-full border border-[#D7E0DD] bg-[#F7FAF9] p-1">
+              <button
+                type="button"
+                class="rounded-full py-2 text-sm font-medium text-[#4B5F59] transition hover:text-[#0F2A24]"
+                @click="activeMode = 'product'"
+              >
+                Pajang Barang
+              </button>
+              <button
+                type="button"
+                class="rounded-full bg-[#E3F1EC] py-2 text-sm font-semibold text-[#065F46] transition"
+                @click="activeMode = 'request'"
+              >
+                Pasang Permintaan Beli
+              </button>
+            </div>
             <UiField label="Kebutuhan" required :error="reqErrors.kebutuhan" for-id="req-need">
               <input id="req-need" v-model.trim="reqForm.kebutuhan" :class="[inputClass, reqErrors.kebutuhan ? inputErrorClass : '']" placeholder="Tepung Terigu Protein Sedang" />
             </UiField>
@@ -207,7 +214,7 @@
               </UiField>
             </div>
 
-            <div class="border-t border-[#D7E0DD] pt-5">
+            <div class="mt-5 rounded-[14px] border border-[#D7E0DD] bg-[#F7FAF9]/70 p-4 sm:p-5">
               <p class="text-xs font-semibold uppercase tracking-[0.04em] text-[#0F2A24]">KISARAN BUDGET</p>
               <p class="mt-1 text-[13px] text-[#4B5F59]">Per satuan. Membantu penjual menawarkan harga yang pas.</p>
               <div class="mt-3.5 grid grid-cols-1 gap-4 sm:grid-cols-2">

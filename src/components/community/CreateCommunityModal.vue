@@ -13,12 +13,12 @@
 
         <div class="flex-1 space-y-6 overflow-y-auto px-8 py-8">
           <div>
-            <label for="community-name" class="flex items-center gap-2 text-sm font-medium text-ink">Nama Komunitas <span class="micro-label text-ink-3">Wajib</span></label>
+            <label for="community-name" class="flex items-center gap-1 text-sm font-medium text-ink">Nama Komunitas <span class="font-semibold text-[#B42318]">*</span></label>
             <input id="community-name" v-model="name" maxlength="80" :class="[nameError ? inputErrorClass : inputClass, 'mt-1.5']" placeholder="mis. Dapur Rumahan Tembalang" :aria-invalid="Boolean(nameError)" />
             <div class="mt-1 flex justify-between text-xs"><span :class="nameError ? 'text-danger' : 'text-ink-2'">{{ nameError || '3 sampai 80 karakter.' }}</span><span class="text-ink-3">{{ name.length }}/80</span></div>
           </div>
           <div>
-            <label for="community-desc" class="flex items-center gap-2 text-sm font-medium text-ink">Deskripsi Singkat <span class="micro-label text-ink-3">Opsional</span></label>
+            <label for="community-desc" class="block text-sm font-medium text-ink">Deskripsi Singkat</label>
             <textarea id="community-desc" v-model="description" rows="4" maxlength="300" :class="[inputClass, 'mt-1.5 min-h-[112px] py-3']" placeholder="Siapa anggotanya dan bahan apa yang biasa dibeli bareng." />
             <p class="mt-1 text-right text-xs text-ink-3">{{ description.length }}/300</p>
           </div>

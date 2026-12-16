@@ -113,7 +113,7 @@
               :tabs="isAuthenticated
                 ? [{ value: 'semua', label: 'Semua' }, { value: 'barang', label: 'Barang' }, { value: 'toko', label: 'Toko UMKM' }, { value: 'permintaan', label: 'Permintaan Beli' }]
                 : [{ value: 'semua', label: 'Semua' }, { value: 'barang', label: 'Barang' }, { value: 'toko', label: 'Toko UMKM' }]"
-              @update:model-value="(value) => setCatalogViewMode(value as 'semua' | 'barang' | 'toko')"
+              @update:model-value="(value) => setCatalogViewMode(value as 'semua' | 'barang' | 'toko' | 'permintaan')"
             />
           </div>
           <div class="relative mt-6 max-w-[760px]">
@@ -164,9 +164,10 @@
                   <span class="font-semibold text-ink">0 hasil</span> untuk '{{ searchQuery.trim() }}'{{ radiusKm === null ? '' : ` dalam ${radiusKm} km` }}
                 </template>
                 <template v-else-if="catalogViewMode === 'toko'">{{ filteredStores.length }} toko UMKM</template>
+                <template v-else-if="catalogViewMode === 'permintaan'">{{ filteredCatalogRequests.length }} permintaan beli</template>
                 <template v-else>{{ catalogResultCount }} barang{{ radiusKm === null ? '' : ` dalam ${radiusKm} km` }}</template>
               </p>
-              <label v-if="catalogViewMode !== 'toko'" class="relative block sm:w-[227px]">
+              <label v-if="catalogViewMode !== 'toko' && catalogViewMode !== 'permintaan'" class="relative block sm:w-[227px]">
                 <span class="sr-only">Urutkan</span>
                 <select
                   v-model="catalogSortBy"
@@ -214,7 +215,7 @@
 
             <!-- Grid barang -->
             <div
-              v-if="catalogViewMode !== 'toko' && displayedCatalogItems.length > 0"
+              v-if="catalogViewMode !== 'toko' && catalogViewMode !== 'permintaan' && displayedCatalogItems.length > 0"
               class="grid grid-cols-1 gap-6 sm:grid-cols-2 xl:grid-cols-3"
             >
               <div
@@ -262,6 +263,42 @@
               </div>
             </div>
 
+            <!-- Permintaan Beli (Tab Permintaan Beli) -->
+            <section v-if="isAuthenticated && catalogViewMode === 'permintaan' && filteredCatalogRequests.length > 0" class="pt-2">
+              <div class="mb-4 flex items-center justify-between gap-3">
+                <h2 class="text-[24px] font-semibold leading-8 text-[#0F2A24]">Yang sedang dicari UMKM</h2>
+                <button type="button" class="text-sm font-medium text-[#065F46] hover:underline" @click="isQuickPostOpen = true">+ Pasang Permintaan</button>
+              </div>
+              <div class="divide-y divide-[#D7E0DD] overflow-hidden rounded-[16px] border border-[#D7E0DD] bg-white">
+                <div v-for="req in filteredCatalogRequests" :key="req.id" class="flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between">
+                  <div class="flex min-w-0 items-start gap-3.5">
+                    <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-[12px] bg-[#E3F1EC] text-[#065F46]">
+                      <UiIcon name="shopping-bag" :size="20" />
+                    </span>
+                    <div class="min-w-0">
+                      <h3 class="truncate text-base font-semibold text-[#0F2A24]">{{ req.title }}</h3>
+                      <p class="mt-0.5 text-xs text-[#4B5F59]">Dicari {{ req.requesterName }}</p>
+                      <p class="mt-1 text-xs text-[#7A8C86]">{{ req.budgetLabel }}</p>
+                    </div>
+                  </div>
+                  <div class="flex shrink-0 items-center gap-3">
+                    <span class="rounded-full bg-[#E3F1EC] px-2.5 py-1 text-xs font-medium text-[#065F46]">{{ req.category }}</span>
+                    <button
+                      type="button"
+                      class="inline-flex h-[36px] items-center rounded-[10px] border border-[#D7E0DD] bg-white px-3.5 text-[13px] font-medium text-[#065F46] transition hover:bg-surface-soft"
+                      @click="currentTab = 'pesan'"
+                    >
+                      Hubungi Pembeli
+                    </button>
+                  </div>
+                </div>
+              </div>
+              <p class="mt-3 flex items-center gap-1.5 text-xs text-[#7A8C86]">
+                <UiIcon name="info" :size="14" />
+                Penjual yang tertarik menghubungi pembeli lewat chat teks.
+              </p>
+            </section>
+
             <!-- Toko di sekitarmu -->
             <section v-if="(catalogViewMode === 'semua' || catalogViewMode === 'toko') && displayedStores.length > 0" class="pt-6">
               <div class="flex items-center justify-between gap-3">
@@ -305,7 +342,7 @@
             </section>
 
             <!-- Paginasi -->
-            <div v-if="catalogViewMode !== 'toko' && displayedCatalogItems.length > 0" class="flex flex-col items-center gap-3 pt-6">
+            <div v-if="catalogViewMode !== 'toko' && catalogViewMode !== 'permintaan' && displayedCatalogItems.length > 0" class="flex flex-col items-center gap-3 pt-6">
               <p class="text-sm text-ink-2">Menampilkan {{ displayedCatalogItems.length }} dari {{ catalogResultCount }} barang</p>
               <UiButton v-if="hasMoreCatalogItems" variant="secondary" @click="loadMoreListings">Muat lebih banyak</UiButton>
             </div>
@@ -648,7 +685,7 @@ watch(
 const authPageMode = computed<'login' | 'register'>(() =>
   currentPath.value === '/register' ? 'register' : 'login'
 );
-const catalogViewMode = ref<'semua' | 'barang' | 'toko'>('semua');
+const catalogViewMode = ref<'semua' | 'barang' | 'toko' | 'permintaan'>('semua');
 const selectedUnifiedCategory = ref<'Semua' | UnifiedCatalogCategory>('Semua');
 const catalogSortBy = ref<'relevan' | 'jarak' | 'terbaru' | 'termurah' | 'termahal'>('relevan');
 const storeRoleFilter = ref('semua');
@@ -691,7 +728,7 @@ watch(
   { immediate: true }
 );
 
-function setCatalogViewMode(mode: 'semua' | 'barang' | 'toko') {
+function setCatalogViewMode(mode: 'semua' | 'barang' | 'toko' | 'permintaan') {
   catalogViewMode.value = mode;
   if (currentPath.value === '/umkm' && mode !== 'toko') {
     navigateTo(isAuthenticated.value ? '/' : '/katalog');
@@ -944,8 +981,21 @@ const displayedStores = computed(() =>
 );
 
 const catalogResultCount = computed(() => rankedCatalogItems.value.length);
+const filteredCatalogRequests = computed(() => {
+  return filteredListings.value
+    .slice(0, 12)
+    .map((l) => ({
+      id: l.id,
+      title: l.judul,
+      requesterName: publicProfiles.value.find((p) => p.id === l.user_id)?.nama_tampilan || 'UMKM Sekitar',
+      category: l.category_nama || 'Bahan Baku Usaha',
+      budgetLabel: l.deskripsi || 'Kisaran budget fleksibel'
+    }));
+});
+
 const isCatalogEmpty = computed(() => {
   if (catalogViewMode.value === 'toko') return filteredStores.value.length === 0;
+  if (catalogViewMode.value === 'permintaan') return filteredCatalogRequests.value.length === 0;
   if (catalogViewMode.value === 'barang') return rankedCatalogItems.value.length === 0;
   return rankedCatalogItems.value.length === 0 && filteredStores.value.length === 0;
 });
