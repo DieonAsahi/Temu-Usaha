@@ -5,27 +5,32 @@
   -->
   <div class="min-w-0 space-y-12 pb-16 pt-4 lg:pt-12">
     <!-- Header 8/4 -->
-    <header class="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
-      <div class="max-w-[760px]">
-        <p class="micro-label text-ink-3">Buku Kas &amp; HPP</p>
-        <h1 class="mt-2 text-[28px] font-semibold leading-9 text-ink lg:text-[40px] lg:leading-[48px]">Ketahui untung usahamu dengan jelas</h1>
-        <p class="mt-2 text-base text-ink-2">Catat pemasukan, belanja bahan, dan pemakaian batch. HPP dan harga jual dihitung otomatis.</p>
+    <header class="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
+      <div>
+        <h1 class="text-[28px] font-semibold leading-9 tracking-[-0.02em] text-[#0F2A24] lg:text-[40px] lg:leading-[48px]">Ketahui untung usahamu dengan jelas</h1>
+        <p class="mt-2 max-w-[540px] text-[16px] leading-[26px] text-[#4B5F59]">Catat belanja bahan dan pemakaian produksi, lihat HPP per unit, lalu tentukan harga jual yang aman.</p>
       </div>
       <div class="flex shrink-0 flex-wrap gap-3">
         <label class="relative block">
           <span class="sr-only">Periode</span>
+          <UiIcon name="calendar" :size="16" class="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-[#4B5F59]" />
           <select
             v-model="selectedMonth"
-            class="h-11 appearance-none rounded-control border border-line bg-white pl-4 pr-10 text-sm font-medium text-ink focus:border-teal focus:outline-none focus:ring-2 focus:ring-teal"
+            class="h-[44px] appearance-none rounded-[10px] border border-[#D7E0DD] bg-white pl-10 pr-10 text-sm font-medium text-[#0F2A24] focus:border-teal focus:outline-none focus:ring-2 focus:ring-teal"
           >
             <option v-for="month in monthOptions" :key="month" :value="month">{{ monthLabel(month) }}</option>
           </select>
           <svg class="pointer-events-none absolute right-3 top-1/2 h-5 w-5 -translate-y-1/2 text-ink-3" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.5" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="m6 9 6 6 6-6" /></svg>
         </label>
-        <UiButton :disabled="!user" @click="openCreate()">
-          <template #icon><UiIcon name="plus" :size="18" /></template>
+        <button
+          type="button"
+          :disabled="!user"
+          class="inline-flex h-[44px] items-center gap-2 rounded-[10px] bg-[#065F46] px-4 text-sm font-medium text-white transition hover:bg-[#044E3B] disabled:cursor-not-allowed disabled:opacity-50"
+          @click="openCreate()"
+        >
+          <UiIcon name="plus" :size="18" />
           Catat Transaksi
-        </UiButton>
+        </button>
       </div>
     </header>
 
@@ -33,30 +38,66 @@
     <p v-if="error" class="rounded-control bg-danger-bg px-4 py-3 text-sm text-danger" role="alert">{{ error }}</p>
 
     <!-- Banner 1-klik dari paket beli bareng -->
-    <section v-if="pendingDraft" class="-mt-6 flex flex-col gap-3 rounded-card border border-mint bg-mint-tint px-6 py-4 sm:flex-row sm:items-center sm:justify-between">
+    <section v-if="pendingDraft" class="-mt-6 flex flex-wrap items-center justify-between gap-3 rounded-[14px] border border-[#8BCDB6] bg-[#E3F1EC] px-5 py-3.5">
       <div class="flex items-center gap-3">
-        <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white text-brand"><UiIcon name="shopping-basket" :size="18" /></span>
-        <p class="text-sm text-ink">
+        <UiIcon name="info" :size="18" class="shrink-0 text-[#065F46]" />
+        <p class="text-sm text-[#0F2A24]">
           <span class="font-semibold">Paket beli bareng belum dicatat.</span>
           {{ pendingDraft.title }} · {{ formatRupiah(pendingDraft.amount) }}
           <template v-if="pendingDraft.qty_purchased"> · harga efektif {{ formatRupiah(pendingDraft.amount / pendingDraft.qty_purchased) }}/{{ pendingDraft.unit_label || 'satuan' }}</template>
         </p>
       </div>
-      <UiButton size="sm" @click="openCreate(pendingDraft)">Catat ke Buku Kas</UiButton>
+      <button
+        type="button"
+        class="inline-flex h-[36px] items-center rounded-[10px] border border-[#D7E0DD] bg-white px-3.5 text-xs font-medium text-[#0F2A24] transition hover:bg-[#F7FAF9]"
+        @click="openCreate(pendingDraft)"
+      >
+        Catat ke Buku Kas
+      </button>
     </section>
 
-    <!-- State kosong -->
-    <section v-if="user && !isLoading && entries.length === 0" class="rounded-card border border-line bg-white px-6 py-16 text-center">
-      <span class="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-mint-tint text-brand"><UiIcon name="book-open" :size="28" /></span>
-      <h3 class="mt-5 text-xl font-semibold text-ink">Buku Kas kamu masih kosong</h3>
-      <p class="mx-auto mt-2 max-w-[440px] text-sm text-ink-2">Mulai dari belanja bahan pertamamu. Setelah ada pemakaian batch, HPP per unit dan simulasi harga jual muncul otomatis.</p>
-      <div class="mt-6 flex flex-col justify-center gap-3 sm:flex-row">
-        <UiButton @click="openCreate()">Catat Transaksi Pertama</UiButton>
-        <UiButton variant="secondary" @click="$emit('open-community')">Cek Paket Beli Bareng</UiButton>
+    <!-- Loading skeleton -->
+    <section v-if="user && isLoading" class="space-y-6" aria-label="Memuat Buku Kas">
+      <div class="grid gap-6 lg:grid-cols-12">
+        <div class="h-56 animate-pulse rounded-[16px] bg-white/80 lg:col-span-5" />
+        <div class="h-56 animate-pulse rounded-[16px] bg-white/80 lg:col-span-7" />
       </div>
     </section>
 
-    <template v-else-if="user">
+    <!-- State kosong -->
+    <template v-else-if="user && !isLoading && entries.length === 0">
+      <section class="rounded-[16px] border border-[#D7E0DD] bg-white px-6 py-16 text-center">
+        <span class="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-[#F7FAF9] text-[#42A08A]">
+          <UiIcon name="book-open" :size="24" />
+        </span>
+        <h3 class="mt-5 text-[20px] font-semibold leading-[28px] text-[#0F2A24]">Buku Kas kamu masih kosong</h3>
+        <p class="mx-auto mt-2 max-w-[440px] text-[14px] leading-[22px] text-[#4B5F59]">
+          Catat belanja bahan pertamamu, atau catat otomatis dari paket beli bareng yang sudah selesai.
+        </p>
+        <div class="mt-6 flex flex-wrap items-center justify-center gap-3">
+          <button
+            type="button"
+            class="inline-flex h-[44px] items-center rounded-[10px] border border-[#D7E0DD] bg-white px-5 text-sm font-medium text-[#0F2A24] transition hover:bg-[#F7FAF9]"
+            @click="$emit('open-community')"
+          >
+            Lihat Paket Beli Bareng →
+          </button>
+          <button
+            type="button"
+            class="inline-flex h-[44px] items-center rounded-[10px] px-4 text-sm font-medium text-[#0F2A24] transition hover:text-[#065F46]"
+            @click="openCreate()"
+          >
+            Pelajari cara hitung HPP
+          </button>
+        </div>
+      </section>
+      <p class="mt-5 flex items-center justify-center gap-2 text-[13px] text-[#7A8C86]">
+        <UiIcon name="info" :size="16" class="shrink-0" />
+        Pemasukan, pengeluaran, laba, dan HPP per unit akan tampil di sini setelah ada catatan.
+      </p>
+    </template>
+
+    <template v-else-if="user && !isLoading && entries.length > 0">
       <!-- Ringkasan keuangan dan HPP -->
       <section class="grid gap-6 lg:grid-cols-12" aria-label="Ringkasan keuangan dan HPP">
         <article class="flex flex-col rounded-card bg-brand p-8 text-white lg:col-span-5">
@@ -227,7 +268,7 @@
         <div class="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
           <div>
             <p class="micro-label text-ink-3">Riwayat</p>
-            <h2 id="riwayat-title" class="mt-1 text-[28px] font-semibold leading-9 text-ink">Riwayat kas {{ monthLabel(selectedMonth) }}</h2>
+            <h2 id="riwayat-title" class="mt-1 text-[28px] font-semibold leading-9 text-[#0F2A24]">Catatan kas {{ monthLabel(selectedMonth) }}</h2>
           </div>
           <div class="flex flex-col gap-3 sm:flex-row sm:items-center">
             <div class="relative sm:w-[260px]">
@@ -368,7 +409,7 @@ const { showcaseProducts } = useWasteApp();
 const today = new Date().toISOString().slice(0, 10);
 const HISTORY_PAGE = 5;
 const error = ref('');
-const isLoading = ref(false);
+const isLoading = ref(true);
 const isSaving = ref(false);
 const entries = computed(() => cashbookEntries.value);
 
