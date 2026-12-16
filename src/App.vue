@@ -101,12 +101,18 @@
           <div class="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
             <div class="min-w-0">
               <h1 class="text-[28px] font-semibold leading-9 text-ink lg:text-[40px] lg:leading-[48px]">Temukan bahan dan toko di sekitarmu</h1>
-              <p class="mt-2 max-w-[526px] text-base text-ink-2">Cari bahan baku, kemasan, dan produk UMKM. Bandingkan harga satuan dengan harga grosir.</p>
+              <p class="mt-2 max-w-[560px] text-base text-ink-2">
+                {{ isAuthenticated
+                  ? 'Cari bahan baku, kemasan, dan produk UMKM, atau pasang Permintaan Beli agar penjual yang menghubungimu.'
+                  : 'Cari bahan baku, kemasan, dan produk UMKM terpercaya di sekitarmu.' }}
+              </p>
             </div>
             <UiTabs
               class="shrink-0"
               :model-value="catalogViewMode"
-              :tabs="[{ value: 'semua', label: 'Semua' }, { value: 'barang', label: 'Barang' }, { value: 'toko', label: 'Toko' }]"
+              :tabs="isAuthenticated
+                ? [{ value: 'semua', label: 'Semua' }, { value: 'barang', label: 'Barang' }, { value: 'toko', label: 'Toko UMKM' }]
+                : [{ value: 'semua', label: 'Semua' }, { value: 'barang', label: 'Barang' }, { value: 'toko', label: 'Toko UMKM' }]"
               @update:model-value="(value) => setCatalogViewMode(value as 'semua' | 'barang' | 'toko')"
             />
           </div>
@@ -118,7 +124,7 @@
               v-model="searchQuery"
               type="search"
               aria-label="Cari barang atau toko"
-              placeholder="Cari tepung, kemasan, kopi, atau nama toko"
+              placeholder="Cari tepung, kardus, atau toko"
               class="block h-11 w-full rounded-control border border-line bg-white pl-10 pr-10 text-sm text-ink placeholder:text-ink-3 focus:border-teal focus:outline-none focus:ring-2 focus:ring-teal [&::-webkit-search-cancel-button]:hidden"
               @keydown.enter="commitSearchSignal"
             />
@@ -184,16 +190,31 @@
 
             <!-- State kosong -->
             <div v-if="isCatalogEmpty" class="rounded-card border border-line bg-white px-6 py-16 text-center">
-              <span class="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-mint-tint text-brand">
-                <svg class="h-7 w-7" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.5" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path stroke-linecap="round" d="m20 20-4-4" /></svg>
+              <span class="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-[#F7FAF9] text-[#42A08A]">
+                <svg class="h-7 w-7" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.5" aria-hidden="true">
+                  <circle cx="11" cy="11" r="7" />
+                  <path stroke-linecap="round" d="m20 20-4-4M9 9l4 4M13 9l-4 4" />
+                </svg>
               </span>
-              <h3 class="mt-5 text-xl font-semibold text-ink">Belum ada yang cocok</h3>
-              <p class="mx-auto mt-2 max-w-[420px] text-sm text-ink-2">
-                Coba kata kunci lain, perluas jangkauan jarak, atau ajak anggota komunitas patungan barang ini.
+              <h3 class="mt-5 text-xl font-semibold text-ink">Belum ada hasil yang cocok</h3>
+              <p class="mx-auto mt-2 max-w-[440px] text-sm text-[#4B5F59]">
+                Coba kata kunci lain, perluas jangkauan jarak, atau pilih kategori yang berbeda.
               </p>
-              <div class="mt-6 flex flex-col justify-center gap-3 sm:flex-row">
-                <UiButton @click="resetFilters">Perluas pencarian</UiButton>
-                <UiButton variant="secondary" @click="currentTab = 'patungan'">Tanya komunitas</UiButton>
+              <div class="mt-6 flex flex-wrap justify-center gap-3">
+                <button
+                  type="button"
+                  class="inline-flex h-10 items-center rounded-control border border-[#D7E0DD] bg-white px-4 text-sm font-medium text-[#065F46] transition hover:bg-surface-soft"
+                  @click="radiusKm = null"
+                >
+                  Perluas ke Semua jarak
+                </button>
+                <button
+                  type="button"
+                  class="inline-flex h-10 items-center rounded-control px-4 text-sm font-medium text-[#4B5F59] transition hover:text-[#065F46]"
+                  @click="resetFilters"
+                >
+                  Atur ulang filter
+                </button>
               </div>
             </div>
 
@@ -205,7 +226,7 @@
               <div
                 v-for="(entry, index) in displayedCatalogItems"
                 :key="`${entry.kind}-${entry.id}`"
-                :class="['flex flex-col gap-2', index === 0 && entry.kind === 'product' && !searchQuery.trim() ? 'sm:col-span-2' : '']"
+                :class="['flex flex-col gap-2', isAuthenticated && index === 0 && entry.kind === 'product' && !searchQuery.trim() ? 'sm:col-span-2' : '']"
               >
                 <ListingCard
                   v-if="entry.kind === 'listing' && entry.listing"
@@ -216,7 +237,7 @@
                   <ShowcaseCard
                     class="flex-1"
                     :product="entry.product"
-                    :featured="index === 0 && !searchQuery.trim()"
+                    :featured="isAuthenticated && index === 0 && !searchQuery.trim()"
                     :current-user-id="currentUser?.id || null"
                     @view-store="handleViewStore"
                     @open-detail="openProductDetail"

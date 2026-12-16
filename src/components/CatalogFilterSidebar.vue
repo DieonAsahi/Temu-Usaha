@@ -11,7 +11,7 @@
       <UiIcon name="chevron-down" :size="20" :class="['transition', isOpen ? 'rotate-180' : '']" />
     </button>
 
-    <div :class="[isOpen ? 'mt-5 block' : 'hidden', 'space-y-8 lg:mt-0 lg:block']">
+    <div :class="[isOpen ? 'mt-5 block' : 'hidden', 'space-y-6 lg:mt-0 lg:block']">
       <!-- Kategori -->
       <section>
         <h3 class="micro-label text-ink-3">Kategori</h3>
@@ -21,19 +21,20 @@
               type="button"
               :aria-pressed="category === cat"
               :class="[
-                'flex h-10 w-full items-center rounded-control px-3 text-left text-sm transition',
+                'flex h-10 w-full items-center gap-2.5 rounded-control px-3 text-left text-sm transition',
                 category === cat ? 'bg-mint-tint font-semibold text-brand' : 'text-ink-2 hover:bg-surface-soft hover:text-ink'
               ]"
               @click="$emit('update:category', cat)"
             >
-              {{ cat === 'Semua' ? 'Semua kategori' : cat }}
+              <img :src="getCategoryIcon(cat)" :alt="cat" class="h-5 w-5 shrink-0 object-contain" />
+              <span class="min-w-0 flex-1 truncate">{{ cat === 'Semua' ? 'Semua kategori' : cat }}</span>
             </button>
           </li>
         </ul>
       </section>
 
       <!-- Jangkauan jarak -->
-      <section>
+      <section class="border-t border-line pt-6">
         <div class="flex items-center justify-between gap-2">
           <h3 class="micro-label text-ink-3">Jangkauan Jarak</h3>
           <button
@@ -63,7 +64,7 @@
       </section>
 
       <!-- Harga -->
-      <section>
+      <section class="border-t border-line pt-6">
         <h3 class="micro-label text-ink-3">Harga</h3>
         <div class="mt-3 grid grid-cols-2 gap-3">
           <label class="block">
@@ -126,6 +127,16 @@ const isOpen = ref(false);
 const isLocating = ref(false);
 
 /** Posisi paling kanan slider berarti Semua Jarak (lintas wilayah). */
+function getCategoryIcon(cat: string): string {
+  const normalized = cat.toLowerCase();
+  if (normalized === 'semua') return '/TemuUsaha%20(1)/SVG.png';
+  if (normalized.includes('bahan')) return '/TemuUsaha%20(1)/SVG-1.png';
+  if (normalized.includes('kemasan')) return '/TemuUsaha%20(1)/SVG-2.png';
+  if (normalized.includes('kuliner')) return '/TemuUsaha%20(1)/SVG-3.png';
+  if (normalized.includes('fesyen') || normalized.includes('batik')) return '/TemuUsaha%20(1)/SVG-4.png';
+  return '/TemuUsaha%20(1)/SVG-5.png';
+}
+
 const SLIDER_MAX = 51;
 
 const sliderValue = computed({
