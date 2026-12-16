@@ -6,7 +6,7 @@
       <div class="lg:col-span-7">
         <p class="hero-stagger micro-label text-ink-3" style="--delay: 0ms">PLATFORM PENGADAAN BERSAMA</p>
         <h1 class="hero-stagger mt-4 text-[40px] font-semibold leading-[48px] tracking-[-0.02em] text-ink sm:text-[56px] sm:leading-[64px]" style="--delay: 80ms">
-          Belanja bahan bareng.<br />Usaha tumbuh bareng.
+          <span class="sr-only">TemuUsaha (Temu Usaha) — </span>Belanja bahan bareng.<br />Usaha tumbuh bareng.
         </h1>
         <p class="hero-stagger mt-5 max-w-[560px] text-base text-ink-2" style="--delay: 160ms">
           Gabungkan belanja bahan baku dengan UMKM lain, cek apakah patungan benar-benar lebih hemat, bagi ongkir secara adil, lalu catat otomatis ke Buku Kas dan HPP.
