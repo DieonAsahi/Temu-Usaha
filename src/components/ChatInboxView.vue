@@ -25,7 +25,7 @@
               </span>
               <span class="min-w-0 flex-1">
                 <span class="block truncate text-sm font-semibold text-ink">{{ entry.title }}</span>
-                <span class="mt-0.5 line-clamp-2 block text-sm text-ink-2">{{ entry.subtitle }}</span>
+                <span class="mt-0.5 line-clamp-2 overflow-hidden break-words text-[13px] leading-[18px] text-[#4B5F59]">{{ entry.subtitle }}</span>
               </span>
               <span class="flex shrink-0 flex-col items-end justify-between gap-1.5">
                 <span :class="['text-[11px]', entry.unreadCount > 0 ? 'font-semibold text-[#065F46]' : 'font-normal text-[#7A8C86]']">{{ entry.time }}</span>
@@ -155,7 +155,8 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { isSupabaseConfigured, supabase } from '../lib/supabase';
 import type { ChatRoom, ShowcaseProduct, UserProfile, WasteListing } from '../types';
 import { useTemuFeatures } from '../composables/useTemuFeatures';
 import { formatRupiah } from '../lib/format';
@@ -241,9 +242,10 @@ function shortTime(value: string) {
 
 const latestByRoom = ref<Record<string, { message: string; created_at: string; sender_id?: string }>>({});
 const unreadByRoom = ref<Record<string, number>>({});
+const effectiveLatestByRoom = computed(() => ({ ...latestByRoom.value }));
 
 function stripMarkdownPreview(text: string): string {
-  return text.replace(/\*\*/g, '').trim();
+  return text.replace(/\*\*/g, '').replace(/\*/g, '').replace(/#/g, '').replace(/\s+/g, ' ').trim();
 }
 
 const directEntries = computed<InboxEntry[]>(() => directRooms.value.map((room) => {
@@ -254,7 +256,7 @@ const directEntries = computed<InboxEntry[]>(() => directRooms.value.map((room) 
   const title = partner?.nama_toko_profesi || partner?.nama_tampilan || 'Pengguna TemuUsaha';
   const about = product?.judul_produk || listing?.judul || 'Percakapan langsung';
   const isSeller = Boolean(product && product.owner_id === partnerId) || Boolean(listing && listing.user_id === partnerId);
-  const latest = latestByRoom.value[room.id];
+  const latest = effectiveLatestByRoom.value[room.id];
   const lastAt = latest?.created_at || (room as { updated_at?: string }).updated_at || room.created_at;
   const subtitle = latest?.message ? stripMarkdownPreview(latest.message) : `Tentang ${about}`;
   return {
@@ -270,7 +272,7 @@ const communityEntries = computed<InboxEntry[]>(() => groups.value
     const count = members.value.filter((m) => m.community_id === group.id && m.status === 'approved').length || 1;
     const buy = groupBuys.value.find((b) => b.community_id === group.id && buyStatus(b) !== 'completed' && buyStatus(b) !== 'cancelled');
     const room = communityRooms.value[group.id] as ({ id?: string; updated_at?: string; created_at?: string } | undefined);
-    const latest = room?.id ? latestByRoom.value[room.id] : undefined;
+    const latest = room?.id ? effectiveLatestByRoom.value[room.id] : undefined;
     const stamp = latest?.created_at || room?.updated_at || room?.created_at || buy?.created_at || group.created_at;
     const subtitle = latest?.message
       ? stripMarkdownPreview(latest.message)
@@ -311,6 +313,9 @@ const communitySummary = computed(() => communityBuy.value
 async function select(entry: InboxEntry) {
   selectedKey.value = entry.key;
   roomError.value = '';
+  if (entry.room?.id && unreadByRoom.value[entry.room.id]) {
+    unreadByRoom.value = { ...unreadByRoom.value, [entry.room.id]: 0 };
+  }
   if (entry.kind === 'community' && entry.communityId && !communityRooms.value[entry.communityId] && props.user) {
     try {
       const room = await openCommunityRoom(entry.communityId, props.user);
@@ -334,6 +339,29 @@ function applyFocus(room?: ChatRoom | null) {
   filter.value = 'semua';
 }
 
+async function loadLatestMessages() {
+  if (!isSupabaseConfigured || !supabase || !props.user) return;
+  const roomIds = [
+    ...directRooms.value.map((r) => r.id),
+    ...Object.values(communityRooms.value).map((r) => r.id)
+  ].filter(Boolean);
+  if (!roomIds.length) return;
+  const { data } = await supabase
+    .from('chat_messages')
+    .select('room_id, message, created_at, sender_id')
+    .in('room_id', roomIds)
+    .order('created_at', { ascending: false })
+    .limit(500);
+  if (!data) return;
+  const map: Record<string, { message: string; created_at: string; sender_id?: string }> = {};
+  for (const row of data as Array<{ room_id: string; message: string; created_at: string; sender_id?: string }>) {
+    if (!map[row.room_id]) {
+      map[row.room_id] = { message: row.message, created_at: row.created_at, sender_id: row.sender_id };
+    }
+  }
+  latestByRoom.value = map;
+}
+
 async function refresh() {
   if (!props.user) return;
   isLoading.value = true;
@@ -341,11 +369,42 @@ async function refresh() {
   const results = await Promise.allSettled([loadMyDirectRooms(props.user), loadCommunities(props.user)]);
   const failed = results.find((result) => result.status === 'rejected') as PromiseRejectedResult | undefined;
   if (failed) error.value = failed.reason instanceof Error ? failed.reason.message : 'Pesan gagal dimuat.';
+  await loadLatestMessages();
   isLoading.value = false;
   applyFocus(props.focusRoom);
 }
 
-onMounted(() => { void refresh(); });
+let realtimeChannel: ReturnType<NonNullable<typeof supabase>['channel']> | null = null;
+
+onMounted(() => {
+  void refresh();
+  if (isSupabaseConfigured && supabase) {
+    realtimeChannel = supabase
+      .channel('inbox-latest-messages')
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'chat_messages' }, (payload) => {
+        const row = payload.new as { room_id?: string; message?: string; created_at?: string; sender_id?: string };
+        if (!row?.room_id || !row?.created_at) return;
+        latestByRoom.value = {
+          ...latestByRoom.value,
+          [row.room_id]: { message: row.message || '', created_at: row.created_at, sender_id: row.sender_id }
+        };
+        if (row.sender_id && row.sender_id !== props.user?.id && activeRoom.value?.id !== row.room_id) {
+          unreadByRoom.value = {
+            ...unreadByRoom.value,
+            [row.room_id]: (unreadByRoom.value[row.room_id] || 0) + 1
+          };
+        }
+      })
+      .subscribe();
+  }
+});
+
+onBeforeUnmount(() => {
+  if (realtimeChannel && supabase) {
+    void supabase.removeChannel(realtimeChannel);
+    realtimeChannel = null;
+  }
+});
 watch(() => props.user?.id, () => { void refresh(); });
 watch(() => props.focusRoom, (room) => applyFocus(room));
 </script>
