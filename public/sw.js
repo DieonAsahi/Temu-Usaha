@@ -1,5 +1,5 @@
 // Service Worker - TemuUsaha PWA
-const CACHE_NAME = 'temuusaha-cache-v3';
+const CACHE_NAME = 'temuusaha-cache-v4';
 const STATIC_ASSETS = [
   '/',
   '/index.html',
@@ -48,18 +48,29 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // SPA navigation fallback: return cached /index.html if offline
-  if (req.mode === 'navigate') {
+  // Network-First for index.html, navigation requests, and hashed /assets/*.js or /assets/*.css
+  if (
+    req.mode === 'navigate' ||
+    url.pathname === '/' ||
+    url.pathname === '/index.html' ||
+    (url.pathname.startsWith('/assets/') && (url.pathname.endsWith('.js') || url.pathname.endsWith('.css')))
+  ) {
     event.respondWith(
       fetch(req).then((networkResponse) => {
         if (networkResponse && networkResponse.ok) {
           const responseToCache = networkResponse.clone();
+          const cacheKey = req.mode === 'navigate' ? '/index.html' : req;
           return caches.open(CACHE_NAME)
-            .then((cache) => cache.put('/index.html', responseToCache).catch(() => {}))
+            .then((cache) => cache.put(cacheKey, responseToCache).catch(() => {}))
             .then(() => networkResponse);
         }
         return networkResponse;
-      }).catch(() => caches.match('/index.html'))
+      }).catch(() => {
+        if (req.mode === 'navigate') {
+          return caches.match('/index.html');
+        }
+        return caches.match(req);
+      })
     );
     return;
   }

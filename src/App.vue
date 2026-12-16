@@ -7,6 +7,8 @@
       :is-auth-route="isAuthView"
       :current-tab="currentTab"
       :current-path="currentPath"
+      :unread-messages="unreadChatCount"
+      :community-badge-count="communityBadgeCount"
       @update:tab="handleTabClick"
       @navigate-admin="handleGoAdmin"
       @navigate-home="handleGoHome"
@@ -35,9 +37,25 @@
     </div>
 
     <!-- MAIN BODY -->
+    <main v-if="renderError" class="flex-1 min-w-0 max-w-content mx-auto w-full px-3 sm:px-6 lg:px-8 py-8">
+      <div class="mx-auto max-w-md rounded-2xl border border-rose-200 bg-white p-6 text-center shadow-sm">
+        <p class="text-base font-semibold text-slate-900">Terjadi gangguan saat memuat halaman</p>
+        <p class="mt-2 text-sm text-slate-600">
+          Maaf, tampilan mengalami kendala sementara. Silakan muat ulang halaman untuk memulihkan sesi Anda.
+        </p>
+        <button
+          type="button"
+          class="mt-5 inline-flex items-center justify-center rounded-xl bg-[#065F46] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#054e3a] transition-colors"
+          @click="reloadPage"
+        >
+          Muat Ulang Halaman
+        </button>
+      </div>
+    </main>
+
     <!-- RUTE AUTH & HALAMAN AWAL SAAT BELUM MASUK -->
     <AuthPage
-      v-if="isAuthView"
+      v-else-if="isAuthView"
       :mode="authPageMode"
       @navigate="navigateTo"
       @authenticated="handleAuthEntered"
@@ -358,6 +376,7 @@
       <section v-else-if="currentTab === 'pesan'">
         <ChatInboxView
           :user="currentUser"
+          @unread-change="(count) => { unreadChatCount = count; }"
           :profiles="publicProfiles"
           :products="showcaseProducts"
           :listings="allListings"
@@ -559,7 +578,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, defineAsyncComponent, onMounted, watch, nextTick } from 'vue';
+import { ref, computed, defineAsyncComponent, onMounted, onUnmounted, onErrorCaptured, watch, nextTick } from 'vue';
 import { applySeoMeta, resolveRouteSeoMeta } from './composables/useSeoMeta';
 import { mapSafeErrorMessage } from './lib/safeError';
 import {
@@ -578,6 +597,7 @@ import {
   mapToUnifiedCategory,
   rankCatalogItems
 } from './lib/apriori';
+import { supabase } from './lib/supabase';
 import { useWasteApp } from './composables/useWasteApp';
 import { useAppRouter } from './composables/useAppRouter';
 import { useCatalogSignals } from './composables/useCatalogSignals';
@@ -651,12 +671,131 @@ const {
 } = useWasteApp();
 
 const {
+  groups,
   groupBuys,
   groupBuyItems,
   openDirectRoom,
   loadRoomMessages,
   sendChatMessage
 } = useTemuFeatures();
+
+const renderError = ref(false);
+function reloadPage() {
+  if (typeof window !== 'undefined') window.location.reload();
+}
+onErrorCaptured((err) => {
+  console.error('[App] Render error captured:', err);
+  renderError.value = true;
+  return false;
+});
+
+const unreadChatCount = ref(0);
+const communityBadgeCount = ref(0);
+
+async function refreshNavBadges() {
+  const user = currentUser.value;
+  if (!user || !supabase) {
+    unreadChatCount.value = 0;
+    communityBadgeCount.value = 0;
+    return;
+  }
+  try {
+    let readMap: Record<string, string> = {};
+    try {
+      const raw = localStorage.getItem(`temuusaha_chat_read_${user.id}`);
+      if (raw) readMap = JSON.parse(raw);
+    } catch {
+      readMap = {};
+    }
+
+    const { data: rooms } = await supabase
+      .from('chat_rooms')
+      .select('id, community_id')
+      .or(`participant_one_id.eq.${user.id},participant_two_id.eq.${user.id}`);
+
+    const roomIds = (rooms || []).map((r: { id: string }) => r.id);
+    let unreadTotal = 0;
+    let communityUnread = 0;
+
+    if (roomIds.length > 0) {
+      const { data: msgs } = await supabase
+        .from('chat_messages')
+        .select('room_id, sender_id, created_at')
+        .in('room_id', roomIds)
+        .neq('sender_id', user.id)
+        .order('created_at', { ascending: false })
+        .limit(200);
+
+      const communityRoomSet = new Set(
+        (rooms || []).filter((r: { community_id?: string | null }) => Boolean(r.community_id)).map((r: { id: string }) => r.id)
+      );
+
+      for (const m of msgs || []) {
+        const lastRead = readMap[m.room_id];
+        if (!lastRead || m.created_at > lastRead) {
+          if (communityRoomSet.has(m.room_id)) {
+            communityUnread += 1;
+          } else {
+            unreadTotal += 1;
+          }
+        }
+      }
+    }
+
+    const managedGroupIds = (groups.value || [])
+      .filter((g) => g.leader_id === user.id)
+      .map((g) => g.id);
+
+    let pendingMembers = 0;
+    if (managedGroupIds.length > 0) {
+      const { count } = await supabase
+        .from('community_members')
+        .select('id', { count: 'exact', head: true })
+        .in('community_id', managedGroupIds)
+        .eq('status', 'pending');
+      pendingMembers = count || 0;
+    }
+
+    unreadChatCount.value = unreadTotal;
+    communityBadgeCount.value = pendingMembers + communityUnread;
+  } catch {
+    // Abaikan error jaringan sementara saat menghitung lencana
+  }
+}
+
+let navBadgeChannel: ReturnType<NonNullable<typeof supabase>['channel']> | null = null;
+watch(
+  () => currentUser.value?.id,
+  (uid) => {
+    if (navBadgeChannel && supabase) {
+      supabase.removeChannel(navBadgeChannel);
+      navBadgeChannel = null;
+    }
+    if (!uid || !supabase) {
+      unreadChatCount.value = 0;
+      communityBadgeCount.value = 0;
+      return;
+    }
+    void refreshNavBadges();
+    navBadgeChannel = supabase
+      .channel(`nav-badges-${uid}`)
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'chat_messages' }, () => {
+        void refreshNavBadges();
+      })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'community_members' }, () => {
+        void refreshNavBadges();
+      })
+      .subscribe();
+  },
+  { immediate: true }
+);
+
+onUnmounted(() => {
+  if (navBadgeChannel && supabase) {
+    supabase.removeChannel(navBadgeChannel);
+    navBadgeChannel = null;
+  }
+});
 
 const { catalogSignals, recordCatalogSignal, globalAprioriRules, loadGlobalAprioriRules, refreshConfirmedPurchases } = useCatalogSignals();
 

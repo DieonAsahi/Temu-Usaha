@@ -191,12 +191,13 @@ const props = defineProps<{
   focusRoom?: ChatRoom | null;
   initialMessage?: string;
 }>();
-defineEmits<{
+const emit = defineEmits<{
   (e: 'open-catalog'): void;
   (e: 'open-product', product: ShowcaseProduct): void;
   (e: 'open-community', communityId: string): void;
   (e: 'view-store', slug: string): void;
   (e: 'report-profile', payload: { id: string; name: string }): void;
+  (e: 'unread-change', count: number): void;
 }>();
 
 const { directRooms, groups, members, groupBuys, groupBuyItems, loadMyDirectRooms, loadCommunities, openCommunityRoom } = useTemuFeatures();
@@ -242,6 +243,10 @@ function shortTime(value: string) {
 
 const latestByRoom = ref<Record<string, { message: string; created_at: string; sender_id?: string }>>({});
 const unreadByRoom = ref<Record<string, number>>({});
+watch(unreadByRoom, (val) => {
+  const total = Object.values(val).reduce((acc, n) => acc + (n || 0), 0);
+  emit('unread-change', total);
+}, { deep: true });
 const effectiveLatestByRoom = computed(() => ({ ...latestByRoom.value }));
 
 function stripMarkdownPreview(text: string): string {

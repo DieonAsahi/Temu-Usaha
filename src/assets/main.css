@@ -9,6 +9,10 @@
     overflow-x: clip;
   }
 
+  html, body, #app {
+    background-color: #EEF2F1;
+  }
+
   body {
     touch-action: manipulation;
     font-size: 14px;
@@ -19,7 +23,11 @@
 
   /* DS v2: Body 16/26 di desktop. Mobile memakai Small 14/22. */
   @media (min-width: 1024px) {
-    body {
+    html, body, #app {
+    background-color: #EEF2F1;
+  }
+
+  body {
       font-size: 16px;
       line-height: 26px;
     }

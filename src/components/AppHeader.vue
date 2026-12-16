@@ -23,7 +23,12 @@
         >
           <UiIcon :name="item.icon" />
           <span>{{ item.label }}</span>
-          <UiCountBadge v-if="item.count" :count="item.count" />
+          <span
+            v-if="item.count > 0"
+            class="ml-1.5 min-w-[20px] h-[20px] px-1.5 rounded-full bg-[#065F46] text-white text-[11px] leading-none font-semibold inline-flex items-center justify-center"
+          >
+            {{ item.count }}
+          </span>
         </button>
       </nav>
 
@@ -165,6 +170,7 @@ const props = defineProps<{
   currentTab?: string;
   currentPath: string;
   unreadMessages?: number;
+  communityBadgeCount?: number;
 }>();
 
 const emit = defineEmits([
@@ -213,7 +219,7 @@ const menuItems = computed(() => {
   const tab = (key: string) => onHome.value && props.currentTab === key;
   return [
     { key: 'cari', label: 'Katalog', icon: 'layout-grid', active: tab('cari'), count: 0, onClick: () => handleTabClick('cari') },
-    { key: 'patungan', label: 'Komunitas', icon: 'users', active: tab('patungan'), count: 0, onClick: () => handleTabClick('patungan') },
+    { key: 'patungan', label: 'Komunitas', icon: 'users', active: tab('patungan'), count: props.communityBadgeCount || 0, onClick: () => handleTabClick('patungan') },
     { key: 'pesan', label: 'Pesan', icon: 'message-square', active: tab('pesan'), count: props.unreadMessages || 0, onClick: () => handleTabClick('pesan') },
     { key: 'kalkulator-kamus', label: 'Buku Kas', icon: 'book-open', active: tab('kalkulator-kamus'), count: 0, onClick: () => handleTabClick('kalkulator-kamus') },
     { key: 'dampak', label: 'Dampak', icon: 'bar-chart', active: tab('dampak'), count: 0, onClick: () => handleTabClick('dampak') }
