@@ -75,7 +75,7 @@
             <div
               v-if="isMenuOpen"
               role="menu"
-              class="absolute right-0 top-12 z-50 w-[280px] overflow-hidden rounded-[16px] border border-[#D7E0DD] bg-white shadow-[0_8px_32px_rgba(15,42,36,0.08)]"
+              class="absolute right-0 top-[calc(100%+12px)] z-50 w-[280px] overflow-hidden rounded-[16px] border border-[#D7E0DD] bg-white shadow-[0_8px_32px_rgba(15,42,36,0.08)]"
             >
               <div class="flex items-center gap-3 p-4">
                 <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#E3F1EC] text-sm font-semibold text-[#065F46]">
@@ -96,8 +96,8 @@
                 >
                   <UiIcon name="user" :size="20" class="shrink-0 text-[#4B5F59]" />
                   <span class="min-w-0">
-                    <span class="block text-[14px] font-semibold leading-tight text-[#0F2A24]">Profil Saya</span>
-                    <span class="mt-0.5 block text-[12px] leading-tight text-[#7A8C86]">Data pribadi &amp; privasi</span>
+                    <span class="block text-[14px] font-medium leading-[20px] text-[#0F2A24]">Profil Saya</span>
+                    <span class="mt-0.5 block text-[12px] leading-[16px] font-normal text-[#7A8C86]">Data pribadi &amp; privasi</span>
                   </span>
                 </button>
                 <button
@@ -108,8 +108,8 @@
                 >
                   <UiIcon name="store" :size="20" class="shrink-0 text-[#4B5F59]" />
                   <span class="min-w-0">
-                    <span class="block text-[14px] font-semibold leading-tight text-[#0F2A24]">{{ currentUser?.slug_toko ? 'Toko Saya' : 'Buka Toko' }}</span>
-                    <span class="mt-0.5 block text-[12px] leading-tight text-[#7A8C86]">Halaman toko publik</span>
+                    <span class="block text-[14px] font-medium leading-[20px] text-[#0F2A24]">{{ currentUser?.slug_toko ? 'Toko Saya' : 'Buka Toko' }}</span>
+                    <span class="mt-0.5 block text-[12px] leading-[16px] font-normal text-[#7A8C86]">Halaman toko publik</span>
                   </span>
                 </button>
                 <button

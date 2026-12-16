@@ -23,16 +23,26 @@
             <p class="mt-1 text-right text-xs text-ink-3">{{ description.length }}/300</p>
           </div>
           <fieldset>
-            <legend class="flex items-center gap-2 text-sm font-medium text-ink">Aturan Persetujuan Anggota <span class="micro-label text-ink-3">Opsional</span></legend>
+            <legend class="flex items-center gap-1 text-sm font-medium text-ink">Aturan Persetujuan Anggota <span class="font-semibold text-[#B42318]">*</span></legend>
             <p class="mt-1 text-sm text-ink-2">Pilih cara anggota baru bergabung.</p>
             <div class="mt-3 space-y-3" role="radiogroup">
-              <label class="flex cursor-pointer items-start gap-3 rounded-card border border-brand bg-mint-tint px-4 py-4">
-                <input type="radio" name="approval" value="leader" checked class="mt-1 h-4 w-4 accent-brand" />
+              <label
+                :class="[
+                  'flex cursor-pointer items-start gap-3 rounded-card border px-4 py-4 transition',
+                  approvalRule === 'leader' ? 'border-[#065F46] bg-[#E3F1EC]' : 'border-[#D7E0DD] bg-white hover:bg-surface-soft'
+                ]"
+              >
+                <input v-model="approvalRule" type="radio" name="approval" value="leader" class="mt-1 h-4 w-4 accent-[#065F46]" />
                 <span><span class="block text-sm font-semibold text-ink">Ketua menyetujui anggota baru</span><span class="block text-sm text-ink-2">Setiap permintaan gabung ditinjau dulu oleh ketua. Disarankan.</span></span>
               </label>
-              <label class="flex cursor-not-allowed items-start gap-3 rounded-card border border-line px-4 py-4 opacity-60">
-                <input type="radio" name="approval" value="open" disabled class="mt-1 h-4 w-4" />
-                <span><span class="block text-sm font-semibold text-ink">Siapa saja boleh bergabung</span><span class="block text-sm text-ink-2">Anggota langsung masuk tanpa persetujuan. Belum tersedia.</span></span>
+              <label
+                :class="[
+                  'flex cursor-pointer items-start gap-3 rounded-card border px-4 py-4 transition',
+                  approvalRule === 'open' ? 'border-[#065F46] bg-[#E3F1EC]' : 'border-[#D7E0DD] bg-white hover:bg-surface-soft'
+                ]"
+              >
+                <input v-model="approvalRule" type="radio" name="approval" value="open" class="mt-1 h-4 w-4 accent-[#065F46]" />
+                <span><span class="block text-sm font-semibold text-ink">Siapa saja boleh bergabung</span><span class="block text-sm text-ink-2">Anggota langsung masuk tanpa persetujuan.</span></span>
               </label>
             </div>
           </fieldset>
@@ -62,6 +72,7 @@ const emit = defineEmits<{ (e: 'close'): void; (e: 'created', name: string): voi
 const { createCommunity } = useTemuFeatures();
 const name = ref('');
 const description = ref('');
+const approvalRule = ref<'leader' | 'open'>('leader');
 const nameError = ref('');
 const error = ref('');
 const saving = ref(false);

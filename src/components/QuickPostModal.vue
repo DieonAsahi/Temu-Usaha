@@ -10,17 +10,50 @@
         class="flex max-h-[92dvh] w-full max-w-[1040px] flex-col overflow-hidden rounded-modal border border-line bg-white shadow-overlay"
         @submit.prevent="submit"
       >
-        <header class="flex shrink-0 items-start justify-between gap-3 border-b border-line px-6 py-4 sm:px-8">
-          <div class="min-w-0">
-            <h2 id="qp-title" class="text-xl font-semibold text-ink">{{ editProduct ? 'Edit Barang' : 'Pajang Barang' }}</h2>
-            <p class="mt-0.5 text-sm text-ink-2">Isi detail barang agar UMKM lain bisa menemukan atau patungan bersama.</p>
+        <header class="shrink-0 border-b border-line px-6 py-4 sm:px-8">
+          <div class="flex items-start justify-between gap-3">
+            <div class="min-w-0">
+              <h2 id="qp-title" class="text-xl font-semibold text-ink">
+                {{ editProduct ? 'Edit Barang' : activeMode === 'request' ? 'Pasang Permintaan Beli' : 'Pajang Barang' }}
+              </h2>
+              <p class="mt-0.5 text-sm text-ink-2">
+                {{
+                  activeMode === 'request'
+                    ? 'Beritahu penjual apa yang kamu cari. Penjual yang tertarik akan menghubungimu lewat chat teks.'
+                    : 'Isi detail barang agar UMKM lain bisa menemukan atau patungan bersama.'
+                }}
+              </p>
+            </div>
+            <button type="button" aria-label="Tutup modal" class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-ink-2 hover:bg-surface-soft" @click="emit('close')">
+              <UiIcon name="x" :size="18" />
+            </button>
           </div>
-          <button type="button" aria-label="Tutup modal" class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-ink-2 hover:bg-surface-soft" @click="emit('close')">
-            <UiIcon name="x" :size="18" />
-          </button>
+
+          <div v-if="!editProduct" class="mt-4 grid grid-cols-2 rounded-full border border-[#D7E0DD] bg-[#F7FAF9] p-1">
+            <button
+              type="button"
+              :class="[
+                'rounded-full py-2 text-sm transition',
+                activeMode === 'product' ? 'bg-[#E3F1EC] font-semibold text-[#065F46]' : 'font-medium text-[#4B5F59] hover:text-[#0F2A24]'
+              ]"
+              @click="activeMode = 'product'"
+            >
+              Pajang Barang
+            </button>
+            <button
+              type="button"
+              :class="[
+                'rounded-full py-2 text-sm transition',
+                activeMode === 'request' ? 'bg-[#E3F1EC] font-semibold text-[#065F46]' : 'font-medium text-[#4B5F59] hover:text-[#0F2A24]'
+              ]"
+              @click="activeMode = 'request'"
+            >
+              Pasang Permintaan Beli
+            </button>
+          </div>
         </header>
 
-        <div class="grid min-h-0 flex-1 overflow-y-auto lg:grid-cols-12 lg:overflow-hidden">
+        <div v-if="activeMode === 'product'" class="grid min-h-0 flex-1 overflow-y-auto lg:grid-cols-12 lg:overflow-hidden">
           <!-- Form -->
           <div class="space-y-6 px-6 py-6 sm:px-8 lg:col-span-7 lg:overflow-y-auto">
             <!-- 1. Foto -->
@@ -91,18 +124,18 @@
             </div>
 
             <!-- 6. Harga grosir -->
-            <div class="rounded-card border border-line bg-surface-soft p-5">
-              <p class="micro-label text-ink-3">Harga grosir</p>
-              <p class="mt-1 text-sm text-ink-2">Isi bila barang ini bisa dibeli bareng komunitas dengan harga lebih murah.</p>
-              <div class="mt-4 grid gap-4 sm:grid-cols-2">
+            <div class="mt-5 border-t border-[#D7E0DD] pt-5">
+              <p class="text-xs font-semibold uppercase tracking-[0.04em] text-[#0F2A24]">HARGA GROSIR</p>
+              <p class="mt-1 text-[13px] text-[#4B5F59]">Isi bila barang ini bisa dibeli bareng komunitas dengan harga lebih murah.</p>
+              <div class="mt-3.5 grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <UiField label="Harga Patungan" :error="errors.group" :helper="errors.group ? '' : 'Harus sama atau lebih rendah dari harga satuan.'" for-id="qp-group">
                   <div class="relative">
                     <span class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-ink-2">Rp</span>
-                    <input id="qp-group" v-model.number="form.group_price" type="number" min="0" step="100" inputmode="numeric" placeholder="Opsional" :class="[inputClass, 'pl-9', errors.group ? inputErrorClass : '']" />
+                    <input id="qp-group" v-model.number="form.group_price" type="number" min="0" step="100" inputmode="numeric" placeholder="0" :class="[inputClass, 'h-[44px] rounded-[10px] border-[#D7E0DD] bg-white pl-9', errors.group ? inputErrorClass : '']" />
                   </div>
                 </UiField>
                 <UiField label="Min. Qty Grup" :error="errors.groupQty" :helper="errors.groupQty ? '' : 'Minimal 2 untuk patungan.'" for-id="qp-group-qty">
-                  <input id="qp-group-qty" v-model.number="form.min_group_qty" type="number" min="2" step="1" inputmode="numeric" placeholder="Opsional" :class="[inputClass, errors.groupQty ? inputErrorClass : '']" />
+                  <input id="qp-group-qty" v-model.number="form.min_group_qty" type="number" min="2" step="1" inputmode="numeric" placeholder="2" :class="[inputClass, 'h-[44px] rounded-[10px] border-[#D7E0DD] bg-white', errors.groupQty ? inputErrorClass : '']" />
                 </UiField>
               </div>
             </div>
@@ -143,6 +176,88 @@
           </aside>
         </div>
 
+        <!-- Tab Pasang Permintaan Beli -->
+        <div v-else class="grid min-h-0 flex-1 overflow-y-auto lg:grid-cols-12 lg:overflow-hidden">
+          <div class="space-y-5 px-6 py-6 sm:px-8 lg:col-span-7 lg:overflow-y-auto">
+            <UiField label="Kebutuhan" required :error="reqErrors.kebutuhan" for-id="req-need">
+              <input id="req-need" v-model.trim="reqForm.kebutuhan" :class="[inputClass, reqErrors.kebutuhan ? inputErrorClass : '']" placeholder="Tepung Terigu Protein Sedang" />
+            </UiField>
+
+            <div class="grid gap-4 sm:grid-cols-2">
+              <UiField label="Kategori" required for-id="req-cat">
+                <select id="req-cat" v-model="reqForm.kategori" :class="inputClass">
+                  <option v-for="category in categories" :key="category" :value="category">{{ category }}</option>
+                </select>
+              </UiField>
+              <UiField label="Atas Nama" required helper="Pilih dirimu sendiri atau komunitas yang kamu ikuti." for-id="req-owner">
+                <select id="req-owner" v-model="reqForm.atas_nama" :class="inputClass">
+                  <option value="Diri sendiri">Diri sendiri</option>
+                </select>
+              </UiField>
+            </div>
+
+            <div class="grid gap-4 sm:grid-cols-2">
+              <UiField label="Jumlah" required :error="reqErrors.jumlah" :helper="reqErrors.jumlah ? '' : 'Minimal 1.'" for-id="req-qty">
+                <input id="req-qty" v-model.number="reqForm.jumlah" type="number" min="1" step="1" inputmode="numeric" :class="[inputClass, reqErrors.jumlah ? inputErrorClass : '']" />
+              </UiField>
+              <UiField label="Satuan" required for-id="req-unit">
+                <select id="req-unit" v-model="reqForm.satuan" :class="inputClass">
+                  <option v-for="unit in baseUnits" :key="unit" :value="unit">{{ unit }}</option>
+                </select>
+              </UiField>
+            </div>
+
+            <div class="border-t border-[#D7E0DD] pt-5">
+              <p class="text-xs font-semibold uppercase tracking-[0.04em] text-[#0F2A24]">KISARAN BUDGET</p>
+              <p class="mt-1 text-[13px] text-[#4B5F59]">Per satuan. Membantu penjual menawarkan harga yang pas.</p>
+              <div class="mt-3.5 grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <UiField label="Budget Min." :error="reqErrors.budgetMin" for-id="req-bmin">
+                  <div class="relative">
+                    <span class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-ink-2">Rp</span>
+                    <input id="req-bmin" v-model.number="reqForm.budget_min" type="number" min="0" step="100" inputmode="numeric" placeholder="0" :class="[inputClass, 'h-[44px] rounded-[10px] border-[#D7E0DD] bg-white pl-9', reqErrors.budgetMin ? inputErrorClass : '']" />
+                  </div>
+                </UiField>
+                <UiField label="Budget Maks." :error="reqErrors.budgetMax" :helper="reqErrors.budgetMax ? '' : 'Harus sama atau lebih besar dari budget min.'" for-id="req-bmax">
+                  <div class="relative">
+                    <span class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-ink-2">Rp</span>
+                    <input id="req-bmax" v-model.number="reqForm.budget_max" type="number" min="0" step="100" inputmode="numeric" placeholder="0" :class="[inputClass, 'h-[44px] rounded-[10px] border-[#D7E0DD] bg-white pl-9', reqErrors.budgetMax ? inputErrorClass : '']" />
+                  </div>
+                </UiField>
+              </div>
+            </div>
+          </div>
+
+          <aside class="border-t border-line bg-surface-soft px-6 py-6 sm:px-8 lg:col-span-5 lg:overflow-y-auto lg:border-l lg:border-t-0">
+            <p class="micro-label text-ink-3">PRATINJAU DI KATALOG</p>
+            <article class="mt-4 rounded-card border border-line bg-white p-5">
+              <div class="flex items-start gap-3">
+                <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#E3F1EC] text-[#065F46]">
+                  <UiIcon name="shopping-bag" :size="20" />
+                </span>
+                <div class="min-w-0 flex-1">
+                  <span class="inline-block rounded-full bg-[#E3F1EC] px-2.5 py-0.5 text-xs font-medium text-[#065F46]">
+                    {{ reqForm.kategori }}
+                  </span>
+                  <h3 class="mt-2 text-base font-semibold text-[#0F2A24]">
+                    {{ reqForm.kebutuhan || 'Tepung Terigu Protein Sedang' }} {{ reqForm.jumlah || 1 }} {{ reqForm.satuan }}
+                  </h3>
+                  <p class="mt-1 text-xs text-[#4B5F59]">
+                    Dicari oleh {{ currentUser?.nama_tampilan || reqForm.atas_nama }}
+                  </p>
+                  <p class="mt-2 text-xs font-medium text-[#065F46]">
+                    Kisaran budget:
+                    <template v-if="reqForm.budget_min || reqForm.budget_max">
+                      {{ formatRupiah(reqForm.budget_min || 0) }} – {{ formatRupiah(reqForm.budget_max || reqForm.budget_min || 0) }}/{{ reqForm.satuan }}
+                    </template>
+                    <template v-else>Fleksibel</template>
+                  </p>
+                </div>
+              </div>
+            </article>
+            <p class="mt-3 text-xs text-ink-3">Permintaanmu akan tampil seperti ini di Katalog.</p>
+          </aside>
+        </div>
+
         <footer class="flex shrink-0 items-center justify-between gap-3 border-t border-line px-6 py-4 sm:px-8">
           <UiButton variant="ghost" @click="emit('close')">Batal</UiButton>
           <UiButton type="submit" :loading="isSaving" :disabled="isProcessing">{{ editProduct ? 'Simpan Perubahan' : 'Tampilkan di Katalog' }}</UiButton>
@@ -169,6 +284,18 @@ const props = defineProps<{ editProduct?: ShowcaseProduct | null }>();
 const emit = defineEmits<{ (event: 'close'): void; (event: 'created'): void }>();
 const isOpen = ref(true);
 useModalDismiss(isOpen, () => emit('close'));
+
+const activeMode = ref<'product' | 'request'>('product');
+const reqForm = reactive({
+  kebutuhan: '',
+  kategori: 'Bahan Baku Usaha' as KategoriKreatif,
+  atas_nama: 'Diri sendiri',
+  jumlah: 1,
+  satuan: 'kg',
+  budget_min: null as number | null,
+  budget_max: null as number | null
+});
+const reqErrors = reactive<Record<string, string>>({});
 
 const { currentUser, showcaseProducts, createShowcaseProduct, updateShowcaseProduct } = useWasteApp();
 const categories: KategoriKreatif[] = ['Bahan Baku Usaha', 'Kemasan & Perlengkapan', 'Kuliner', 'Fesyen & Batik', 'Kerajinan'];

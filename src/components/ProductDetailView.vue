@@ -61,7 +61,7 @@
                 <span class="text-ink-2">Harga satuan</span>
                 <span class="text-ink-3 line-through">{{ formatRupiah(product.harga) }}/{{ product.satuan_jual }}</span>
               </div>
-              <div class="mt-3 flex flex-wrap items-baseline gap-2.5">
+              <div class="mt-3 flex flex-wrap items-baseline justify-between gap-4">
                 <span class="text-sm text-[#4B5F59]">Harga grosir</span>
                 <span class="text-[28px] font-semibold leading-[36px] text-[#065F46]">{{ formatRupiah(product.group_price) }}/{{ product.satuan_jual }}</span>
               </div>
