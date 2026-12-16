@@ -144,9 +144,10 @@
 
         <div class="mt-6 grid items-start gap-6 lg:grid-cols-[270px_minmax(0,1fr)]">
           <CatalogFilterSidebar
-            class="lg:sticky lg:top-24"
+            class="lg:sticky lg:top-28"
             :categories="unifiedCategoryOptions"
             :category="selectedUnifiedCategory"
+            :category-counts="catalogCategoryCounts"
             :price-min="catalogPriceMin"
             :price-max="catalogPriceMax"
             @update:category="(value) => selectUnifiedCategory(value as 'Semua' | UnifiedCatalogCategory)"
@@ -663,6 +664,20 @@ const unifiedCategoryOptions: Array<'Semua' | UnifiedCatalogCategory> = [
   'Semua',
   ...UNIFIED_CATALOG_CATEGORIES
 ];
+
+const catalogCategoryCounts = computed<Record<string, number>>(() => {
+  const counts: Record<string, number> = { Semua: showcaseProducts.value.length };
+  for (const cat of UNIFIED_CATALOG_CATEGORIES) {
+    counts[cat] = 0;
+  }
+  for (const p of showcaseProducts.value) {
+    const cat = p.kategori_kreatif;
+    if (cat && counts[cat] !== undefined) {
+      counts[cat] += 1;
+    }
+  }
+  return counts;
+});
 
 // Arahkan rute /umkm dengan mulus ke tampilan Toko di dalam Katalog
 watch(

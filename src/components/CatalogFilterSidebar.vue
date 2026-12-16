@@ -11,7 +11,7 @@
       <UiIcon name="chevron-down" :size="20" :class="['transition', isOpen ? 'rotate-180' : '']" />
     </button>
 
-    <div :class="[isOpen ? 'mt-5 block' : 'hidden', 'space-y-6 lg:mt-0 lg:block']">
+    <div :class="[isOpen ? 'mt-5 block' : 'hidden', 'space-y-5 lg:mt-0 lg:block']">
       <!-- Kategori -->
       <section>
         <h3 class="micro-label text-ink-3">Kategori</h3>
@@ -21,21 +21,28 @@
               type="button"
               :aria-pressed="category === cat"
               :class="[
-                'flex h-10 w-full items-center gap-2.5 rounded-control px-3 text-left text-sm transition',
-                category === cat ? 'bg-mint-tint font-semibold text-brand' : 'text-ink-2 hover:bg-surface-soft hover:text-ink'
+                'flex w-full items-center justify-between gap-3 rounded-[10px] px-3.5 py-2.5 text-left text-[14px] leading-[22px] transition',
+                category === cat ? 'bg-[#E3F1EC] font-semibold text-[#065F46]' : 'font-normal text-[#0F2A24] hover:bg-surface-soft'
               ]"
               @click="$emit('update:category', cat)"
             >
-              <img :src="getCategoryIcon(cat)" :alt="cat" class="h-5 w-5 shrink-0 object-contain" />
-              <span class="min-w-0 flex-1 truncate">{{ cat === 'Semua' ? 'Semua kategori' : cat }}</span>
-              <span v-if="categoryCounts && categoryCounts[cat] !== undefined" class="ml-auto text-xs tabular-nums text-ink-3">{{ categoryCounts[cat] }}</span>
+              <span class="flex min-w-0 items-center gap-2.5">
+                <img :src="getCategoryIcon(cat)" :alt="cat" class="h-5 w-5 shrink-0 object-contain" />
+                <span class="truncate">{{ cat === 'Semua' ? 'Semua kategori' : cat }}</span>
+              </span>
+              <span
+                v-if="categoryCounts && categoryCounts[cat] !== undefined"
+                :class="['shrink-0 text-[13px] font-medium tabular-nums', category === cat ? 'text-[#065F46]' : 'text-[#7A8C86]']"
+              >
+                {{ categoryCounts[cat] }}
+              </span>
             </button>
           </li>
         </ul>
       </section>
 
       <!-- Jangkauan jarak -->
-      <section class="border-t border-line pt-6">
+      <section class="border-t border-[#D7E0DD] pt-5">
         <div class="flex items-center justify-between gap-2">
           <h3 class="micro-label text-ink-3">Jangkauan Jarak</h3>
           <button
@@ -65,7 +72,7 @@
       </section>
 
       <!-- Harga -->
-      <section class="border-t border-line pt-6">
+      <section class="border-t border-[#D7E0DD] pt-5">
         <h3 class="micro-label text-ink-3">Harga</h3>
         <div class="mt-3 grid grid-cols-2 gap-3">
           <label class="block">
