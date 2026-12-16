@@ -25,47 +25,45 @@
 
     <!-- BERJALAN -->
     <div v-if="section === 'berjalan'" class="mt-6 grid items-start gap-6 lg:grid-cols-12">
-      <section class="overflow-hidden rounded-card border border-line bg-white lg:col-span-8">
-        <div class="flex items-center justify-between border-b border-line px-6 py-5"><p class="micro-label text-ink-3">Sedang berjalan</p><span class="text-sm text-ink-2">{{ runningCount }} aktivitas</span></div>
-        <ul v-if="runningCount">
-          <li v-for="row in runningBuys" :key="row.buy.id" class="flex flex-col gap-4 border-b border-line px-6 py-5 last:border-b-0 sm:flex-row sm:items-center">
-            <RowIcon name="package" />
+      <section class="overflow-hidden rounded-[16px] border border-[#D7E0DD] bg-white lg:col-span-8">
+        <div class="flex items-center justify-between border-b border-[#D7E0DD] px-6 py-4"><p class="text-[11px] font-medium uppercase tracking-[0.05em] text-[#7A8C86]">SEDANG BERJALAN</p><span class="text-[13px] text-[#4B5F59]">{{ runningCount }} aktivitas</span></div>
+        <ul v-if="runningCount" class="divide-y divide-[#D7E0DD]">
+          <li v-for="row in runningBuys" :key="row.buy.id" class="flex flex-col justify-between gap-4 px-6 py-5 sm:flex-row sm:items-center">
+            <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-[10px] bg-[#F7FAF9] text-[#065F46]"><UiIcon name="package" :size="18" /></span>
             <div class="min-w-0 flex-1">
-              <p class="font-semibold text-ink">{{ row.buy.product_name }} {{ formatQty(row.summary.totalQty) }} {{ row.buy.unit }}</p>
-              <p class="text-sm text-ink-2">{{ row.communityName }} · {{ row.mine ? `Porsimu ${formatQty(row.mine.qty)} ${row.buy.unit} · ${formatRupiah(row.mine.total)}` : `Terkumpul ${formatQty(row.summary.totalQty)}${row.buy.available_stock != null ? ` dari ${formatQty(Number(row.buy.available_stock))}` : ''} ${row.buy.unit}` }}<template v-if="row.mine"> · {{ row.mine.commitState === 'setuju' ? 'Sudah Setuju & Siap Bayar' : row.mine.commitState === 'konfirmasi-ulang' ? 'Perlu konfirmasi ulang' : 'Belum Setuju & Siap Bayar' }}</template></p>
-              <p v-if="row.status === 'locked'" class="text-sm text-ink-2">Room Penjual aktif{{ row.canType ? '' : ' · kamu hanya bisa membaca' }}</p>
-              <p v-else-if="!row.mine" class="flex items-center gap-1.5 text-sm text-ink-2"><UiIcon name="clock" :size="14" />Porsimu belum diisi dan belum Setuju &amp; Siap Bayar</p>
+              <p class="text-[14px] font-semibold text-[#0F2A24]">{{ row.buy.product_name }} {{ formatQty(row.summary.totalQty) }} {{ row.buy.unit }}</p>
+              <p class="mt-1 text-[13px] leading-[20px] text-[#4B5F59]">{{ row.communityName }} · {{ row.mine ? `Porsimu ${formatQty(row.mine.qty)} ${row.buy.unit} · ${formatRupiah(row.mine.total)}` : `Terkumpul ${formatQty(row.summary.totalQty)}${row.buy.available_stock != null ? ` dari ${formatQty(Number(row.buy.available_stock))}` : ''} ${row.buy.unit}` }}<template v-if="row.mine"> · {{ row.mine.commitState === 'setuju' ? 'Sudah Setuju & Siap Bayar' : row.mine.commitState === 'konfirmasi-ulang' ? 'Perlu konfirmasi ulang' : 'Belum Setuju & Siap Bayar' }}</template></p>
+              <p v-if="row.status === 'locked'" class="mt-1 text-[13px] leading-[20px] text-[#4B5F59]">Room Penjual aktif{{ row.canType ? '' : ' · kamu hanya bisa membaca' }}</p>
+              <p v-else-if="!row.mine" class="mt-1 flex items-center gap-1.5 text-[13px] leading-[20px] text-[#4B5F59]"><UiIcon name="clock" :size="14" />Porsimu belum diisi dan belum Setuju &amp; Siap Bayar</p>
             </div>
-            <div class="flex shrink-0 items-center gap-3">
-              <UiChip :status="row.status === 'locked' ? 'negosiasi' : 'terbuka'"><UiIcon :name="row.status === 'locked' ? 'lock' : 'clock'" :size="12" />{{ STATUS_LABEL[row.status] }}</UiChip>
-              <UiButton size="sm" variant="secondary" @click="$emit('open-buy', row.buy.community_id, row.buy.id)">
-                <template v-if="row.status === 'open' && !row.mine" #icon><UiIcon name="plus" :size="14" /></template>
+            <div class="flex shrink-0 flex-wrap items-center gap-2.5">
+              <span :class="['inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium', row.status === 'locked' ? 'bg-[#E3F1EC] text-[#065F46]' : 'border border-[#D7E0DD] text-[#4B5F59]']"><UiIcon :name="row.status === 'locked' ? 'lock' : 'clock'" :size="12" />{{ STATUS_LABEL[row.status] }}</span>
+              <button type="button" class="inline-flex h-[36px] items-center gap-1.5 rounded-[10px] border border-[#D7E0DD] bg-white px-3.5 text-xs font-medium text-[#065F46] hover:bg-[#F7FAF9]" @click="$emit('open-buy', row.buy.community_id, row.buy.id)">
+                <UiIcon v-if="row.status === 'open' && !row.mine" name="plus" :size="14" />
                 {{ row.status === 'open' && !row.mine ? 'Isi Porsi' : 'Buka Paket' }}<UiIcon v-if="row.status === 'locked' || row.mine" name="arrow-up-right" :size="14" />
-              </UiButton>
+              </button>
             </div>
           </li>
-          <li v-for="req in myPendingRequests" :key="req.id" class="flex flex-col gap-4 border-b border-line px-6 py-5 last:border-b-0 sm:flex-row sm:items-center">
-            <RowIcon name="user-plus" />
+          <li v-for="req in myPendingRequests" :key="req.id" class="flex flex-col justify-between gap-4 px-6 py-5 sm:flex-row sm:items-center">
+            <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-[10px] bg-[#F7FAF9] text-[#065F46]"><UiIcon name="user-plus" :size="18" /></span>
             <div class="min-w-0 flex-1">
-              <p class="font-semibold text-ink">Permintaan gabung ke {{ communityName(req.community_id) }}</p>
-              <p class="text-sm text-ink-2">Menunggu persetujuan {{ leaderName(req.community_id) }}</p>
-              <p class="text-sm text-ink-2">Diajukan {{ relativeDay(req.created_at) }}</p>
+              <p class="text-[14px] font-semibold text-[#0F2A24]">Permintaan gabung ke {{ communityName(req.community_id) }}</p>
+              <p class="mt-1 text-[13px] leading-[20px] text-[#4B5F59]">Menunggu persetujuan {{ leaderName(req.community_id) }} · Diajukan {{ relativeDay(req.created_at) }}</p>
             </div>
-            <div class="flex shrink-0 items-center gap-3">
-              <UiChip status="menunggu">Menunggu</UiChip>
-              <UiButton size="sm" variant="ghost" :loading="busy === req.id" @click="cancelRequest(req.community_id, req.id)">Batalkan permintaan</UiButton>
+            <div class="flex shrink-0 flex-wrap items-center gap-2.5">
+              <span class="inline-flex items-center rounded-full bg-[#F7FAF9] px-3 py-1 text-xs font-medium text-[#4B5F59]">Menunggu</span>
+              <button type="button" class="text-xs font-medium text-[#065F46] hover:underline disabled:opacity-50" :disabled="busy === req.id" @click="cancelRequest(req.community_id, req.id)">Batalkan permintaan</button>
             </div>
           </li>
-          <li v-for="deal in myActiveDeals" :key="deal.id" class="flex flex-col gap-4 border-b border-line px-6 py-5 last:border-b-0 sm:flex-row sm:items-center">
-            <RowIcon name="receipt" />
+          <li v-for="deal in myActiveDeals" :key="deal.id" class="flex flex-col justify-between gap-4 px-6 py-5 sm:flex-row sm:items-center">
+            <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-[10px] bg-[#F7FAF9] text-[#065F46]"><UiIcon name="package" :size="18" /></span>
             <div class="min-w-0 flex-1">
-              <p class="font-semibold text-ink">{{ deal.listing_judul }}</p>
-              <p class="text-sm text-ink-2">{{ deal.jumlah_diminta }} {{ deal.satuan || 'kg' }} · Pemasok {{ deal.pemasok_nama }} · Pencari {{ deal.pencari_nama }}</p>
-              <p class="text-sm text-ink-2">Dimulai {{ relativeDay(deal.dibuat_pada) }}</p>
+              <p class="text-[14px] font-semibold text-[#0F2A24]">{{ deal.listing_judul }}</p>
+              <p class="mt-1 text-[13px] leading-[20px] text-[#4B5F59]">{{ deal.jumlah_diminta }} {{ deal.satuan || 'kg' }} · Pemasok {{ deal.pemasok_nama }} · Pencari {{ deal.pencari_nama }} · Dimulai {{ relativeDay(deal.dibuat_pada) }}</p>
             </div>
-            <div class="flex shrink-0 items-center gap-3">
-              <UiChip :status="deal.status === 'dalam_aduan' ? 'konfirmasi-ulang' : 'menunggu'">{{ deal.status === 'menunggu_otomatis' ? 'Menunggu konfirmasi' : deal.status === 'dalam_aduan' ? 'Dalam aduan' : 'Berjalan' }}</UiChip>
-              <UiButton size="sm" variant="secondary" @click="$emit('open-confirm', deal)">Konfirmasi</UiButton>
+            <div class="flex shrink-0 flex-wrap items-center gap-2.5">
+              <span class="inline-flex items-center rounded-full bg-[#F7FAF9] px-3 py-1 text-xs font-medium text-[#4B5F59]">{{ deal.status === 'menunggu_otomatis' ? 'Menunggu konfirmasi' : deal.status === 'dalam_aduan' ? 'Dalam aduan' : 'Berjalan' }}</span>
+              <button type="button" class="inline-flex h-[36px] items-center rounded-[10px] border border-[#D7E0DD] bg-white px-3.5 text-xs font-medium text-[#065F46] hover:bg-[#F7FAF9]" @click="$emit('open-confirm', deal)">Konfirmasi</button>
             </div>
           </li>
         </ul>
@@ -77,41 +75,49 @@
         </div>
       </section>
       <aside class="space-y-6 lg:col-span-4">
-        <section class="rounded-card border border-line bg-white p-6">
-          <div class="flex items-center justify-between"><p class="micro-label text-ink-3">Perlu tindakanmu</p><span class="text-sm text-ink-2">{{ todos.length }} hal</span></div>
-          <ul v-if="todos.length" class="mt-2 divide-y divide-line">
+        <section class="rounded-[16px] border border-[#D7E0DD] bg-white p-6">
+          <div class="mb-3 flex items-center justify-between"><p class="text-[11px] font-medium uppercase tracking-[0.05em] text-[#7A8C86]">PERLU TINDAKANMU</p><span class="text-[13px] text-[#4B5F59]">{{ todos.length }} hal</span></div>
+          <ul v-if="todos.length" class="divide-y divide-[#D7E0DD]">
             <li v-for="todo in todos" :key="todo.key" class="flex items-start gap-3 py-4">
-              <UiIcon :name="todo.icon" :size="18" class="mt-0.5 shrink-0 text-brand" />
-              <div class="min-w-0 flex-1"><p class="text-sm font-semibold text-ink">{{ todo.title }}</p><p class="text-sm text-ink-2">{{ todo.desc }}</p></div>
-              <button type="button" class="inline-flex shrink-0 items-center gap-1 text-sm font-medium text-brand hover:underline" @click="todo.action()">{{ todo.cta }}<UiIcon name="arrow-right" :size="14" /></button>
+              <UiIcon :name="todo.icon" :size="18" class="mt-0.5 shrink-0 text-[#4B5F59]" />
+              <div class="min-w-0 flex-1"><p class="text-[14px] font-semibold text-[#0F2A24]">{{ todo.title }}</p><p class="mt-0.5 text-[13px] leading-[20px] text-[#4B5F59]">{{ todo.desc }}</p></div>
+              <button type="button" class="inline-flex shrink-0 items-center gap-1 text-xs font-semibold text-[#065F46] hover:underline" @click="todo.action()">{{ todo.cta }}<UiIcon name="arrow-right" :size="14" /></button>
             </li>
           </ul>
-          <p v-else class="mt-4 text-sm text-ink-3">Tidak ada yang perlu kamu tindak lanjuti.</p>
+          <p v-else class="mt-4 text-[13px] text-[#7A8C86]">Tidak ada yang perlu kamu tindak lanjuti.</p>
         </section>
-        <p class="flex gap-2 rounded-card bg-mint-tint px-6 py-5 text-sm text-brand"><UiIcon name="alert-circle" :size="16" class="mt-0.5 shrink-0" />Room Penjual hilang otomatis setelah pesanan Selesai. Hanya Penjual, Penghubung, dan Ketua yang bisa mengetik.</p>
+        <p class="flex items-start gap-3 rounded-[14px] border border-[#8BCDB6] bg-[#E3F1EC] p-4 text-[13px] text-[#0F2A24]"><UiIcon name="alert-circle" :size="16" class="mt-0.5 shrink-0 text-[#065F46]" />Room Penjual hilang otomatis setelah pesanan Selesai. Hanya Penjual, Penghubung, dan Ketua yang bisa mengetik.</p>
       </aside>
     </div>
 
     <!-- NOTIFIKASI -->
     <div v-else-if="section === 'notifikasi'" class="mt-6 grid items-start gap-6 lg:grid-cols-12">
-      <section class="overflow-hidden rounded-card border border-line bg-white lg:col-span-8">
-        <div class="flex flex-wrap items-center justify-between gap-3 border-b border-line px-6 py-3">
-          <p class="flex items-center gap-2"><span class="micro-label text-ink-3">Notifikasi</span><span class="text-sm text-ink-2">{{ unreadNotificationsCount }} belum dibaca</span></p>
-          <UiTabs v-model="notifFilter" :tabs="[{ value: 'semua', label: 'Semua' }, { value: 'unread', label: 'Belum dibaca' }]" />
+      <section class="overflow-hidden rounded-[16px] border border-[#D7E0DD] bg-white lg:col-span-8">
+        <div class="flex flex-wrap items-center justify-between gap-3 border-b border-[#D7E0DD] px-6 py-4">
+          <p class="flex items-center gap-2"><span class="text-[11px] font-medium uppercase tracking-[0.05em] text-[#7A8C86]">NOTIFIKASI</span><span class="text-[13px] text-[#4B5F59]">{{ unreadNotificationsCount }} belum dibaca</span></p>
+          <div class="flex items-center gap-1 rounded-full border border-[#D7E0DD] bg-[#F7FAF9] p-1">
+            <button type="button" :class="['rounded-full px-3 py-1.5 text-xs', notifFilter === 'semua' ? 'bg-[#E3F1EC] font-semibold text-[#065F46]' : 'text-[#4B5F59]']" @click="notifFilter = 'semua'">Semua</button>
+            <button type="button" :class="['rounded-full px-3 py-1.5 text-xs', notifFilter === 'unread' ? 'bg-[#E3F1EC] font-semibold text-[#065F46]' : 'text-[#4B5F59]']" @click="notifFilter = 'unread'">Belum dibaca</button>
+          </div>
         </div>
         <template v-if="visibleNotifs.length">
           <template v-for="group in groupedNotifs" :key="group.label">
-            <p class="micro-label border-b border-line bg-surface-soft px-6 py-2 text-ink-3">{{ group.label }}</p>
-            <button v-for="notif in group.items" :key="notif.id" type="button" class="flex w-full items-start gap-3 border-b border-line px-6 py-4 text-left hover:bg-surface-soft" @click="markNotificationRead(notif.id)">
-              <span :class="['mt-4 h-1.5 w-1.5 shrink-0 rounded-full', notif.dibaca ? 'bg-transparent' : 'bg-brand']" />
-              <span :class="['flex h-9 w-9 shrink-0 items-center justify-center rounded-control', notif.dibaca ? 'text-ink-2' : 'bg-mint-tint text-brand']"><UiIcon :name="notifMeta(notif).icon" :size="18" /></span>
-              <span class="min-w-0 flex-1"><span :class="['block text-sm', notif.dibaca ? 'text-ink' : 'font-semibold text-ink']">{{ notif.judul }}</span><span class="block text-sm text-ink-2">{{ notif.isi }}</span></span>
-              <span class="shrink-0 text-sm text-ink-2">{{ notifTime(notif.dibuat_pada) }}</span>
-            </button>
+            <p class="border-b border-[#D7E0DD] bg-[#F7FAF9] px-6 py-2 text-[11px] font-semibold uppercase tracking-[0.05em] text-[#7A8C86]">{{ group.label }}</p>
+            <div v-for="notif in group.items" :key="notif.id" class="flex w-full items-center gap-3 border-b border-[#D7E0DD] px-6 py-5 hover:bg-[#F7FAF9]">
+              <button type="button" class="flex min-w-0 flex-1 items-center gap-3 text-left" @click="markNotificationRead(notif.id)">
+                <span :class="['h-2 w-2 shrink-0 rounded-full', notif.dibaca ? 'bg-transparent' : 'bg-[#065F46]']" />
+                <span :class="['flex h-10 w-10 shrink-0 items-center justify-center rounded-[10px]', notif.dibaca ? 'bg-[#F7FAF9] text-[#7A8C86]' : 'bg-[#E3F1EC] text-[#065F46]']"><UiIcon :name="notifMeta(notif).icon" :size="18" /></span>
+                <span class="min-w-0 flex-1"><span class="block text-[14px] font-semibold text-[#0F2A24]">{{ notif.judul }}</span><span class="mt-0.5 block text-[13px] text-[#4B5F59]">{{ notif.isi }}</span></span>
+              </button>
+              <div class="flex shrink-0 items-center gap-3 text-xs">
+                <span class="text-[#7A8C86]">{{ notifTime(notif.dibuat_pada) }}</span>
+                <button type="button" class="font-semibold text-[#065F46] hover:underline" @click="markNotificationRead(notif.id)">{{ kindOf(notif) === 'paket' ? 'Buka Paket →' : kindOf(notif) === 'komunitas' ? 'Tinjau →' : kindOf(notif) === 'pesan' ? 'Buka Chat →' : kindOf(notif) === 'transaksi' ? 'Catat ke Buku Kas →' : 'Buka Room →' }}</button>
+              </div>
+            </div>
           </template>
-          <div class="flex items-center justify-between bg-surface-soft px-6 py-3 text-sm">
-            <span class="text-ink-2">Menampilkan {{ visibleNotifs.length }} dari {{ filteredNotifs.length }} notifikasi</span>
-            <button v-if="visibleNotifs.length < filteredNotifs.length" type="button" class="inline-flex items-center gap-1 font-medium text-brand hover:underline" @click="notifLimit += 10">Muat lebih banyak<UiIcon name="chevron-down" :size="14" /></button>
+          <div class="flex items-center justify-between border-t border-[#D7E0DD] px-6 py-3.5 text-[13px]">
+            <span class="text-[#4B5F59]">Menampilkan {{ visibleNotifs.length }} dari {{ filteredNotifs.length }} notifikasi</span>
+            <button v-if="visibleNotifs.length < filteredNotifs.length" type="button" class="inline-flex items-center gap-1 font-medium text-[#065F46] hover:underline" @click="notifLimit += 10">Muat lebih banyak<UiIcon name="chevron-down" :size="14" /></button>
           </div>
         </template>
         <div v-else class="px-6 py-14 text-center">
@@ -134,42 +140,46 @@
           </button>
         </div>
       </section>
-      <aside class="rounded-card border border-line bg-white p-6 lg:col-span-4">
-        <p class="micro-label text-ink-3">Jenis notifikasi</p>
-        <ul class="mt-3 space-y-1">
-          <li v-for="kind in notifKinds" :key="kind.value">
-            <button type="button" :class="['flex h-10 w-full items-center gap-3 rounded-control px-3 text-sm', notifKind === kind.value ? 'bg-mint-tint font-medium text-brand' : 'text-ink hover:bg-surface-soft']" @click="notifKind = kind.value">
-              <UiIcon :name="kind.icon" :size="16" /><span class="flex-1 text-left">{{ kind.label }}</span><span class="text-ink-2">{{ kind.count }}</span>
-            </button>
-          </li>
+      <aside class="rounded-[16px] border border-[#D7E0DD] bg-white p-5 lg:col-span-4">
+        <p class="mb-3 px-2 text-[11px] font-medium uppercase tracking-[0.05em] text-[#7A8C86]">JENIS NOTIFIKASI</p>
+        <ul class="space-y-1">
+          <template v-for="kind in notifKinds" :key="kind.value">
+            <li v-if="['semua', 'paket', 'komunitas', 'pesan'].includes(kind.value)">
+              <button type="button" :class="['flex w-full items-center gap-3 rounded-[10px] px-3 py-2.5 text-[13px]', notifKind === kind.value ? 'bg-[#E3F1EC] font-semibold text-[#065F46]' : 'text-[#4B5F59] hover:bg-[#F7FAF9]']" @click="notifKind = kind.value">
+                <UiIcon :name="kind.icon" :size="16" /><span class="flex-1 text-left">{{ kind.label }}</span><span>{{ kind.count }}</span>
+              </button>
+            </li>
+          </template>
         </ul>
+        <div class="my-4 border-t border-[#D7E0DD]" />
+        <button type="button" class="flex w-full items-center gap-2 px-2 py-2 text-[13px] font-medium text-[#065F46] hover:underline"><UiIcon name="settings" :size="16" class="h-4 w-4 text-[#4B5F59]" />Pengaturan notifikasi</button>
       </aside>
     </div>
 
     <!-- SELESAI -->
     <div v-else class="mt-6 grid items-start gap-6 lg:grid-cols-12">
-      <section class="overflow-hidden rounded-card border border-line bg-white lg:col-span-8">
-        <div class="flex items-center justify-between border-b border-line px-6 py-5"><p class="micro-label text-ink-3">Selesai</p><span class="text-sm text-ink-2">{{ doneCount }} aktivitas</span></div>
-        <ul v-if="doneCount">
-          <li v-for="row in doneBuys" :key="row.buy.id" class="flex flex-col gap-4 border-b border-line px-6 py-5 sm:flex-row sm:items-center">
-            <RowIcon name="package" muted />
+      <section class="overflow-hidden rounded-[16px] border border-[#D7E0DD] bg-white lg:col-span-8">
+        <div class="flex items-center justify-between border-b border-[#D7E0DD] px-6 py-4"><p class="text-[11px] font-medium uppercase tracking-[0.05em] text-[#7A8C86]">SELESAI</p><span class="text-[13px] text-[#4B5F59]">{{ doneCount }} aktivitas</span></div>
+        <ul v-if="doneCount" class="divide-y divide-[#D7E0DD]">
+          <li v-for="row in doneBuys" :key="row.buy.id" class="flex flex-col justify-between gap-4 px-6 py-5 sm:flex-row sm:items-center">
+            <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-[10px] bg-[#F7FAF9] text-[#4B5F59]"><UiIcon name="package" :size="18" /></span>
             <div class="min-w-0 flex-1">
-              <p class="font-semibold text-ink">{{ row.buy.product_name }}</p>
-              <p class="text-sm text-ink-2">{{ row.communityName }} · {{ formatQty(row.mine.qty) }} {{ row.buy.unit }} · Selesai {{ shortDate(row.buy.created_at) }}</p>
-              <p v-if="row.mine.saving > 0" class="text-sm font-medium text-brand">Hemat {{ formatRupiah(row.mine.saving) }}</p>
+              <p class="text-[14px] font-semibold text-[#0F2A24]">{{ row.buy.product_name }}</p>
+              <p class="mt-1 text-[13px] text-[#4B5F59]">{{ row.communityName }} · {{ formatQty(row.mine.qty) }} {{ row.buy.unit }} · Selesai {{ shortDate(row.buy.created_at) }}</p>
+              <p v-if="row.mine.saving > 0" class="mt-1 text-[13px] font-semibold text-[#065F46]">Hemat {{ formatRupiah(row.mine.saving) }}</p>
             </div>
-            <div class="flex shrink-0 items-center gap-3">
-              <span class="inline-flex items-center gap-1 rounded-full bg-brand px-3 py-1 text-xs font-semibold text-white"><UiIcon name="check" :size="12" />Selesai</span>
-              <UiButton size="sm" variant="secondary" @click="$emit('open-buy', row.buy.community_id, row.buy.id)"><template #icon><UiIcon name="book-open" :size="14" /></template>Catat ke Buku Kas</UiButton>
+            <div class="flex shrink-0 flex-wrap items-center gap-2.5">
+              <span class="inline-flex items-center gap-1 rounded-full bg-[#065F46] px-3 py-1 text-xs font-medium text-white"><UiIcon name="check" :size="12" />Selesai</span>
+              <button type="button" class="inline-flex h-[36px] items-center gap-1.5 rounded-[10px] border border-[#D7E0DD] bg-white px-3.5 text-xs font-medium text-[#065F46] hover:bg-[#F7FAF9]" @click="$emit('open-buy', row.buy.community_id, row.buy.id)"><UiIcon name="book-open" :size="14" />Catat ke Buku Kas</button>
             </div>
           </li>
-          <li v-for="deal in completedDeals" :key="deal.id" class="flex flex-col gap-4 border-b border-line px-6 py-5 sm:flex-row sm:items-center">
-            <RowIcon :name="deal.status === 'selesai' ? 'receipt' : 'x'" muted />
+          <li v-for="deal in completedDeals" :key="deal.id" class="flex flex-col justify-between gap-4 px-6 py-5 sm:flex-row sm:items-center">
+            <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-[10px] bg-[#F7FAF9] text-[#4B5F59]"><UiIcon :name="deal.status === 'selesai' ? 'receipt' : 'x'" :size="18" /></span>
             <div class="min-w-0 flex-1">
-              <p class="font-semibold text-ink">{{ deal.listing_judul }}</p>
-              <p class="text-sm text-ink-2">{{ deal.jumlah_akhir || deal.jumlah_diminta }} {{ deal.satuan || 'kg' }} · {{ deal.status === 'selesai' ? 'Selesai' : 'Dibatalkan' }} {{ shortDate(deal.selesai_pada || deal.dibuat_pada) }}</p>
+              <p class="text-[14px] font-semibold text-[#0F2A24]">{{ deal.listing_judul }}</p>
+              <p class="mt-1 text-[13px] text-[#4B5F59]">{{ deal.jumlah_akhir || deal.jumlah_diminta }} {{ deal.satuan || 'kg' }} · {{ deal.status === 'selesai' ? 'Selesai' : 'Dibatalkan' }} {{ shortDate(deal.selesai_pada || deal.dibuat_pada) }}</p>
             </div>
-            <span :class="['inline-flex shrink-0 items-center gap-1 rounded-full px-3 py-1 text-xs font-semibold', deal.status === 'selesai' ? 'bg-brand text-white' : 'bg-surface-soft text-ink-2']"><UiIcon :name="deal.status === 'selesai' ? 'check' : 'x'" :size="12" />{{ deal.status === 'selesai' ? 'Selesai' : 'Batal' }}</span>
+            <span :class="['inline-flex shrink-0 items-center gap-1 rounded-full px-3 py-1 text-xs font-medium', deal.status === 'selesai' ? 'bg-[#065F46] text-white' : 'bg-[#F7FAF9] text-[#4B5F59]']"><UiIcon :name="deal.status === 'selesai' ? 'check' : 'x'" :size="12" />{{ deal.status === 'selesai' ? 'Selesai' : 'Batal' }}</span>
           </li>
         </ul>
         <div v-else class="px-6 py-12 text-center">
@@ -177,16 +187,17 @@
           <p class="mt-4 font-semibold text-ink">Belum ada yang selesai</p>
           <p class="mt-1 text-sm text-ink-2">Paket beli bareng yang ditandai Selesai oleh ketua tampil di sini.</p>
         </div>
-        <p v-if="doneCount" class="bg-surface-soft px-6 py-3 text-sm text-ink-2">Menampilkan {{ doneCount }} dari {{ doneCount }} aktivitas</p>
+        <p v-if="doneCount" class="border-t border-[#D7E0DD] px-6 py-3.5 text-[13px] text-[#7A8C86]">Menampilkan {{ doneCount }} dari {{ doneCount }} aktivitas</p>
       </section>
       <aside class="space-y-6 lg:col-span-4">
-        <section class="rounded-card border border-line bg-white p-6">
-          <p class="micro-label text-ink-3">Total hemat</p>
-          <p class="mt-2 text-[40px] font-semibold leading-[48px] text-brand">{{ formatRupiah(totalSaving) }}</p>
-          <p class="text-sm text-ink-2">dari {{ doneBuys.length }} pesanan beli bareng, {{ rangeLabel }}</p>
-          <button type="button" class="mt-5 inline-flex w-full items-center gap-1 border-t border-line pt-4 text-sm font-medium text-brand hover:underline" @click="$emit('go-impact')">Lihat di Dampak<UiIcon name="arrow-right" :size="14" /></button>
+        <section class="rounded-[16px] border border-[#D7E0DD] bg-white p-6">
+          <p class="text-[11px] font-medium uppercase tracking-[0.05em] text-[#7A8C86]">TOTAL HEMAT</p>
+          <p class="mt-3 text-[32px] font-semibold leading-[40px] text-[#065F46]">{{ formatRupiah(totalSaving) }}</p>
+          <p class="mt-2 text-[13px] text-[#4B5F59]">dari {{ doneBuys.length }} pesanan beli bareng, {{ rangeLabel }}</p>
+          <div class="my-5 border-t border-[#D7E0DD]" />
+          <button type="button" class="inline-flex items-center gap-1.5 text-[13px] font-medium text-[#065F46] hover:underline" @click="$emit('go-impact')">Lihat di Dampak<UiIcon name="arrow-right" :size="14" /></button>
         </section>
-        <p v-if="doneBuys.length" class="flex gap-2 rounded-card bg-mint-tint px-6 py-5 text-sm text-brand"><UiIcon name="book-open" :size="16" class="mt-0.5 shrink-0" />Catat pesanan selesai ke Buku Kas agar HPP dan harga jualmu ikut terhitung.</p>
+        <p v-if="doneBuys.length" class="flex items-start gap-3 rounded-[14px] border border-[#8BCDB6] bg-[#E3F1EC] p-4 text-[13px] text-[#0F2A24]"><UiIcon name="book-open" :size="16" class="mt-0.5 shrink-0 text-[#065F46]" />{{ doneBuys.length }} pesanan selesai belum dicatat ke Buku Kas.</p>
       </aside>
     </div>
   </div>
