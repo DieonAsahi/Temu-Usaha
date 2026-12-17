@@ -1,57 +1,103 @@
 <template>
   <!-- Modal Laporkan Konten sesuai Figma DESAIN FIKS 21:1798 -->
-  <div class="fixed inset-0 z-[60] flex items-center justify-center bg-ink/40 p-4" @click.self="emit('close')">
-    <form role="dialog" aria-modal="true" aria-labelledby="report-title" class="flex max-h-[88dvh] w-full max-w-[640px] flex-col overflow-hidden rounded-modal border border-line bg-white shadow-overlay" @submit.prevent="handleSubmit">
-      <header class="flex items-start justify-between gap-3 border-b border-line px-8 py-5">
+  <div class="fixed inset-0 z-[60] flex items-center justify-center bg-[#0F2A24]/40 p-4" @click.self="emit('close')">
+    <form role="dialog" aria-modal="true" aria-labelledby="report-title" class="flex max-h-[88dvh] w-full max-w-[520px] flex-col overflow-hidden rounded-[20px] border border-[#D7E0DD] bg-white shadow-xl" @submit.prevent="handleSubmit">
+      <header class="flex shrink-0 items-start justify-between gap-3 border-b border-[#D7E0DD] px-6 py-5">
         <div>
-          <h2 id="report-title" class="text-xl font-semibold text-ink">Laporkan Konten</h2>
-          <p class="text-sm text-ink-2">Laporanmu bersifat privat dan hanya dilihat admin.</p>
+          <h2 id="report-title" class="text-[20px] font-semibold leading-[28px] text-[#0F2A24]">Laporkan Konten</h2>
+          <p class="mt-0.5 text-[13px] text-[#4B5F59]">Laporanmu bersifat privat dan hanya dilihat admin.</p>
         </div>
-        <button type="button" aria-label="Tutup modal Laporkan Konten" class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-ink-2 hover:bg-surface-soft" @click="emit('close')"><UiIcon name="x" :size="18" /></button>
+        <button type="button" aria-label="Tutup modal Laporkan Konten" class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-[#4B5F59] hover:bg-[#F7FAF9]" @click="emit('close')"><UiIcon name="x" :size="18" /></button>
       </header>
 
-      <div class="flex-1 space-y-6 overflow-y-auto px-8 py-8">
-        <div class="flex items-center gap-4 rounded-card border border-line bg-surface-soft p-4">
-          <img v-if="targetImage" :src="targetImage" alt="" class="h-12 w-12 shrink-0 rounded-control object-cover" />
-          <span v-else class="flex h-12 w-12 shrink-0 items-center justify-center rounded-control border border-line bg-white text-ink-2"><UiIcon :name="targetType === 'profile' ? 'user' : 'package'" :size="20" /></span>
-          <div class="min-w-0"><p class="truncate text-sm font-semibold text-ink">{{ targetTitle }}</p><p class="truncate text-sm text-ink-2">{{ targetSubtitleText }}</p></div>
+      <div class="flex-1 space-y-5 overflow-y-auto px-6 py-5">
+        <div class="flex items-center gap-3.5 rounded-[12px] border border-[#D7E0DD] bg-white p-3.5">
+          <img v-if="targetImage" :src="targetImage" alt="" class="h-12 w-12 shrink-0 rounded-[8px] bg-[#F2F6F5] object-cover" />
+          <span v-else class="flex h-12 w-12 shrink-0 items-center justify-center rounded-[8px] bg-[#F2F6F5] text-[#4B5F59]"><UiIcon :name="targetType === 'profile' ? 'user' : 'package'" :size="20" /></span>
+          <div class="min-w-0">
+            <p class="truncate text-[14px] font-semibold text-[#0F2A24]">{{ targetTitle }}</p>
+            <p class="truncate text-[12.5px] text-[#4B5F59]">{{ targetSubtitleText }}</p>
+          </div>
         </div>
 
         <fieldset>
-          <legend class="flex items-center gap-2 text-sm font-medium text-ink">Alasan Laporan <span class="micro-label text-ink-3">Wajib</span></legend>
-          <div class="mt-2 space-y-2" role="radiogroup">
-            <label v-for="reason in REASONS" :key="reason" :class="['flex min-h-[52px] cursor-pointer items-center gap-3 rounded-card border px-4', alasan === reason ? 'border-brand bg-mint-tint' : 'border-line hover:bg-surface-soft']">
-              <input v-model="alasan" type="radio" name="alasan" :value="reason" class="h-4 w-4 accent-brand" />
-              <span class="text-sm font-medium text-ink">{{ reason }}</span>
+          <legend class="text-[13px] font-medium text-[#0F2A24]">Alasan Laporan <span class="text-[#B91C1C]">*</span></legend>
+          <div class="mt-2.5 space-y-2.5" role="radiogroup">
+            <label
+              v-for="reason in REASONS"
+              :key="reason"
+              :class="[
+                'flex w-full cursor-pointer items-center gap-3 rounded-[10px] border px-4 py-3 transition-colors',
+                alasan === reason ? 'border-[#065F46] bg-[#EEF6F3]' : 'border-[#D7E0DD] bg-white hover:border-[#B9C9C3]'
+              ]"
+            >
+              <input v-model="alasan" type="radio" name="alasan" :value="reason" class="sr-only" />
+              <span
+                :class="[
+                  'flex h-4 w-4 shrink-0 items-center justify-center rounded-full border transition-colors',
+                  alasan === reason ? 'border-[#065F46] bg-[#065F46]' : 'border-[#D7E0DD] bg-white'
+                ]"
+              >
+                <span v-if="alasan === reason" class="h-2 w-2 rounded-full bg-white" />
+              </span>
+              <span :class="['text-[14px]', alasan === reason ? 'font-semibold text-[#0F2A24]' : 'font-medium text-[#0F2A24]']">{{ reason }}</span>
             </label>
           </div>
-          <p v-if="errors.alasan" class="mt-1.5 text-sm text-danger">{{ errors.alasan }}</p>
+          <p v-if="errors.alasan" class="mt-1.5 text-[12px] text-[#B91C1C]">{{ errors.alasan }}</p>
         </fieldset>
 
         <div>
-          <label for="report-note" class="flex items-center gap-2 text-sm font-medium text-ink">Keterangan <span class="micro-label text-ink-3">Opsional</span></label>
-          <textarea id="report-note" v-model="catatan" rows="4" maxlength="500" :class="[inputClass, 'mt-1.5 min-h-[96px] py-3']" placeholder="Jelaskan singkat apa yang tidak sesuai." />
+          <label for="report-note" class="text-[13px] font-medium text-[#0F2A24]">Keterangan</label>
+          <textarea
+            id="report-note"
+            v-model="catatan"
+            rows="3"
+            maxlength="500"
+            class="mt-1.5 min-h-[88px] w-full rounded-[10px] border border-[#D7E0DD] px-3.5 py-2.5 text-[14px] text-[#0F2A24] placeholder:text-[#7A8C86] focus:border-[#065F46] focus:outline-none"
+            placeholder="Jelaskan singkat apa yang tidak sesuai."
+          />
+          <p class="mt-1 text-right text-[11px] text-[#7A8C86]">{{ catatan.length }}/500</p>
         </div>
 
         <div>
-          <p class="flex items-center gap-2 text-sm font-medium text-ink">Bukti Foto <span class="micro-label text-ink-3">Wajib</span></p>
-          <button type="button" :class="['mt-2 flex w-full items-center gap-4 rounded-card border border-dashed px-4 py-4 text-left hover:bg-surface-soft', errors.foto ? 'border-danger' : 'border-line']" @click="fileInput?.click()">
-            <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-control bg-mint-tint text-brand"><UiIcon name="image" :size="18" /></span>
-            <span><span class="block text-sm font-semibold text-ink">{{ isProcessing ? 'Memproses foto…' : 'Unggah foto bukti' }}</span><span class="block text-sm text-ink-2">JPG atau PNG, maks. 5 MB. Data lokasi di foto dihapus otomatis.</span></span>
+          <p class="text-[13px] font-medium text-[#0F2A24]">Bukti Foto <span class="text-[#B91C1C]">*</span></p>
+          <button
+            type="button"
+            :class="[
+              'mt-2 flex w-full items-center gap-3.5 rounded-[12px] border border-dashed bg-[#F7FAF9] px-4 py-3.5 text-left transition-colors hover:bg-[#EEF6F3]',
+              errors.foto ? 'border-[#B91C1C]' : 'border-[#D7E0DD]'
+            ]"
+            @click="fileInput?.click()"
+          >
+            <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-[10px] bg-[#E3F1EC] text-[#065F46]"><UiIcon name="image" :size="18" /></span>
+            <span>
+              <span class="block text-[13px] font-semibold text-[#0F2A24]">{{ isProcessing ? 'Memproses foto…' : 'Unggah foto bukti' }}</span>
+              <span class="block text-[12px] text-[#4B5F59]">JPG/PNG/WebP maks. 5 MB · metadata lokasi EXIF dihapus otomatis.</span>
+            </span>
           </button>
           <input ref="fileInput" type="file" accept="image/jpeg,image/png,image/webp" class="hidden" @change="pickFile" />
-          <div v-if="fotoBukti" class="mt-2 flex items-center gap-3 rounded-card border border-line px-4 py-3">
-            <img :src="fotoBukti" alt="Pratinjau bukti" class="h-10 w-10 shrink-0 rounded-control object-cover" />
-            <span class="min-w-0 flex-1"><span class="block truncate text-sm font-medium text-ink">{{ fileName }}</span><span class="block text-xs text-ink-2">{{ fileSize }}</span></span>
-            <button type="button" :aria-label="`Hapus ${fileName}`" class="flex h-8 w-8 items-center justify-center rounded-control text-ink-2 hover:bg-danger-bg hover:text-danger" @click="fotoBukti = ''"><UiIcon name="trash" :size="16" /></button>
+          <div v-if="fotoBukti" class="mt-2 flex items-center gap-3 rounded-[10px] border border-[#D7E0DD] bg-white px-3.5 py-2.5">
+            <img :src="fotoBukti" alt="Pratinjau bukti" class="h-10 w-10 shrink-0 rounded-[8px] object-cover" />
+            <span class="min-w-0 flex-1">
+              <span class="block truncate text-[13px] font-medium text-[#0F2A24]">{{ fileName }}</span>
+              <span class="block text-[11px] text-[#4B5F59]">{{ fileSize }}</span>
+            </span>
+            <button type="button" :aria-label="`Hapus ${fileName}`" class="flex h-8 w-8 items-center justify-center rounded-[8px] text-[#4B5F59] hover:bg-[#FEF2F2] hover:text-[#B91C1C]" @click="fotoBukti = ''"><UiIcon name="trash" :size="16" /></button>
           </div>
-          <p v-if="errors.foto" class="mt-1.5 text-sm text-danger">{{ errors.foto }}</p>
+          <p v-if="errors.foto" class="mt-1.5 text-[12px] text-[#B91C1C]">{{ errors.foto }}</p>
         </div>
       </div>
 
-      <footer class="flex items-center justify-between border-t border-line px-8 py-4">
-        <UiButton variant="ghost" @click="emit('close')">Batal</UiButton>
-        <UiButton type="submit" :loading="isSubmitting"><template #icon><UiIcon name="flag" :size="16" /></template>Kirim Laporan</UiButton>
+      <footer class="flex shrink-0 items-center justify-between gap-3 border-t border-[#D7E0DD] bg-white px-6 py-4">
+        <button type="button" class="px-2 py-2 text-[13px] font-medium text-[#0F2A24] hover:text-[#065F46]" @click="emit('close')">Batal</button>
+        <button
+          type="submit"
+          :disabled="isSubmitting"
+          class="inline-flex h-[40px] items-center gap-2 rounded-[10px] bg-[#065F46] px-5 text-[13px] font-medium text-white hover:bg-[#054E3A] disabled:opacity-50"
+        >
+          <UiIcon name="flag" :size="16" />
+          <span>{{ isSubmitting ? 'Mengirim...' : 'Kirim Laporan' }}</span>
+        </button>
       </footer>
     </form>
   </div>

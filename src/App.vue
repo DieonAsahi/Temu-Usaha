@@ -80,6 +80,7 @@
       <StoreProfileView
         :slug="currentStoreSlug || ''"
         :store="currentStoreProfile"
+        :loading="storeLoading"
         :store-products="currentStoreProducts"
         :store-listings="currentStoreListings"
         :current-user-id="currentUser?.id || null"
@@ -435,6 +436,7 @@
         <StoreSettingsView
           v-if="akunView === 'toko'"
           @open-profile="akunView = 'profil'"
+          @open-help="isHelpOpen = true"
           @view-store="(slug) => navigateToStore(slug)"
           @add-product="handleOpenQuickPostWithTab"
           @edit-product="handleEditShowcaseProduct"

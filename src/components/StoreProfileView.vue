@@ -2,7 +2,31 @@
   <!-- Toko Publik sesuai Figma DESAIN FIKS (8:2477): banner 280px, logo 96px menumpang banner,
        kolom kiri 8 (identitas + aksi) dan kanan 4 (Informasi Toko, Bagikan Toko), daftar produk 8/4 lalu 4/4/4. -->
   <div class="pb-6 pt-2 lg:pt-6" :style="themeVars">
-    <template v-if="store">
+    <!-- Skeleton saat memuat toko -->
+    <div v-if="loading && !store" class="animate-pulse space-y-6" aria-busy="true" aria-label="Memuat profil toko">
+      <div class="h-[180px] rounded-card border border-line bg-[#E3EBE8] sm:h-[280px]" />
+      <div class="grid gap-6 lg:grid-cols-12">
+        <div class="lg:col-span-8">
+          <div class="relative z-10 -mt-12 ml-6 h-24 w-24 rounded-full border-4 border-white bg-[#D7E0DD]" />
+          <div class="mt-6 h-9 w-64 rounded-lg bg-[#D7E0DD]" />
+          <div class="mt-3 h-4 w-48 rounded bg-[#E3EBE8]" />
+          <div class="mt-6 flex gap-3">
+            <div class="h-10 w-32 rounded-[10px] bg-[#D7E0DD]" />
+            <div class="h-10 w-28 rounded-[10px] bg-[#E3EBE8]" />
+          </div>
+        </div>
+        <div class="lg:col-span-4">
+          <div class="rounded-card border border-line bg-white p-6 space-y-3">
+            <div class="h-3 w-28 rounded bg-[#D7E0DD]" />
+            <div class="h-4 w-full rounded bg-[#E3EBE8]" />
+            <div class="h-4 w-3/4 rounded bg-[#E3EBE8]" />
+            <div class="h-4 w-2/3 rounded bg-[#E3EBE8]" />
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <template v-else-if="store">
       <!-- 1. Banner -->
       <div class="relative h-[180px] overflow-hidden rounded-card border border-line bg-mint-tint sm:h-[280px]">
         <img
@@ -200,6 +224,7 @@ import { showToast } from '../composables/useToast';
 const props = defineProps<{
   slug: string;
   store: UserProfile | null;
+  loading?: boolean;
   storeProducts: ShowcaseProduct[];
   storeListings: WasteListing[];
   currentUserId?: string | null;
