@@ -265,7 +265,8 @@
           </aside>
         </div>
 
-        <footer class="flex shrink-0 items-center justify-between gap-3 border-t border-line px-6 py-4 sm:px-8">
+        <footer class="flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-line px-6 py-4 sm:px-8">
+          <p v-if="submitError" class="w-full text-xs font-medium text-[#B42318]">{{ submitError }}</p>
           <UiButton variant="ghost" @click="emit('close')">Batal</UiButton>
           <UiButton type="submit" :loading="isSaving" :disabled="isProcessing">{{ editProduct ? 'Simpan Perubahan' : 'Tampilkan di Katalog' }}</UiButton>
         </footer>
@@ -303,6 +304,7 @@ const reqForm = reactive({
   budget_max: null as number | null
 });
 const reqErrors = reactive<Record<string, string>>({});
+const submitError = ref('');
 
 const { currentUser, showcaseProducts, createShowcaseProduct, updateShowcaseProduct } = useWasteApp();
 const categories: KategoriKreatif[] = ['Bahan Baku Usaha', 'Kemasan & Perlengkapan', 'Kuliner', 'Fesyen & Batik', 'Kerajinan'];
@@ -421,8 +423,72 @@ async function saveGroupPricing(productId: string) {
   if (error) showToast('Barang tersimpan, tetapi harga grosir belum tersimpan.', 'error');
 }
 
+function validateRequest() {
+  Object.keys(reqErrors).forEach((key) => delete reqErrors[key]);
+  submitError.value = '';
+  if (!reqForm.kebutuhan.trim()) reqErrors.kebutuhan = 'Nama kebutuhan wajib diisi.';
+  if (!(Number(reqForm.jumlah) >= 1)) reqErrors.jumlah = 'Jumlah minimal 1.';
+  const bMin = reqForm.budget_min !== null && reqForm.budget_min !== undefined && String(reqForm.budget_min) !== '' ? Number(reqForm.budget_min) : null;
+  const bMax = reqForm.budget_max !== null && reqForm.budget_max !== undefined && String(reqForm.budget_max) !== '' ? Number(reqForm.budget_max) : null;
+  if (bMin !== null && (Number.isNaN(bMin) || bMin < 0)) reqErrors.budgetMin = 'Budget min. tidak valid.';
+  if (bMax !== null && (Number.isNaN(bMax) || bMax < 0)) reqErrors.budgetMax = 'Budget maks. tidak valid.';
+  if (bMin !== null && bMax !== null && bMax < bMin) {
+    reqErrors.budgetMax = 'Budget maks. harus sama atau lebih besar dari budget min.';
+  }
+  const firstKey = Object.keys(reqErrors)[0];
+  if (firstKey) {
+    submitError.value = reqErrors[firstKey];
+    const idMap: Record<string, string> = { kebutuhan: 'req-need', jumlah: 'req-qty', budgetMin: 'req-bmin', budgetMax: 'req-bmax' };
+    const el = document.getElementById(idMap[firstKey] || '');
+    el?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    el?.focus();
+    return false;
+  }
+  return true;
+}
+
 async function submit() {
-  if (!validate()) return;
+  submitError.value = '';
+  if (activeMode.value === 'request') {
+    if (!validateRequest()) return;
+    if (!currentUser.value) {
+      submitError.value = 'Silakan masuk terlebih dahulu.';
+      return;
+    }
+    isSaving.value = true;
+    try {
+      const bMin = reqForm.budget_min !== null && String(reqForm.budget_min) !== '' ? Number(reqForm.budget_min) : null;
+      const bMax = reqForm.budget_max !== null && String(reqForm.budget_max) !== '' ? Number(reqForm.budget_max) : null;
+      if (isSupabaseConfigured && supabase) {
+        const { error } = await supabase.from('purchase_requests').insert({
+          user_id: currentUser.value.id,
+          title: reqForm.kebutuhan.trim(),
+          category: reqForm.kategori,
+          quantity: Number(reqForm.jumlah),
+          unit: reqForm.satuan,
+          budget_min: bMin,
+          budget_max: bMax,
+          status: 'open'
+        });
+        if (error) {
+          submitError.value = error.message || 'Gagal menyimpan permintaan beli.';
+          showToast(submitError.value, 'error');
+          return;
+        }
+      }
+      showToast('Permintaan beli tampil di Katalog.', 'success');
+      emit('created');
+      emit('close');
+    } finally {
+      isSaving.value = false;
+    }
+    return;
+  }
+
+  if (!validate()) {
+    submitError.value = Object.values(errors)[0] || 'Periksa kembali isian formulir.';
+    return;
+  }
   isSaving.value = true;
   try {
     const { group_price: _g, min_group_qty: _q, ...payload } = form.value;

@@ -212,20 +212,62 @@
 
     <!-- Modal undang -->
     <Teleport to="body">
-      <div v-if="inviteOpen" class="fixed inset-0 z-[60] flex items-center justify-center bg-ink/40 p-4" @click.self="inviteOpen = false">
+      <div v-if="inviteOpen" class="fixed inset-0 z-[60] flex items-center justify-center bg-ink/40 p-4" @click.self="closeInviteModal" @keydown.escape="closeInviteModal">
         <section role="dialog" aria-modal="true" aria-labelledby="invite-title" class="w-full max-w-[480px] rounded-modal border border-line bg-white p-6 shadow-overlay">
           <div class="flex items-start justify-between gap-3">
             <h2 id="invite-title" class="text-xl font-semibold text-ink">Undang Anggota</h2>
-            <button type="button" aria-label="Tutup" class="flex h-10 w-10 items-center justify-center rounded-full text-ink-2 hover:bg-surface-soft" @click="inviteOpen = false"><UiIcon name="x" :size="18" /></button>
+            <button type="button" aria-label="Tutup" class="flex h-10 w-10 items-center justify-center rounded-full text-ink-2 hover:bg-surface-soft" @click="closeInviteModal"><UiIcon name="x" :size="18" /></button>
           </div>
           <UiField class="mt-4" label="Pilih UMKM" for-id="invite-user">
-            <select id="invite-user" v-model="inviteeId" :class="inputClass">
-              <option value="">Pilih UMKM untuk diundang</option>
-              <option v-for="profile in inviteable" :key="profile.id" :value="profile.id">{{ profile.nama_toko_profesi || profile.nama_tampilan }}{{ profile.area_kota ? ` · ${profile.area_kota}` : '' }}</option>
-            </select>
+            <div ref="comboboxRef" class="relative">
+              <div class="relative flex items-center">
+                <input
+                  id="invite-user"
+                  v-model="inviteQuery"
+                  type="text"
+                  autocomplete="off"
+                  placeholder="Ketik nama atau toko UMKM..."
+                  :class="[inputClass, inviteeId ? 'pr-9' : '']"
+                  @focus="dropdownOpen = true; void searchInviteCandidates(inviteQuery)"
+                  @input="onInviteQueryInput"
+                  @keydown.escape="onComboboxEscape"
+                />
+                <button
+                  v-if="inviteeId"
+                  type="button"
+                  aria-label="Hapus pilihan UMKM"
+                  class="absolute right-2 flex h-7 w-7 items-center justify-center rounded-full text-ink-2 hover:bg-surface-soft hover:text-ink"
+                  @click="clearInviteSelection"
+                >
+                  <UiIcon name="x" :size="15" />
+                </button>
+              </div>
+              <div
+                v-if="dropdownOpen"
+                class="absolute left-0 right-0 top-[calc(100%+4px)] z-20 max-h-60 overflow-y-auto rounded-[12px] border border-line bg-white py-1 shadow-lg"
+              >
+                <p v-if="inviteSearching" class="px-3 py-2.5 text-sm text-ink-2">Mencari UMKM...</p>
+                <p v-else-if="inviteSearchError" class="px-3 py-2.5 text-sm text-[#B42318]">{{ inviteSearchError }}</p>
+                <p v-else-if="inviteResults.length === 0" class="px-3 py-2.5 text-sm text-ink-2">UMKM tidak ditemukan.</p>
+                <button
+                  v-for="profile in inviteResults"
+                  :key="profile.id"
+                  type="button"
+                  class="flex w-full items-center gap-2.5 px-3 py-2 text-left text-sm transition hover:bg-surface-soft"
+                  @click="selectInviteCandidate(profile)"
+                >
+                  <span class="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-mint-tint text-xs font-semibold text-brand">
+                    {{ (profile.nama_toko_profesi || profile.nama_tampilan || 'U').slice(0, 1).toUpperCase() }}
+                  </span>
+                  <span class="min-w-0 truncate text-ink">
+                    {{ profile.nama_toko_profesi || profile.nama_tampilan }}{{ profile.area_kota ? ` · ${profile.area_kota}` : '' }}
+                  </span>
+                </button>
+              </div>
+            </div>
           </UiField>
           <div class="mt-6 flex justify-end gap-3">
-            <UiButton variant="ghost" @click="inviteOpen = false">Batal</UiButton>
+            <UiButton variant="ghost" @click="closeInviteModal">Batal</UiButton>
             <UiButton :disabled="!inviteeId" :loading="busy === 'invite'" @click="invite">Kirim Undangan</UiButton>
           </div>
         </section>
@@ -235,7 +277,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, defineComponent, h, onMounted, ref, watch, type PropType } from 'vue';
+import { computed, defineComponent, h, onBeforeUnmount, onMounted, ref, watch, type PropType } from 'vue';
 import type { ChatRoom, CommunityGroup, CommunityGroupBuy, CommunityMemberStatus, ShowcaseProduct, UserProfile } from '../../types';
 import { supabase } from '../../lib/supabase';
 import { useTemuFeatures } from '../../composables/useTemuFeatures';
@@ -277,6 +319,113 @@ const communityRoom = ref<ChatRoom | null>(null);
 const memberQuery = ref('');
 const inviteOpen = ref(false);
 const inviteeId = ref('');
+const inviteQuery = ref('');
+const dropdownOpen = ref(false);
+const comboboxRef = ref<HTMLElement | null>(null);
+type InviteCandidate = { id: string; nama_tampilan: string | null; nama_toko_profesi?: string | null; area_kota?: string | null };
+const inviteResults = ref<InviteCandidate[]>([]);
+const inviteSearching = ref(false);
+const inviteSearchError = ref('');
+let inviteDebounceTimer: ReturnType<typeof setTimeout> | null = null;
+
+function sanitizeSearchKeyword(raw: string): string {
+  return raw.replace(/[,()*%\\]/g, ' ').replace(/\s+/g, ' ').trim();
+}
+
+async function searchInviteCandidates(rawQuery: string) {
+  const excludedIds = new Set<string>([
+    props.user.id,
+    ...members.value.filter((m) => m.community_id === props.community.id).map((m) => m.user_id)
+  ]);
+  const kw = sanitizeSearchKeyword(rawQuery);
+  inviteSearchError.value = '';
+  if (!supabase) {
+    const q = kw.toLowerCase();
+    inviteResults.value = props.profiles
+      .filter((p) => !excludedIds.has(p.id))
+      .filter((p) => !q || `${p.nama_tampilan || ''} ${p.nama_toko_profesi || ''} ${p.area_kota || ''}`.toLowerCase().includes(q))
+      .slice(0, 20);
+    return;
+  }
+  inviteSearching.value = true;
+  try {
+    let query = supabase
+      .from('public_profiles')
+      .select('id, nama_tampilan, nama_toko_profesi, area_kota')
+      .neq('id', props.user.id)
+      .limit(20);
+    if (kw) {
+      query = query.or(`nama_tampilan.ilike.%${kw}%,nama_toko_profesi.ilike.%${kw}%,area_kota.ilike.%${kw}%`);
+    }
+    const { data, error } = await query;
+    if (error) {
+      inviteSearchError.value = error.message || 'Gagal mencari daftar UMKM.';
+      inviteResults.value = [];
+      return;
+    }
+    inviteResults.value = ((data || []) as InviteCandidate[])
+      .filter((p) => !excludedIds.has(p.id));
+  } catch (err) {
+    inviteSearchError.value = err instanceof Error ? err.message : 'Gagal mencari daftar UMKM.';
+    inviteResults.value = [];
+  } finally {
+    inviteSearching.value = false;
+  }
+}
+
+function onInviteQueryInput() {
+  inviteeId.value = '';
+  dropdownOpen.value = true;
+  if (inviteDebounceTimer) clearTimeout(inviteDebounceTimer);
+  inviteDebounceTimer = setTimeout(() => {
+    void searchInviteCandidates(inviteQuery.value);
+  }, 250);
+}
+
+function selectInviteCandidate(profile: InviteCandidate) {
+  inviteeId.value = profile.id;
+  const label = profile.nama_toko_profesi || profile.nama_tampilan || '';
+  inviteQuery.value = profile.area_kota ? `${label} · ${profile.area_kota}` : label;
+  dropdownOpen.value = false;
+}
+
+function clearInviteSelection() {
+  inviteeId.value = '';
+  inviteQuery.value = '';
+  dropdownOpen.value = true;
+  void searchInviteCandidates('');
+}
+
+function onComboboxEscape(event: KeyboardEvent) {
+  if (dropdownOpen.value) {
+    event.stopPropagation();
+    dropdownOpen.value = false;
+  }
+}
+
+function closeInviteModal() {
+  inviteOpen.value = false;
+  dropdownOpen.value = false;
+  inviteeId.value = '';
+  inviteQuery.value = '';
+  inviteSearchError.value = '';
+}
+
+function handleDocumentClick(event: MouseEvent) {
+  if (!dropdownOpen.value || !comboboxRef.value) return;
+  if (!comboboxRef.value.contains(event.target as Node)) {
+    dropdownOpen.value = false;
+  }
+}
+
+onMounted(() => {
+  document.addEventListener('click', handleDocumentClick);
+});
+
+onBeforeUnmount(() => {
+  document.removeEventListener('click', handleDocumentClick);
+  if (inviteDebounceTimer) clearTimeout(inviteDebounceTimer);
+});
 
 const isLeader = computed(() => props.community.leader_id === props.user.id);
 const myStatus = computed(() => members.value.find((m) => m.community_id === props.community.id && m.user_id === props.user.id)?.status);

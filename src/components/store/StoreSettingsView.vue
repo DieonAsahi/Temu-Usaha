@@ -485,15 +485,21 @@ async function pickImage(event: Event, kind: 'banner' | 'logo') {
   input.value = '';
   if (!file || !currentUser.value) return;
   errors.image = '';
+  if (file.type === 'image/svg+xml' || !['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+    errors.image = 'Format gambar harus JPG, PNG, atau WebP (SVG tidak didukung).';
+    return;
+  }
   if (file.size > 5 * 1024 * 1024) { errors.image = 'Ukuran gambar maksimal 5 MB.'; return; }
   uploading.value = kind;
   try {
     const dataUrl = await resizeImage(file, kind === 'banner' ? 1600 : 512);
-    const result = await uploadImageToStorage(dataUrl, `stores/${currentUser.value.id}/${kind}-${Date.now()}.jpg`);
-    if (!result.url) throw result.error || new Error();
+    const result = await uploadImageToStorage(dataUrl, `showcase/${currentUser.value.id}/${kind}-${Date.now()}.jpg`);
+    if (!result.url) throw result.error || new Error('Gagal mengunggah gambar ke penyimpanan.');
     if (kind === 'banner') form.store_banner_url = result.url; else form.foto = result.url;
-  } catch {
-    errors.image = 'Gambar belum dapat diunggah. Coba lagi beberapa saat.';
+  } catch (err) {
+    if (import.meta.env.DEV) console.warn('[StoreSettingsView] Upload gambar gagal:', err);
+    const msg = err instanceof Error && err.message ? err.message : '';
+    errors.image = msg || 'Gambar belum dapat diunggah. Coba lagi beberapa saat.';
   } finally {
     uploading.value = '';
   }
