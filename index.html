@@ -67,6 +67,104 @@
     <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet" />
   </head>
   <body class="bg-[#EEF2F1] text-[#0F172A] font-sans antialiased selection:bg-[#065F46] selection:text-white min-h-screen">
+    <!-- Video pembuka: tampil setiap kali halaman dibuka atau di-refresh, di semua rute -->
+    <style>
+      #intro-video {
+        position: fixed;
+        inset: 0;
+        z-index: 2147483000;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: radial-gradient(circle at center, #f1f0eb 0%, #e3e2dc 60%, #d5d7cf 100%);
+        transition: opacity 0.5s ease;
+      }
+      #intro-video.intro-hide { opacity: 0; pointer-events: none; }
+      #intro-video video {
+        width: 100%;
+        height: 100%;
+        object-fit: contain;
+        background: transparent;
+      }
+      @media (max-aspect-ratio: 1/1) {
+        #intro-video { background: #e2e1db; }
+        #intro-video video {
+          height: auto;
+          -webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 18%, #000 82%, transparent 100%);
+          mask-image: linear-gradient(to bottom, transparent 0%, #000 18%, #000 82%, transparent 100%);
+        }
+      }
+      @media (min-aspect-ratio: 16/10) and (max-aspect-ratio: 2/1) {
+        #intro-video video { object-fit: cover; }
+      }
+      #intro-video .intro-actions {
+        position: absolute;
+        right: 16px;
+        bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+        display: flex;
+        gap: 8px;
+      }
+      #intro-video button {
+        font: 600 14px/1 Poppins, system-ui, sans-serif;
+        color: #065f46;
+        background: rgba(255, 255, 255, 0.85);
+        border: 1px solid #8bcdb6;
+        border-radius: 999px;
+        padding: 10px 18px;
+        min-height: 44px;
+        cursor: pointer;
+      }
+      #intro-video button:hover { background: #fff; }
+      #intro-video button:focus-visible { outline: 2px solid #065f46; outline-offset: 2px; }
+      html.intro-lock, html.intro-lock body { overflow: hidden; }
+    </style>
+    <div id="intro-video" role="dialog" aria-label="Video pembuka TemuUsaha">
+      <video id="intro-video-el" autoplay muted playsinline preload="auto">
+        <source src="/video/intro-temuusaha.mp4" type="video/mp4" />
+        <source id="intro-video-last" src="/video/intro-temuusaha.webm" type="video/webm" />
+      </video>
+      <div class="intro-actions">
+        <button type="button" id="intro-sound">Nyalakan suara</button>
+        <button type="button" id="intro-skip">Lewati</button>
+      </div>
+    </div>
+    <script>
+      (function () {
+        var box = document.getElementById('intro-video');
+        var vid = document.getElementById('intro-video-el');
+        var skip = document.getElementById('intro-skip');
+        var sound = document.getElementById('intro-sound');
+        if (!box || !vid) return;
+        var done = false;
+        document.documentElement.classList.add('intro-lock');
+        function close() {
+          if (done) return;
+          done = true;
+          try { vid.pause(); } catch (e) {}
+          box.classList.add('intro-hide');
+          document.documentElement.classList.remove('intro-lock');
+          setTimeout(function () { if (box.parentNode) box.parentNode.removeChild(box); }, 550);
+        }
+        vid.addEventListener('ended', close);
+        vid.addEventListener('error', close);
+        var lastSrc = document.getElementById('intro-video-last');
+        if (lastSrc) lastSrc.addEventListener('error', close);
+        skip.addEventListener('click', close);
+        document.addEventListener('keydown', function (e) { if (e.key === 'Escape') close(); });
+        sound.addEventListener('click', function () {
+          vid.muted = !vid.muted;
+          sound.textContent = vid.muted ? 'Nyalakan suara' : 'Matikan suara';
+          if (vid.paused) { var p = vid.play(); if (p && p.catch) p.catch(function () {}); }
+        });
+        var p = vid.play();
+        if (p && p.catch) p.catch(function () { close(); });
+        // Pengaman: jangan sampai layar tertahan bila video lambat dimuat atau macet
+        var started = false;
+        vid.addEventListener('playing', function () { started = true; });
+        setTimeout(function () { if (!started) close(); }, 6000);
+        setTimeout(close, 20000);
+      })();
+    </script>
     <div id="app"></div>
     <script type="module" src="/src/main.ts"></script>
   </body>
