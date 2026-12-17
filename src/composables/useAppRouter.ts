@@ -1,7 +1,36 @@
 import { ref, computed, watch } from 'vue';
 import { UserProfile } from '../types';
 
-export type AppRoute = '/' | '/404' | '/admin' | '/umkm' | '/katalog' | '/login' | '/register' | `/toko/${string}`;
+export type AppRoute =
+  | '/'
+  | '/404'
+  | '/admin'
+  | '/umkm'
+  | '/katalog'
+  | '/komunitas'
+  | '/pesan'
+  | '/buku-kas'
+  | '/dampak'
+  | '/aktivitas'
+  | '/profil'
+  | '/toko-saya'
+  | '/login'
+  | '/register'
+  | `/toko/${string}`;
+
+const STATIC_ROUTES = new Set<AppRoute>([
+  '/umkm',
+  '/katalog',
+  '/komunitas',
+  '/pesan',
+  '/buku-kas',
+  '/dampak',
+  '/aktivitas',
+  '/profil',
+  '/toko-saya',
+  '/login',
+  '/register'
+]);
 
 function parseRouteFromLocation(): { path: AppRoute; storeSlug: string | null } {
   if (typeof window !== 'undefined') {
@@ -12,14 +41,8 @@ function parseRouteFromLocation(): { path: AppRoute; storeSlug: string | null } 
     if (pathname.startsWith('/admin')) {
       return { path: '/admin', storeSlug: null };
     }
-    if (pathname === '/umkm') {
-      return { path: '/umkm', storeSlug: null };
-    }
-    if (pathname === '/katalog') {
-      return { path: '/katalog', storeSlug: null };
-    }
-    if (pathname === '/login' || pathname === '/register') {
-      return { path: pathname, storeSlug: null };
+    if (STATIC_ROUTES.has(pathname as AppRoute)) {
+      return { path: pathname as AppRoute, storeSlug: null };
     }
     if (pathname.startsWith('/toko/')) {
       const slug = pathname.replace(/^\/toko\//, '').split('/')[0];

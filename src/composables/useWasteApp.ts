@@ -95,6 +95,7 @@ const completedContextualAction = ref<{ type: string; payload?: unknown; sequenc
 let contextualActionSequence = 0;
 let authSubscription: { unsubscribe: () => void } | null = null;
 let authSessionInitPromise: Promise<void> | null = null;
+const authReady = ref(!isSupabaseConfigured || !supabase);
 let authSyncSequence = 0;
 let authProfileSyncPromise: Promise<void> | null = null;
 let authProfileSyncUserId = '';
@@ -621,7 +622,10 @@ export function useWasteApp() {
         showToast(mapSafeErrorMessage(err, 'Sesi masuk belum dapat dibaca.'), 'error');
       } finally {
         authSessionInitPromise = null;
+        authReady.value = true;
       }
+    } else {
+      authReady.value = true;
     }
   }
 
@@ -2808,6 +2812,7 @@ Apakah masih tersedia untuk saya ambil? Terima kasih.`;
     joinGroupPickup,
     leaveGroupPickup,
     getStoreBySlug,
+    authReady,
     fetchStoreProfile,
     getStoreProducts,
     getStoreListings,

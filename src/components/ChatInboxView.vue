@@ -325,7 +325,9 @@ function markRoomAsRead(roomId: string) {
     const key = `temuusaha_chat_read_${props.user.id}`;
     const raw = localStorage.getItem(key);
     const map: Record<string, string> = raw ? JSON.parse(raw) : {};
-    map[roomId] = new Date().toISOString();
+    const latestMsgTime = latestByRoom.value[roomId]?.created_at ? Date.parse(latestByRoom.value[roomId].created_at) : 0;
+    const readAtMs = Math.max(Date.now(), Number.isNaN(latestMsgTime) ? 0 : latestMsgTime);
+    map[roomId] = new Date(readAtMs).toISOString();
     localStorage.setItem(key, JSON.stringify(map));
   } catch {
     // Abaikan error penyimpanan lokal
@@ -363,6 +365,25 @@ function applyFocus(room?: ChatRoom | null) {
   filter.value = 'semua';
 }
 
+async function loadCommunityRooms() {
+  if (!isSupabaseConfigured || !supabase || !props.user) return;
+  const groupIds = groups.value
+    .filter((group) => group.leader_id === props.user?.id || members.value.some((m) => m.community_id === group.id && m.user_id === props.user?.id && m.status === 'approved'))
+    .map((group) => group.id);
+  if (!groupIds.length) return;
+  const { data } = await supabase
+    .from('chat_rooms')
+    .select('*')
+    .eq('type', 'community')
+    .in('community_id', groupIds);
+  if (!data) return;
+  const next = { ...communityRooms.value };
+  for (const room of data as ChatRoom[]) {
+    if (room.community_id) next[room.community_id] = room;
+  }
+  communityRooms.value = next;
+}
+
 async function loadLatestMessages() {
   if (!isSupabaseConfigured || !supabase || !props.user) return;
   const roomIds = [
@@ -379,7 +400,8 @@ async function loadLatestMessages() {
   if (!data) return;
   const map: Record<string, { message: string; created_at: string; sender_id?: string }> = {};
   for (const row of data as Array<{ room_id: string; message: string; created_at: string; sender_id?: string }>) {
-    if (!map[row.room_id]) {
+    const existing = map[row.room_id];
+    if (!existing || Date.parse(row.created_at) > Date.parse(existing.created_at)) {
       map[row.room_id] = { message: row.message, created_at: row.created_at, sender_id: row.sender_id };
     }
   }
@@ -393,6 +415,7 @@ async function refresh() {
   const results = await Promise.allSettled([loadMyDirectRooms(props.user), loadCommunities(props.user)]);
   const failed = results.find((result) => result.status === 'rejected') as PromiseRejectedResult | undefined;
   if (failed) error.value = failed.reason instanceof Error ? failed.reason.message : 'Pesan gagal dimuat.';
+  await loadCommunityRooms();
   await loadLatestMessages();
   isLoading.value = false;
   applyFocus(props.focusRoom);
@@ -412,11 +435,15 @@ onMounted(() => {
           ...latestByRoom.value,
           [row.room_id]: { message: row.message || '', created_at: row.created_at, sender_id: row.sender_id }
         };
-        if (row.sender_id && row.sender_id !== props.user?.id && activeRoom.value?.id !== row.room_id) {
-          unreadByRoom.value = {
-            ...unreadByRoom.value,
-            [row.room_id]: (unreadByRoom.value[row.room_id] || 0) + 1
-          };
+        if (row.sender_id && row.sender_id !== props.user?.id) {
+          if (activeRoom.value?.id === row.room_id) {
+            markRoomAsRead(row.room_id);
+          } else {
+            unreadByRoom.value = {
+              ...unreadByRoom.value,
+              [row.room_id]: (unreadByRoom.value[row.room_id] || 0) + 1
+            };
+          }
         }
       })
       .subscribe();

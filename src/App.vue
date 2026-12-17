@@ -71,6 +71,19 @@
       @authenticated="handleAuthEntered"
     />
 
+    <!-- RUTE 0: Loading Shell saat sesi awal sedang diverifikasi pada rute privat -->
+    <main v-else-if="!authReady && isPrivateRoute" class="mx-auto w-full max-w-content flex-1 px-4 py-10 sm:px-6 lg:px-8">
+      <div class="space-y-4">
+        <div class="h-8 w-56 animate-pulse rounded-lg bg-slate-200/80" />
+        <div class="h-4 w-80 animate-pulse rounded-lg bg-slate-200/60" />
+        <div class="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <div class="h-40 animate-pulse rounded-card bg-white/80" />
+          <div class="h-40 animate-pulse rounded-card bg-white/80" />
+          <div class="h-40 animate-pulse rounded-card bg-white/80" />
+        </div>
+      </div>
+    </main>
+
     <!-- LANDING untuk tamu di / (Figma DESAIN FIKS Landing) -->
     <LandingView
       v-else-if="isLanding"
@@ -614,7 +627,7 @@ import {
 } from './lib/apriori';
 import { supabase } from './lib/supabase';
 import { useWasteApp } from './composables/useWasteApp';
-import { useAppRouter } from './composables/useAppRouter';
+import { useAppRouter, type AppRoute } from './composables/useAppRouter';
 import { useCatalogSignals } from './composables/useCatalogSignals';
 import { showToast } from './composables/useToast';
 import { usePwaInstall } from './composables/usePwaInstall';
@@ -662,6 +675,7 @@ const {
   listings: allListings,
   deals,
   isAuthenticated,
+  authReady,
   filteredListings,
   allowedCategories,
   prohibitedCategories,
@@ -760,18 +774,23 @@ async function refreshNavBadges() {
         (rooms || []).filter((r: { community_id?: string | null }) => Boolean(r.community_id)).map((r: { id: string }) => r.id)
       );
 
+      const unreadRoomIds: string[] = [];
       for (const m of msgs || []) {
         if (m.sender_id === user.id) continue;
         const lastRead = readMap[m.room_id];
         const msgTime = Date.parse(m.created_at);
         const readTime = lastRead ? Date.parse(lastRead) : 0;
         if (!lastRead || Number.isNaN(readTime) || msgTime > readTime) {
+          unreadRoomIds.push(m.room_id);
           if (communityRoomSet.has(m.room_id)) {
             communityUnread += 1;
           } else {
             unreadTotal += 1;
           }
         }
+      }
+      if (import.meta.env.DEV && unreadRoomIds.length > 0) {
+        console.debug('[refreshNavBadges] unread room_ids:', [...new Set(unreadRoomIds)]);
       }
     }
 
@@ -852,12 +871,45 @@ const {
   navigateToStore
 } = useAppRouter(() => currentUser.value);
 
-const currentTab = ref<string>('cari');
+const TAB_TO_ROUTE: Record<string, AppRoute> = {
+  cari: '/katalog',
+  patungan: '/komunitas',
+  pesan: '/pesan',
+  'kalkulator-kamus': '/buku-kas',
+  dampak: '/dampak',
+  aktivitas: '/aktivitas',
+  akun: '/profil'
+};
+
+const ROUTE_TO_TAB: Record<string, string> = {
+  '/katalog': 'cari',
+  '/komunitas': 'patungan',
+  '/pesan': 'pesan',
+  '/buku-kas': 'kalkulator-kamus',
+  '/dampak': 'dampak',
+  '/aktivitas': 'aktivitas',
+  '/profil': 'akun',
+  '/toko-saya': 'akun'
+};
+
+const PRIVATE_ROUTES = new Set<AppRoute>([
+  '/komunitas',
+  '/pesan',
+  '/buku-kas',
+  '/dampak',
+  '/aktivitas',
+  '/profil',
+  '/toko-saya',
+  '/admin'
+]);
+
+const isPrivateRoute = computed(() => PRIVATE_ROUTES.has(currentPath.value));
+const currentTab = ref<string>(ROUTE_TO_TAB[currentPath.value] || 'cari');
 const isAuthView = computed(
   () => currentPath.value === '/login' || currentPath.value === '/register'
 );
 /** Tamu yang membuka / melihat Landing; katalog tamu ada di /katalog. */
-const isLanding = computed(() => !isAuthenticated.value && currentPath.value === '/');
+const isLanding = computed(() => authReady.value && !isAuthenticated.value && currentPath.value === '/');
 
 watch(
   currentPath,
@@ -900,13 +952,34 @@ const catalogCategoryCounts = computed<Record<string, number>>(() => {
   return counts;
 });
 
-// Arahkan rute /umkm dengan mulus ke tampilan Toko di dalam Katalog
+// Sinkronkan currentTab & akunView dengan currentPath (termasuk popstate Back/Forward)
 watch(
   currentPath,
   (path) => {
     if (path === '/umkm') {
       currentTab.value = 'cari';
       catalogViewMode.value = 'toko';
+    } else if (path === '/toko-saya') {
+      currentTab.value = 'akun';
+      akunView.value = 'toko';
+    } else if (path === '/profil') {
+      currentTab.value = 'akun';
+      akunView.value = 'profil';
+    } else if (ROUTE_TO_TAB[path]) {
+      currentTab.value = ROUTE_TO_TAB[path];
+    }
+  },
+  { immediate: true }
+);
+
+watch(
+  [authReady, isAuthenticated, currentPath],
+  ([ready, authed, path]) => {
+    if (!ready) return;
+    if (!authed && PRIVATE_ROUTES.has(path)) {
+      navigateTo('/login');
+    } else if (authed && path === '/') {
+      navigateTo('/katalog');
     }
   },
   { immediate: true }
@@ -1326,11 +1399,11 @@ function handleTabClick(tab: string) {
     else navigateTo('/login');
     return;
   }
-  if (currentPath.value !== '/') navigateTo('/');
-  if (tab === 'cari' && catalogViewMode.value === 'toko' && currentPath.value === '/') {
-    // Tetap tampilkan Katalog
-  }
   currentTab.value = tab;
+  const targetRoute = TAB_TO_ROUTE[tab] || '/katalog';
+  if (currentPath.value !== targetRoute) {
+    navigateTo(targetRoute);
+  }
 }
 
 function handleGoAdmin() {

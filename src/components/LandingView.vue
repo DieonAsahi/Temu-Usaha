@@ -216,6 +216,8 @@
 </template>
 
 <script setup lang="ts">
+import { computed, onMounted, ref } from 'vue';
+import { isSupabaseConfigured, supabase } from '../lib/supabase';
 import UiButton from './ui/UiButton.vue';
 import UiIcon from './ui/UiIcon.vue';
 
@@ -254,12 +256,49 @@ const year = new Date().getFullYear();
 
 const heroPoints = ['Gratis tanpa komisi', 'Chat transparan, nama asli', 'Halaman toko gratis'];
 
-const stats = [
-  { value: '1.284', label: 'UMKM bergabung', icon: 'users' },
-  { value: '86', label: 'komunitas aktif', icon: 'users' },
-  { value: '3.420', label: 'barang di katalog', icon: 'package' },
-  { value: '412', label: 'pesanan selesai', icon: 'check-circle' }
-];
+const statsLoading = ref(true);
+const landingStats = ref<{
+  umkm_count: number;
+  community_count: number;
+  product_count: number;
+  completed_order_count: number;
+} | null>(null);
+
+function formatStat(val: number | undefined): string {
+  if (statsLoading.value) return '...';
+  if (typeof val !== 'number' || !Number.isFinite(val)) return '—';
+  return val.toLocaleString('id-ID');
+}
+
+const stats = computed(() => [
+  { value: formatStat(landingStats.value?.umkm_count), label: 'UMKM bergabung', icon: 'users' },
+  { value: formatStat(landingStats.value?.community_count), label: 'komunitas aktif', icon: 'users' },
+  { value: formatStat(landingStats.value?.product_count), label: 'barang di katalog', icon: 'package' },
+  { value: formatStat(landingStats.value?.completed_order_count), label: 'pesanan selesai', icon: 'check-circle' }
+]);
+
+onMounted(async () => {
+  if (!isSupabaseConfigured || !supabase) {
+    statsLoading.value = false;
+    return;
+  }
+  try {
+    const { data, error } = await supabase.rpc('get_public_landing_stats');
+    if (!error && data && typeof data === 'object') {
+      const row = data as Record<string, unknown>;
+      landingStats.value = {
+        umkm_count: Number(row.umkm_count ?? 0),
+        community_count: Number(row.community_count ?? 0),
+        product_count: Number(row.product_count ?? 0),
+        completed_order_count: Number(row.completed_order_count ?? 0)
+      };
+    }
+  } catch {
+    landingStats.value = null;
+  } finally {
+    statsLoading.value = false;
+  }
+});
 
 const costRows = [
   { item: 'Kopi Bu Sari', qty: '1 kg', pay: 'Rp16.500' },
