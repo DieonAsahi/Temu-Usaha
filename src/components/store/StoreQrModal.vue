@@ -22,10 +22,9 @@
             <span>{{ displayUrl(url) }}</span>
           </p>
           <p class="mt-4 text-[13px] text-[#0F2A24]">Format SVG tetap tajam di ukuran apa pun.</p>
-          <div class="mt-4 flex w-full items-start gap-2.5 rounded-[12px] bg-[#EEF6F3] px-4 py-3 text-left">
-            <UiIcon name="info" :size="16" class="mt-0.5 shrink-0 text-[#065F46]" />
-            <p class="text-[12.5px] leading-[19px] text-[#4B5F59]">Cetak di kemasan atau meja kasir. Pengunjung langsung masuk ke halaman tokomu.</p>
-          </div>
+          <AppAlert variant="success" class="mt-4 w-full text-left">
+            Cetak di kemasan atau meja kasir. Pengunjung langsung masuk ke halaman tokomu.
+          </AppAlert>
         </div>
 
         <footer class="flex items-center justify-between gap-3 border-t border-[#D7E0DD] px-6 py-4">
@@ -58,6 +57,7 @@
 import { computed, ref } from 'vue';
 import { displayUrl, downloadQrSvg, qrSvg, storeUrl } from '../../lib/qr';
 import { useModalDismiss } from '../../composables/useModalDismiss';
+import AppAlert from '../ui/AppAlert.vue';
 import UiIcon from '../ui/UiIcon.vue';
 
 const props = defineProps<{ slug: string; storeName: string }>();

@@ -1,11 +1,14 @@
 import { ref, computed, watch } from 'vue';
 import { UserProfile } from '../types';
 
-export type AppRoute = '/' | '/admin' | '/umkm' | '/katalog' | '/login' | '/register' | `/toko/${string}`;
+export type AppRoute = '/' | '/404' | '/admin' | '/umkm' | '/katalog' | '/login' | '/register' | `/toko/${string}`;
 
 function parseRouteFromLocation(): { path: AppRoute; storeSlug: string | null } {
   if (typeof window !== 'undefined') {
     const pathname = window.location.pathname;
+    if (pathname === '/' || pathname === '') {
+      return { path: '/', storeSlug: null };
+    }
     if (pathname.startsWith('/admin')) {
       return { path: '/admin', storeSlug: null };
     }
@@ -24,6 +27,7 @@ function parseRouteFromLocation(): { path: AppRoute; storeSlug: string | null } 
         return { path: `/toko/${slug}` as AppRoute, storeSlug: decodeURIComponent(slug) };
       }
     }
+    return { path: '/404', storeSlug: null };
   }
   return { path: '/', storeSlug: null };
 }

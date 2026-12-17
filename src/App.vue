@@ -26,9 +26,19 @@
       role="alert"
       class="mx-auto mt-3 w-full max-w-content px-4 sm:px-6 lg:px-8"
     >
-      <p class="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-medium text-amber-900">
+      <AppAlert variant="warning">
         Layanan Supabase belum dikonfigurasi. Data produksi dan autentikasi belum tersedia.
-      </p>
+      </AppAlert>
+    </div>
+
+    <div
+      v-if="isOffline"
+      role="status"
+      class="mx-auto mt-3 w-full max-w-content px-4 sm:px-6 lg:px-8"
+    >
+      <AppAlert variant="warning" title="Koneksi terputus">
+        Periksa internetmu. Isian yang belum kamu simpan tetap aman di layar ini.
+      </AppAlert>
     </div>
 
     <!-- Banner Peringatan Sanksi Akun -->
@@ -38,19 +48,19 @@
 
     <!-- MAIN BODY -->
     <main v-if="renderError" class="flex-1 min-w-0 max-w-content mx-auto w-full px-3 sm:px-6 lg:px-8 py-8">
-      <div class="mx-auto max-w-md rounded-2xl border border-rose-200 bg-white p-6 text-center shadow-sm">
-        <p class="text-base font-semibold text-slate-900">Terjadi gangguan saat memuat halaman</p>
-        <p class="mt-2 text-sm text-slate-600">
-          Maaf, tampilan mengalami kendala sementara. Silakan muat ulang halaman untuk memulihkan sesi Anda.
-        </p>
-        <button
-          type="button"
-          class="mt-5 inline-flex items-center justify-center rounded-xl bg-[#065F46] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#054e3a] transition-colors"
-          @click="reloadPage"
-        >
-          Muat Ulang Halaman
-        </button>
-      </div>
+      <StateErrorCard
+        variant="server_error"
+        @retry="reloadPage"
+        @go-catalog="renderError = false; handleGoCatalog()"
+        @open-help="isHelpOpen = true"
+      />
+    </main>
+
+    <main v-else-if="currentPath === '/404'" class="flex-1 min-w-0 max-w-content mx-auto w-full px-3 sm:px-6 lg:px-8 py-8">
+      <StateErrorCard
+        variant="not_found"
+        @go-catalog="handleGoCatalog()"
+      />
     </main>
 
     <!-- RUTE AUTH & HALAMAN AWAL SAAT BELUM MASUK -->
@@ -619,6 +629,8 @@ import ListingCard from './components/ListingCard.vue';
 import ShowcaseCard from './components/ShowcaseCard.vue';
 import CatalogFilterSidebar from './components/CatalogFilterSidebar.vue';
 import AppToast from './components/AppToast.vue';
+import AppAlert from './components/ui/AppAlert.vue';
+import StateErrorCard from './components/ui/StateErrorCard.vue';
 
 const AdminDashboard = defineAsyncComponent(() => import('./components/admin/AdminDashboard.vue'));
 const AuthPage = defineAsyncComponent(() => import('./components/AuthPage.vue'));
@@ -692,6 +704,19 @@ onErrorCaptured((err) => {
   renderError.value = true;
   return false;
 });
+
+const isOffline = ref(typeof navigator !== 'undefined' ? !navigator.onLine : false);
+function handleOnline() {
+  isOffline.value = false;
+  showToast('Koneksi kembali', 'success');
+}
+function handleOffline() {
+  isOffline.value = true;
+}
+if (typeof window !== 'undefined') {
+  window.addEventListener('online', handleOnline);
+  window.addEventListener('offline', handleOffline);
+}
 
 const unreadChatCount = ref(0);
 const communityBadgeCount = ref(0);
@@ -795,6 +820,10 @@ watch(
 );
 
 onUnmounted(() => {
+  if (typeof window !== 'undefined') {
+    window.removeEventListener('online', handleOnline);
+    window.removeEventListener('offline', handleOffline);
+  }
   if (navBadgeChannel && supabase) {
     supabase.removeChannel(navBadgeChannel);
     navBadgeChannel = null;

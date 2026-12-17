@@ -183,14 +183,9 @@
           </section>
 
           <!-- Banner Ringkasan Error -->
-          <div
-            v-if="errorCount > 0"
-            role="alert"
-            class="mt-4 flex items-center gap-2.5 rounded-[12px] border border-[#FECACA] bg-[#FEF2F2] px-4 py-3.5 text-[13px] font-medium text-[#B91C1C]"
-          >
-            <UiIcon name="alert-circle" :size="16" class="shrink-0" />
-            <span>Perbaiki {{ errorCount }} isian di atas sebelum menyimpan.</span>
-          </div>
+          <AppAlert v-if="errorCount > 0" variant="error" class="mt-4">
+            Perbaiki {{ errorCount }} isian di atas sebelum menyimpan.
+          </AppAlert>
 
           <!-- Kartu 2: Alamat privat -->
           <section id="alamat" class="scroll-mt-28 rounded-[16px] border border-[#D7E0DD] bg-white p-6">
@@ -382,12 +377,8 @@
               </ul>
             </div>
 
-            <div v-if="blockingCommunities.length > 0" class="rounded-[12px] border border-[#FCD34D] bg-[#FEF3C7]/75 p-4 text-[#78350F]">
-              <p class="flex items-center gap-2 text-[13px] font-semibold">
-                <UiIcon name="alert-triangle" :size="16" class="shrink-0" />
-                <span>Kamu masih menjadi Ketua</span>
-              </p>
-              <p class="mt-1.5 text-[13px] leading-relaxed">
+            <AppAlert v-if="blockingCommunities.length > 0" variant="warning" title="Kamu masih menjadi Ketua">
+              <p class="leading-relaxed">
                 {{ blockingCommunities[0].name }} masih punya {{ blockingCommunities[0].memberCount }} anggota. Alihkan jabatan Ketua ke anggota lain sebelum menghapus akun.
                 <template v-if="blockingCommunities.length > 1"> (+{{ blockingCommunities.length - 1 }} komunitas lainnya)</template>
               </p>
@@ -398,7 +389,7 @@
               >
                 Alihkan jabatan Ketua →
               </button>
-            </div>
+            </AppAlert>
 
             <p v-if="deleteError" role="alert" class="flex items-center gap-2 rounded-[10px] border border-[#FECACA] bg-[#FEF2F2] px-3.5 py-2.5 text-[13px] text-[#B91C1C]">
               <UiIcon name="alert-circle" :size="16" class="shrink-0" />
@@ -459,6 +450,7 @@ import { showToast } from '../composables/useToast';
 import { AREA_KOTA_OPTIONS } from '../lib/areas';
 import { mapSafeErrorMessage } from '../lib/safeError';
 import { normalizeWhatsAppNumber } from '../lib/whatsapp';
+import AppAlert from './ui/AppAlert.vue';
 import UiButton from './ui/UiButton.vue';
 import UiField from './ui/UiField.vue';
 import UiIcon from './ui/UiIcon.vue';

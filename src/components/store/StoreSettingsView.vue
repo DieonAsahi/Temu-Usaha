@@ -163,7 +163,9 @@
             <div><p class="font-semibold text-ink">Tampilkan tombol WhatsApp di halaman toko</p><p class="text-sm text-ink-2">Pengunjung hanya melihat tombol. Nomor tidak pernah ditulis di halaman.</p></div>
             <UiToggle v-model="form.show_wa_public" label="Tampilkan tombol WhatsApp" />
           </div>
-          <p class="mt-4 flex items-center gap-2 rounded-control bg-mint-tint px-4 py-3 text-sm text-brand"><UiIcon name="shield" :size="16" />Mati secara default. Kamu bisa menonaktifkannya kapan saja.</p>
+          <AppAlert variant="info" class="mt-4">
+            Mati secara default. Kamu bisa menonaktifkannya kapan saja.
+          </AppAlert>
         </section>
 
         <!-- QR & tautan -->
@@ -279,6 +281,7 @@ import { formatRupiah } from '../../lib/format';
 import { uploadImageToStorage } from '../../lib/supabase';
 import { displayUrl, downloadQrSvg, qrSvg, storeUrl } from '../../lib/qr';
 import { STORE_THEME_PRESETS, normalizeHex, onAccentText, tintOf } from '../../lib/storeTheme';
+import AppAlert from '../ui/AppAlert.vue';
 import StoreQrModal from './StoreQrModal.vue';
 import UiButton from '../ui/UiButton.vue';
 import UiField from '../ui/UiField.vue';
