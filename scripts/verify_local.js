@@ -214,7 +214,8 @@ async function runLocalVerification() {
     '20261213_01_p0_group_buy_integrity.sql',
     '20261213_02_p1_network_costing.sql',
     '20261213_03_p2_storefront_apriori.sql',
-    '20261214_01_direct_chat_deal_negotiation.sql'
+    '20261214_01_direct_chat_deal_negotiation.sql',
+    '20261218_03_community_fixes.sql'
   ]) {
     try {
       const migrationPath = path.join(rootDir, 'supabase', 'migrations', migrationName);
@@ -2474,6 +2475,50 @@ async function runLocalVerification() {
     fail('Error pada Pengujian 16 (Direct Chat Deal)', err);
   } finally {
     await asSystem();
+  }
+
+  // =========================================================================
+  // 17. Pengujian Alur Komunitas: join_community & transfer_community_leader
+  // =========================================================================
+  console.log(`\n${colors.bold}${colors.cyan}=== 17. Pengujian join_community & transfer_community_leader ===${colors.reset}`);
+  {
+    const openCommId = '00000000-0000-4000-8000-000000000171';
+    const closedCommId = '00000000-0000-4000-8000-000000000172';
+    const leaderId = userA;
+    const joinerId = userB;
+
+    await asUser(leaderId);
+    await db.query(
+      `INSERT INTO public.community_groups (id, name, description, leader_id, require_approval)
+       VALUES ($1, 'Komunitas Terbuka', 'Boleh langsung gabung', $2, false),
+              ($3, 'Komunitas Tertutup', 'Butuh persetujuan', $2, true)`,
+      [openCommId, leaderId, closedCommId]
+    );
+
+    await asUser(joinerId);
+    const openRes = await db.query(`SELECT public.join_community($1) AS status`, [openCommId]);
+    if (openRes.rows[0].status === 'approved') pass('join_community terbuka langsung mengembalikan approved.');
+    else fail('join_community terbuka gagal mengembalikan approved.');
+
+    const idemRes = await db.query(`SELECT public.join_community($1) AS status`, [openCommId]);
+    if (idemRes.rows[0].status === 'approved') pass('join_community idempoten saat user sudah approved.');
+    else fail('join_community idempoten gagal.');
+
+    const closedRes = await db.query(`SELECT public.join_community($1) AS status`, [closedCommId]);
+    if (closedRes.rows[0].status === 'pending') pass('join_community tertutup mengembalikan pending.');
+    else fail('join_community tertutup gagal mengembalikan pending.');
+
+    await asUser(leaderId);
+    await db.query(`SELECT public.transfer_community_leader($1, $2)`, [openCommId, joinerId]);
+    const oldLeaderRow = await db.query(
+      `SELECT status FROM public.community_members WHERE community_id = $1 AND user_id = $2`,
+      [openCommId, leaderId]
+    );
+    if (oldLeaderRow.rows[0]?.status === 'approved') {
+      pass('transfer_community_leader menjaga Ketua lama tetap berstatus approved di community_members.');
+    } else {
+      fail('transfer_community_leader tidak menjaga status approved Ketua lama.');
+    }
   }
 
   // REKAPITULASI HASIL AKHIR

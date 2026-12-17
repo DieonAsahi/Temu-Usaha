@@ -22,7 +22,7 @@
         <template v-if="!isMember">
           <UiChip v-if="myStatus === 'pending'" status="menunggu">Menunggu persetujuan</UiChip>
           <UiButton v-else-if="myStatus === 'invited'" @click="$emit('accept-invite')">Terima Undangan</UiButton>
-          <UiButton v-else @click="$emit('join')"><template #icon><UiIcon name="user-plus" :size="16" /></template>Minta Bergabung</UiButton>
+          <UiButton v-else :loading="joining" @click="$emit('join')"><template #icon><UiIcon name="user-plus" :size="16" /></template>{{ community.require_approval === false ? 'Gabung Komunitas' : 'Minta Bergabung' }}</UiButton>
         </template>
         <UiButton v-else-if="isLeader && tab === 'anggota'" @click="inviteOpen = true"><template #icon><UiIcon name="user-plus" :size="16" /></template>Undang Anggota</UiButton>
         <UiButton v-else-if="!isLeader" variant="secondary" :loading="busy === 'leave'" @click="leave"><template #icon><UiIcon name="log-out" :size="16" /></template>Keluar dari Komunitas</UiButton>
@@ -30,13 +30,13 @@
       </div>
     </div>
 
-    <p v-if="error" class="mt-4 rounded-control bg-danger-bg px-4 py-3 text-sm text-danger" role="alert">{{ error }}</p>
+    <p v-if="externalError || error" class="mt-4 rounded-control bg-danger-bg px-4 py-3 text-sm text-danger" role="alert">{{ externalError || error }}</p>
 
     <!-- Bukan anggota -->
     <div v-if="!isMember" class="mt-6 rounded-card border border-line bg-white px-6 py-12 text-center">
       <span class="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-mint-tint text-brand"><UiIcon name="lock" :size="22" /></span>
       <p class="mt-4 text-base font-semibold text-ink">Obrolan dan paket hanya untuk anggota</p>
-      <p class="mt-1 text-sm text-ink-2">Bergabung memerlukan persetujuan ketua komunitas.</p>
+      <p class="mt-1 text-sm text-ink-2">{{ community.require_approval === false ? 'Klik Gabung Komunitas untuk langsung masuk dan mengikuti obrolan maupun paket beli bareng.' : 'Bergabung memerlukan persetujuan ketua komunitas.' }}</p>
     </div>
 
     <!-- Tab Obrolan -->
@@ -320,6 +320,8 @@ const props = defineProps<{
   profiles: UserProfile[];
   products: ShowcaseProduct[];
   initialTab?: DetailTab;
+  joining?: boolean;
+  externalError?: string;
 }>();
 const emit = defineEmits<{
   (e: 'back'): void;
@@ -595,7 +597,7 @@ async function transferLeader(newLeaderId: string) {
       p_new_leader_id: newLeaderId
     });
     if (rpcErr) throw new Error(rpcErr.message);
-    await loadCommunities();
+    await loadCommunities(props.user);
   }, `Jabatan Ketua dialihkan ke ${targetName}.`);
 }
 async function invite() {

@@ -27,6 +27,8 @@
       :profiles="profiles"
       :products="products"
       :initial-tab="detailTab"
+      :joining="joining"
+      :external-error="error"
       @back="goList"
       @open-buy="(id) => (buyId = id)"
       @join="join(activeCommunity.id)"
@@ -57,6 +59,8 @@ import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 import type { ShowcaseProduct, UserProfile } from '../types';
 import { useTemuFeatures } from '../composables/useTemuFeatures';
 import { showToast } from '../composables/useToast';
+import { mapSafeErrorMessage } from '../lib/safeError';
+const joining = ref(false);
 import CommunityListView from './community/CommunityListView.vue';
 import CommunityDetailView from './community/CommunityDetailView.vue';
 import GroupBuyView from './community/GroupBuyView.vue';
@@ -115,12 +119,21 @@ function goList() {
   buyId.value = '';
 }
 async function join(id: string) {
-  if (!props.user) return;
+  if (!props.user || joining.value) return;
+  joining.value = true;
+  error.value = '';
   try {
-    await requestCommunityMembership(props.user, id);
+    const status = await requestCommunityMembership(props.user, id);
     await refresh(true);
-    showToast('Permintaan bergabung dikirim. Tunggu persetujuan ketua.', 'success');
-  } catch (cause) { error.value = cause instanceof Error ? cause.message : 'Permintaan belum terkirim.'; }
+    showToast(
+      status === 'approved' ? 'Selamat bergabung di komunitas!' : 'Permintaan bergabung dikirim. Tunggu persetujuan ketua.',
+      'success'
+    );
+  } catch (cause) {
+    error.value = mapSafeErrorMessage(cause, 'Permintaan belum terkirim.');
+  } finally {
+    joining.value = false;
+  }
 }
 async function acceptInvite(id: string) {
   if (!props.user) return;

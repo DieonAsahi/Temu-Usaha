@@ -6,7 +6,7 @@
         <header class="flex items-start justify-between gap-3 border-b border-line px-8 py-4">
           <div>
             <h2 id="create-community-title" class="text-xl font-semibold text-ink">Buat Komunitas</h2>
-            <p class="text-sm text-ink-2">Kamu otomatis menjadi Ketua Grup dan menyetujui anggota baru.</p>
+            <p class="text-sm text-ink-2">{{ approvalRule === 'open' ? 'Kamu otomatis menjadi Ketua Grup. Anggota baru bisa langsung bergabung.' : 'Kamu otomatis menjadi Ketua Grup dan menyetujui anggota baru.' }}</p>
           </div>
           <button type="button" aria-label="Tutup modal" class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-ink-2 hover:bg-surface-soft" @click="$emit('close')"><UiIcon name="x" :size="18" /></button>
         </header>
@@ -83,7 +83,7 @@ async function submit() {
   error.value = '';
   saving.value = true;
   try {
-    await createCommunity(props.user, name.value, description.value);
+    await createCommunity(props.user, name.value, description.value, approvalRule.value === 'leader');
     showToast('Komunitas dibuat. Kamu menjadi ketuanya.', 'success');
     emit('created', name.value.trim());
   } catch (cause) {

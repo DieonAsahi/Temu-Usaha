@@ -200,26 +200,32 @@ export function useTemuFeatures() {
     }));
   }
 
-  async function createCommunity(user: UserProfile, name: string, description: string) {
+  async function createCommunity(user: UserProfile, name: string, description: string, requireApproval = true) {
     if (!name.trim()) throw new Error('Nama komunitas wajib diisi.');
     if (!isSupabaseConfigured || !supabase) throw new Error('Supabase belum dikonfigurasi untuk komunitas.');
     const { error } = await supabase.from('community_groups').insert({
-      name: name.trim(), description: description.trim(), leader_id: user.id
+      name: name.trim(),
+      description: description.trim(),
+      leader_id: user.id,
+      require_approval: requireApproval
     });
     if (error) throw new Error(mapSafeErrorMessage(error, 'Komunitas belum dapat dibuat.'));
     await loadCommunities(user);
   }
 
-  async function requestCommunityMembership(user: UserProfile, communityId: string, invited = false) {
+  async function requestCommunityMembership(user: UserProfile, communityId: string, invited = false): Promise<'approved' | 'pending'> {
     if (!isSupabaseConfigured || !supabase) throw new Error('Supabase belum dikonfigurasi untuk komunitas.');
     const existing = members.value.find((member) => member.community_id === communityId && member.user_id === user.id);
-    const result = existing?.status === 'invited'
-      ? await supabase.from('community_members').update({ status: 'approved' }).eq('id', existing.id)
-      : await supabase.from('community_members').upsert({
-          community_id: communityId, user_id: user.id, status: 'pending'
-        }, { onConflict: 'community_id,user_id' });
-    if (result.error) throw new Error(mapSafeErrorMessage(result.error, 'Permintaan keanggotaan belum dapat disimpan.'));
+    if (invited && existing?.status === 'invited') {
+      const result = await supabase.from('community_members').update({ status: 'approved' }).eq('id', existing.id);
+      if (result.error) throw new Error(mapSafeErrorMessage(result.error, 'Undangan belum dapat diterima.'));
+      await loadCommunities(user);
+      return 'approved';
+    }
+    const { data, error } = await supabase.rpc('join_community', { p_community_id: communityId });
+    if (error) throw new Error(mapSafeErrorMessage(error, 'Permintaan keanggotaan belum dapat disimpan.'));
     await loadCommunities(user);
+    return data === 'approved' ? 'approved' : 'pending';
   }
 
   async function inviteCommunityMember(leader: UserProfile, communityId: string, userId: string) {

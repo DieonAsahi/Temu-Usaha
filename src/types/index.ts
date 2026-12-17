@@ -381,6 +381,7 @@ export interface CommunityGroup {
   name: string;
   description: string;
   leader_id: string;
+  require_approval?: boolean;
   is_hidden?: boolean;
   created_at: string;
 }
