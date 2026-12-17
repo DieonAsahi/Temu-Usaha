@@ -1,18 +1,44 @@
 import { ref } from 'vue';
 import { supabase, isSupabaseConfigured } from '../lib/supabase';
 import { mapSafeErrorMessage } from '../lib/safeError';
+import { loadNetworkAdmin, type NetworkKind, type NetworkReport } from './useP1Features';
+
+/**
+ * Data Panel Admin. Nama kolom dan nilai status mengikuti skema database:
+ * - reports.status: terbuka | dalam_tinjauan | selesai | diabaikan
+ * - reports.target_type: listing | profile | deal | product
+ * - isi laporan ada di kolom `catatan`
+ * - network_reports (komunitas, permintaan beli, pesanan bersama) dibaca lewat RPC admin_network_overview
+ */
+
+export type AdminReportStatus = 'menunggu' | 'ditinjau' | 'selesai' | 'diabaikan';
+export type AdminTargetKind = 'product' | 'listing' | 'profile' | 'deal' | NetworkKind | 'lainnya';
+export type AdminReportSource = 'konten' | 'jejaring';
 
 export interface AdminReportRow {
   id: string;
+  source: AdminReportSource;
   reporter_id: string;
   reporter_name: string;
+  /** Nilai mentah dari database. */
   target_type: string;
+  target_kind: AdminTargetKind;
   target_id: string;
   target_title: string;
+  /** Pemilik konten (pemilik barang, pemilik toko, atau pemasok transaksi). */
+  owner_id: string | null;
+  owner_name: string;
+  owner_status: string | null;
+  owner_slug: string | null;
+  /** Status konten saat ini (aktif, disembunyikan, ...), bila ada. */
+  target_status: string | null;
   alasan: string;
   keterangan: string;
   foto_bukti: string;
-  status: 'menunggu' | 'ditinjau' | 'selesai';
+  status: AdminReportStatus;
+  tindakan_admin: string;
+  ditangani_oleh_nama: string;
+  ditangani_pada: string | null;
   dibuat_pada: string;
 }
 
@@ -23,64 +49,214 @@ export interface AdminAuditRow {
   aksi: string;
   target_type: string;
   target_id: string;
+  target_nama: string;
   alasan: string;
   waktu: string;
 }
 
 export interface AdminPlatformSummary {
-  pengguna: number;
-  komunitasAktif: number;
-  itemKatalog: number;
-  tokoAktif: number;
-  tindakan30Hari: number;
+  pengguna: number | null;
+  komunitasAktif: number | null;
+  itemKatalog: number | null;
+  tokoAktif: number | null;
+  tindakan30Hari: number | null;
 }
 
-export type ModerationActionChoice = 'abaikan' | 'peringatkan' | 'sembunyikan' | 'tangguhkan';
+export type ModerationActionChoice = 'abaikan' | 'peringatkan' | 'sembunyikan' | 'tangguhkan' | 'tandai_selesai';
+
+const REPORT_LIMIT = 500;
+const AUDIT_LIMIT = 500;
+
+const DB_TO_UI_STATUS: Record<string, AdminReportStatus> = {
+  terbuka: 'menunggu',
+  dalam_tinjauan: 'ditinjau',
+  selesai: 'selesai',
+  diabaikan: 'diabaikan'
+};
+
+const NETWORK_TO_UI_STATUS: Record<string, AdminReportStatus> = {
+  open: 'menunggu',
+  resolved: 'selesai',
+  dismissed: 'diabaikan'
+};
+
+export const ACTION_TITLES: Record<ModerationActionChoice, string> = {
+  abaikan: 'Abaikan laporan',
+  peringatkan: 'Peringatkan pemilik',
+  sembunyikan: 'Sembunyikan konten',
+  tangguhkan: 'Tangguhkan akun',
+  tandai_selesai: 'Tandai sudah ditangani'
+};
+
+export function normalizeTargetKind(raw: string): AdminTargetKind {
+  const t = (raw || '').toLowerCase().trim();
+  if (['product', 'produk', 'barang', 'showcase_product'].includes(t)) return 'product';
+  if (t === 'listing') return 'listing';
+  if (['profile', 'toko', 'pengguna'].includes(t)) return 'profile';
+  if (t === 'deal' || t === 'transaksi') return 'deal';
+  if (t === 'community' || t === 'komunitas') return 'community';
+  if (t === 'purchase_request' || t === 'permintaan_beli') return 'purchase_request';
+  if (t === 'group_buy') return 'group_buy';
+  return 'lainnya';
+}
+
+/** Tindakan yang masuk akal per jenis target laporan konten. */
+export function actionsForKind(kind: AdminTargetKind): ModerationActionChoice[] {
+  if (kind === 'product' || kind === 'listing') return ['abaikan', 'peringatkan', 'sembunyikan', 'tangguhkan'];
+  if (kind === 'profile') return ['abaikan', 'peringatkan', 'tangguhkan'];
+  return ['abaikan', 'tandai_selesai'];
+}
+
+interface ProfileInfo { id: string; name: string; status: string | null; slug: string | null }
+interface ProductInfo { id: string; title: string; owner_id: string | null; status: string | null }
+interface ListingInfo { id: string; title: string; owner_id: string | null; status: string | null }
+interface DealInfo { id: string; pemasok_id: string | null; pencari_id: string | null; listing_id: string | null; product_id: string | null; status: string | null }
+
+function str(v: unknown, fallback = ''): string {
+  return v === null || v === undefined ? fallback : String(v);
+}
+
+function uniq(values: Array<string | null | undefined>): string[] {
+  return Array.from(new Set(values.filter((v): v is string => !!v)));
+}
+
+function isUuid(v: string) {
+  return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
+}
 
 export function useAdminPanel() {
   const isLoading = ref(false);
   const isSubmitting = ref(false);
   const reports = ref<AdminReportRow[]>([]);
   const auditLogs = ref<AdminAuditRow[]>([]);
+  const networkError = ref('');
   const summary = ref<AdminPlatformSummary>({
-    pengguna: 0,
-    komunitasAktif: 0,
-    itemKatalog: 0,
-    tokoAktif: 0,
-    tindakan30Hari: 0
+    pengguna: null,
+    komunitasAktif: null,
+    itemKatalog: null,
+    tokoAktif: null,
+    tindakan30Hari: null
   });
+
+  async function fetchProfiles(ids: string[]): Promise<Map<string, ProfileInfo>> {
+    const map = new Map<string, ProfileInfo>();
+    const clean = ids.filter(isUuid);
+    if (!supabase || !clean.length) return map;
+    // Admin boleh membaca tabel profiles (RLS is_current_user_admin), jadi akun yang disanksi tetap terbaca namanya.
+    const { data } = await supabase
+      .from('profiles')
+      .select('id, nama_tampilan, nama_toko_profesi, slug_toko, status_akun')
+      .in('id', clean);
+    for (const p of (data || []) as Array<Record<string, unknown>>) {
+      const id = str(p.id);
+      map.set(id, {
+        id,
+        name: str(p.nama_toko_profesi) || str(p.nama_tampilan) || 'Pengguna',
+        status: p.status_akun ? str(p.status_akun) : null,
+        slug: p.slug_toko ? str(p.slug_toko) : null
+      });
+    }
+    // Cadangan bila tabel profiles tidak terbaca: view publik (hanya akun aktif).
+    const missing = clean.filter((id) => !map.has(id));
+    if (missing.length) {
+      const { data: pub } = await supabase
+        .from('public_profiles')
+        .select('id, nama_tampilan, nama_toko_profesi, slug_toko, status_akun')
+        .in('id', missing);
+      for (const p of (pub || []) as Array<Record<string, unknown>>) {
+        const id = str(p.id);
+        map.set(id, {
+          id,
+          name: str(p.nama_toko_profesi) || str(p.nama_tampilan) || 'Pengguna',
+          status: p.status_akun ? str(p.status_akun) : null,
+          slug: p.slug_toko ? str(p.slug_toko) : null
+        });
+      }
+    }
+    return map;
+  }
+
+  async function fetchProducts(ids: string[]): Promise<Map<string, ProductInfo>> {
+    const map = new Map<string, ProductInfo>();
+    const clean = ids.filter(isUuid);
+    if (!supabase || !clean.length) return map;
+    const { data } = await supabase
+      .from('showcase_products')
+      .select('id, judul_produk, owner_id, status')
+      .in('id', clean);
+    for (const p of (data || []) as Array<Record<string, unknown>>) {
+      map.set(str(p.id), { id: str(p.id), title: str(p.judul_produk, 'Barang'), owner_id: p.owner_id ? str(p.owner_id) : null, status: p.status ? str(p.status) : null });
+    }
+    return map;
+  }
+
+  async function fetchListings(ids: string[]): Promise<Map<string, ListingInfo>> {
+    const map = new Map<string, ListingInfo>();
+    const clean = ids.filter(isUuid);
+    if (!supabase || !clean.length) return map;
+    const { data } = await supabase.from('listings').select('id, judul, user_id, status').in('id', clean);
+    for (const l of (data || []) as Array<Record<string, unknown>>) {
+      map.set(str(l.id), { id: str(l.id), title: str(l.judul, 'Postingan'), owner_id: l.user_id ? str(l.user_id) : null, status: l.status ? str(l.status) : null });
+    }
+    return map;
+  }
+
+  async function fetchDeals(ids: string[]): Promise<Map<string, DealInfo>> {
+    const map = new Map<string, DealInfo>();
+    const clean = ids.filter(isUuid);
+    if (!supabase || !clean.length) return map;
+    const { data } = await supabase
+      .from('deals')
+      .select('id, pemasok_id, pencari_id, listing_id, product_id, status')
+      .in('id', clean);
+    for (const d of (data || []) as Array<Record<string, unknown>>) {
+      map.set(str(d.id), {
+        id: str(d.id),
+        pemasok_id: d.pemasok_id ? str(d.pemasok_id) : null,
+        pencari_id: d.pencari_id ? str(d.pencari_id) : null,
+        listing_id: d.listing_id ? str(d.listing_id) : null,
+        product_id: d.product_id ? str(d.product_id) : null,
+        status: d.status ? str(d.status) : null
+      });
+    }
+    return map;
+  }
+
+  async function countOrNull(query: PromiseLike<{ count: number | null; error: unknown }>): Promise<number | null> {
+    try {
+      const res = await query;
+      return res.error ? null : res.count ?? 0;
+    } catch {
+      return null;
+    }
+  }
+
+  async function loadSummary() {
+    if (!supabase) return;
+    const thirtyDaysAgo = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString();
+    const [pengguna, komunitasAktif, itemKatalog, tokoAktif, tindakan30Hari] = await Promise.all([
+      countOrNull(supabase.from('profiles').select('id', { count: 'exact', head: true }).neq('peran_sistem', 'admin')),
+      countOrNull(supabase.from('community_groups').select('id', { count: 'exact', head: true }).eq('is_hidden', false)),
+      countOrNull(supabase.from('showcase_products').select('id', { count: 'exact', head: true }).eq('status', 'aktif')),
+      countOrNull(supabase.from('public_profiles').select('id', { count: 'exact', head: true }).eq('has_store', true).neq('peran_sistem', 'admin')),
+      countOrNull(supabase.from('admin_actions').select('id', { count: 'exact', head: true }).gte('waktu', thirtyDaysAgo))
+    ]);
+    summary.value = { pengguna, komunitasAktif, itemKatalog, tokoAktif, tindakan30Hari };
+  }
 
   async function loadDashboardData() {
     if (!isSupabaseConfigured || !supabase) return;
     isLoading.value = true;
     try {
-      const thirtyDaysAgo = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString();
-
-      const [
-        usersRes,
-        commRes,
-        catalogRes,
-        storesRes,
-        actions30Res,
-        reportsRes,
-        auditRes
-      ] = await Promise.all([
-        supabase.from('profiles').select('id', { count: 'exact', head: true }),
-        supabase.from('community_groups').select('id', { count: 'exact', head: true }),
-        supabase.from('showcase_products').select('id', { count: 'exact', head: true }),
-        supabase.from('public_profiles').select('id', { count: 'exact', head: true }).eq('has_store', true),
-        supabase.from('admin_actions').select('id', { count: 'exact', head: true }).gte('waktu', thirtyDaysAgo),
-        supabase.from('reports').select('*').order('dibuat_pada', { ascending: false }).limit(100),
-        supabase.from('admin_actions').select('*').order('waktu', { ascending: false }).limit(100)
+      const [reportsRes, auditRes, networkRes] = await Promise.all([
+        supabase.from('reports').select('*').order('dibuat_pada', { ascending: false }).limit(REPORT_LIMIT),
+        supabase.from('admin_actions').select('*').order('waktu', { ascending: false }).limit(AUDIT_LIMIT),
+        loadNetworkAdmin().then(
+          (data) => ({ data, error: '' }),
+          (err: unknown) => ({ data: null, error: mapSafeErrorMessage(err, 'Laporan jejaring belum dapat dimuat.') })
+        ),
+        loadSummary()
       ]);
-
-      summary.value = {
-        pengguna: usersRes.count || 0,
-        komunitasAktif: commRes.count || 0,
-        itemKatalog: catalogRes.count || 0,
-        tokoAktif: storesRes.count || 0,
-        tindakan30Hari: actions30Res.count || 0
-      };
 
       if (reportsRes.error) {
         throw new Error(mapSafeErrorMessage(reportsRes.error, 'Gagal memuat antrean laporan.'));
@@ -88,59 +264,162 @@ export function useAdminPanel() {
       if (auditRes.error) {
         throw new Error(mapSafeErrorMessage(auditRes.error, 'Gagal memuat log audit admin.'));
       }
+      networkError.value = networkRes.error;
 
       const rawReports = (reportsRes.data || []) as Array<Record<string, unknown>>;
       const rawAudits = (auditRes.data || []) as Array<Record<string, unknown>>;
+      const networkReports = (networkRes.data?.reports || []) as NetworkReport[];
 
-      const userIds = Array.from(
-        new Set([
-          ...rawReports.map((r) => String(r.reporter_id || '')),
-          ...rawAudits.map((a) => String(a.admin_id || ''))
-        ].filter(Boolean))
-      );
+      // Kumpulkan id target per jenis, termasuk target yang muncul di Log Audit.
+      const productIds: string[] = [];
+      const listingIds: string[] = [];
+      const profileIds: string[] = [];
+      const dealIds: string[] = [];
+      const pushTarget = (kind: AdminTargetKind, id: string) => {
+        if (kind === 'product') productIds.push(id);
+        else if (kind === 'listing') listingIds.push(id);
+        else if (kind === 'profile') profileIds.push(id);
+        else if (kind === 'deal') dealIds.push(id);
+      };
+      rawReports.forEach((r) => pushTarget(normalizeTargetKind(str(r.target_type)), str(r.target_id)));
+      rawAudits.forEach((a) => pushTarget(normalizeTargetKind(str(a.target_type)), str(a.target_id)));
 
-      const profileMap = new Map<string, string>();
-      if (userIds.length > 0) {
-        const { data: profData } = await supabase
-          .from('public_profiles')
-          .select('id, nama_tampilan, nama_toko_profesi')
-          .in('id', userIds);
-        for (const p of (profData || []) as Array<{ id: string; nama_tampilan?: string; nama_toko_profesi?: string }>) {
-          profileMap.set(p.id, p.nama_tampilan || p.nama_toko_profesi || 'Pengguna');
+      const deals = await fetchDeals(uniq(dealIds));
+      deals.forEach((d) => {
+        if (d.product_id) productIds.push(d.product_id);
+        if (d.listing_id) listingIds.push(d.listing_id);
+      });
+      const [products, listings] = await Promise.all([fetchProducts(uniq(productIds)), fetchListings(uniq(listingIds))]);
+
+      const personIds = [
+        ...profileIds,
+        ...rawReports.map((r) => str(r.reporter_id)),
+        ...rawReports.map((r) => str(r.ditangani_oleh)),
+        ...rawAudits.map((a) => str(a.admin_id)),
+        ...networkReports.map((r) => str((r as unknown as Record<string, unknown>).reporter_id)),
+        ...Array.from(products.values()).map((p) => p.owner_id),
+        ...Array.from(listings.values()).map((l) => l.owner_id),
+        ...Array.from(deals.values()).flatMap((d) => [d.pemasok_id, d.pencari_id])
+      ];
+      const people = await fetchProfiles(uniq(personIds));
+      const personName = (id: string | null | undefined, fallback: string) => (id && people.get(id)?.name) || fallback;
+
+      const contentRows: AdminReportRow[] = rawReports.map((r) => {
+        const kind = normalizeTargetKind(str(r.target_type));
+        const targetId = str(r.target_id);
+        let title = '';
+        let ownerId: string | null = null;
+        let targetStatus: string | null = null;
+        if (kind === 'product') {
+          const p = products.get(targetId);
+          title = p?.title || 'Barang (sudah dihapus)';
+          ownerId = p?.owner_id || null;
+          targetStatus = p?.status || null;
+        } else if (kind === 'listing') {
+          const l = listings.get(targetId);
+          title = l?.title || 'Postingan (sudah dihapus)';
+          ownerId = l?.owner_id || null;
+          targetStatus = l?.status || null;
+        } else if (kind === 'profile') {
+          title = personName(targetId, 'Akun (sudah dihapus)');
+          ownerId = targetId || null;
+        } else if (kind === 'deal') {
+          const d = deals.get(targetId);
+          const itemTitle = d?.product_id ? products.get(d.product_id)?.title : d?.listing_id ? listings.get(d.listing_id)?.title : '';
+          title = `Transaksi ${itemTitle ? `"${itemTitle}"` : targetId.slice(0, 8).toUpperCase()}`;
+          ownerId = d?.pemasok_id || null;
+          targetStatus = d?.status || null;
+        } else {
+          title = str(r.target_type, 'Konten');
         }
-      }
-
-      reports.value = rawReports.map((r) => {
-        const rawStatus = String(r.status || 'menunggu').toLowerCase();
-        const status: AdminReportRow['status'] =
-          rawStatus === 'selesai' ? 'selesai' : rawStatus === 'ditinjau' ? 'ditinjau' : 'menunggu';
-        const reporterId = String(r.reporter_id || '');
+        const owner = ownerId ? people.get(ownerId) : undefined;
+        const reporterId = str(r.reporter_id);
+        const handlerId = str(r.ditangani_oleh);
         return {
-          id: String(r.id || ''),
+          id: str(r.id),
+          source: 'konten',
           reporter_id: reporterId,
-          reporter_name: profileMap.get(reporterId) || 'Pelapor',
-          target_type: String(r.target_type || 'barang'),
-          target_id: String(r.target_id || ''),
-          target_title: String(r.target_title || r.target_type || 'Konten'),
-          alasan: String(r.alasan || '-'),
-          keterangan: String(r.keterangan || r.alasan || ''),
-          foto_bukti: String(r.foto_bukti || ''),
-          status,
-          dibuat_pada: String(r.dibuat_pada || new Date().toISOString())
+          reporter_name: personName(reporterId, 'Pelapor (akun dihapus)'),
+          target_type: str(r.target_type),
+          target_kind: kind,
+          target_id: targetId,
+          target_title: title,
+          owner_id: ownerId,
+          owner_name: owner?.name || '',
+          owner_status: owner?.status || null,
+          owner_slug: owner?.slug || null,
+          target_status: targetStatus,
+          alasan: str(r.alasan, '-'),
+          keterangan: str(r.catatan),
+          foto_bukti: str(r.foto_bukti),
+          status: DB_TO_UI_STATUS[str(r.status)] || 'menunggu',
+          tindakan_admin: str(r.tindakan_admin),
+          ditangani_oleh_nama: handlerId ? personName(handlerId, 'Admin') : '',
+          ditangani_pada: r.ditangani_pada ? str(r.ditangani_pada) : null,
+          dibuat_pada: str(r.dibuat_pada, new Date().toISOString())
         };
       });
 
-      auditLogs.value = rawAudits.map((a) => {
-        const adminId = String(a.admin_id || '');
+      const networkRows: AdminReportRow[] = networkReports.map((r) => {
+        const raw = r as unknown as Record<string, unknown>;
+        const reporterId = str(raw.reporter_id);
         return {
-          id: String(a.id || ''),
+          id: r.id,
+          source: 'jejaring',
+          reporter_id: reporterId,
+          reporter_name: personName(reporterId, 'Pelapor'),
+          target_type: r.target_kind,
+          target_kind: r.target_kind,
+          target_id: r.target_id,
+          target_title: r.target_title || 'Konten jejaring',
+          owner_id: null,
+          owner_name: '',
+          owner_status: null,
+          owner_slug: null,
+          target_status: null,
+          alasan: r.reason,
+          keterangan: '',
+          foto_bukti: '',
+          status: NETWORK_TO_UI_STATUS[r.status] || 'menunggu',
+          tindakan_admin: r.action_note || '',
+          ditangani_oleh_nama: '',
+          ditangani_pada: str(raw.decided_at) || null,
+          dibuat_pada: r.created_at
+        };
+      });
+
+      reports.value = [...contentRows, ...networkRows].sort((a, b) => b.dibuat_pada.localeCompare(a.dibuat_pada));
+
+      // Nama target untuk Log Audit. Baris dari trigger memakai target_type 'report' dengan id laporan.
+      const reportTitles = new Map(reports.value.map((r) => [r.id, r.target_title]));
+      const communityTitles = new Map<string, string>();
+      if (networkRes.data) {
+        networkRes.data.communities.forEach((c) => communityTitles.set(c.id, c.name || c.title || 'Komunitas'));
+        networkRes.data.requests.forEach((c) => communityTitles.set(c.id, c.title || c.name || 'Permintaan beli'));
+        networkRes.data.orders.forEach((c) => communityTitles.set(c.id, c.title || c.name || 'Pesanan bersama'));
+      }
+      const auditTargetName = (type: string, id: string) => {
+        const kind = normalizeTargetKind(type);
+        if (type === 'report') return reportTitles.get(id) ? `Laporan: ${reportTitles.get(id)}` : 'Laporan';
+        if (kind === 'product') return products.get(id)?.title || 'Barang';
+        if (kind === 'listing') return listings.get(id)?.title || 'Postingan';
+        if (kind === 'profile') return personName(id, 'Akun');
+        if (kind === 'deal') return `Transaksi ${id.slice(0, 8).toUpperCase()}`;
+        return communityTitles.get(id) || reportTitles.get(id) || id.slice(0, 8);
+      };
+
+      auditLogs.value = rawAudits.map((a) => {
+        const adminId = str(a.admin_id);
+        return {
+          id: str(a.id),
           admin_id: adminId,
-          admin_nama: String(a.admin_nama || profileMap.get(adminId) || 'Admin'),
-          aksi: String(a.aksi || ''),
-          target_type: String(a.target_type || ''),
-          target_id: String(a.target_id || ''),
-          alasan: String(a.alasan || ''),
-          waktu: String(a.waktu || new Date().toISOString())
+          admin_nama: personName(adminId, 'Admin'),
+          aksi: str(a.aksi),
+          target_type: str(a.target_type),
+          target_id: str(a.target_id),
+          target_nama: auditTargetName(str(a.target_type), str(a.target_id)),
+          alasan: str(a.alasan),
+          waktu: str(a.waktu, new Date().toISOString())
         };
       });
     } finally {
@@ -167,31 +446,73 @@ export function useAdminPanel() {
     return data.signedUrl;
   }
 
-  async function resolveTargetOwnerId(report: AdminReportRow): Promise<string | null> {
-    if (!supabase) return null;
-    const tType = report.target_type.toLowerCase();
-    if (tType === 'toko' || tType === 'profile') {
-      return report.target_id || null;
+  /** Tandai laporan konten sedang ditinjau saat admin membukanya (tidak menulis Log Audit). */
+  async function markReportInReview(report: AdminReportRow) {
+    if (!supabase || report.source !== 'konten' || report.status !== 'menunggu') return;
+    const { error } = await supabase
+      .from('reports')
+      .update({ status: 'dalam_tinjauan' })
+      .eq('id', report.id)
+      .eq('status', 'terbuka');
+    if (!error) {
+      const row = reports.value.find((r) => r.id === report.id);
+      if (row) row.status = 'ditinjau';
     }
-    if (tType === 'barang' || tType === 'produk' || tType === 'showcase_product') {
-      const { data } = await supabase
-        .from('showcase_products')
-        .select('owner_id')
-        .eq('id', report.target_id)
-        .maybeSingle();
-      return (data as { owner_id?: string } | null)?.owner_id || null;
-    }
-    if (tType === 'listing') {
-      const { data } = await supabase
-        .from('listings')
-        .select('user_id')
-        .eq('id', report.target_id)
-        .maybeSingle();
-      return (data as { user_id?: string } | null)?.user_id || null;
-    }
-    return null;
   }
 
+  async function sanctionOwner(report: AdminReportRow, status: 'peringatan' | 'ditangguhkan' | 'aktif', notes: string) {
+    if (!supabase) return;
+    if (!report.owner_id) {
+      throw new Error('Pemilik konten tidak ditemukan, jadi sanksi tidak bisa diterapkan.');
+    }
+    const { error } = await supabase.rpc('admin_set_account_sanction', {
+      p_profile_id: report.owner_id,
+      p_status: status,
+      p_reason: notes
+    });
+    if (error) throw new Error(mapSafeErrorMessage(error, 'Gagal mengubah status akun pemilik.'));
+  }
+
+  async function setContentVisibility(report: AdminReportRow, visible: boolean, notes: string, adminId: string) {
+    if (!supabase) return;
+    if (report.target_kind === 'product') {
+      const { data, error } = await supabase.rpc('admin_update_showcase_product_status', {
+        p_product_id: report.target_id,
+        p_status: visible ? 'aktif' : 'disembunyikan'
+      });
+      if (error) throw new Error(mapSafeErrorMessage(error, 'Gagal mengubah status barang.'));
+      if (data === false) throw new Error('Barang tidak ditemukan atau sudah dihapus.');
+      return;
+    }
+    if (report.target_kind === 'listing') {
+      const { data, error } = await supabase
+        .from('listings')
+        .update({ status: visible ? 'aktif' : 'disembunyikan' })
+        .eq('id', report.target_id)
+        .select('id');
+      if (error) throw new Error(mapSafeErrorMessage(error, 'Gagal mengubah status postingan.'));
+      if (!data || !data.length) throw new Error('Postingan tidak ditemukan atau sudah dihapus.');
+      // Listing tidak punya RPC yang mencatat audit, jadi pemulihan dicatat di sini.
+      if (visible) {
+        await supabase.from('admin_actions').insert({
+          admin_id: adminId,
+          aksi: 'pulihkan_listing',
+          target_type: 'listing',
+          target_id: report.target_id,
+          alasan: notes
+        });
+      }
+      return;
+    }
+    throw new Error('Konten jenis ini tidak bisa disembunyikan dari panel laporan.');
+  }
+
+  /**
+   * Memutus laporan konten. Log Audit ditulis oleh database:
+   * - trigger trg_report_admin_action mencatat putusan saat status jadi selesai/diabaikan;
+   * - RPC sanksi dan RPC status barang mencatat tindakannya sendiri.
+   * Jadi aplikasi tidak lagi menyisipkan baris admin_actions untuk putusan.
+   */
   async function applyReportDecision(payload: {
     adminId: string;
     report: AdminReportRow;
@@ -201,92 +522,63 @@ export function useAdminPanel() {
     if (!isSupabaseConfigured || !supabase) {
       throw new Error('Layanan moderasi belum tersedia.');
     }
+    const { report, action } = payload;
     const cleanNotes = payload.notes.trim();
     if (!cleanNotes) {
       throw new Error('Catatan internal wajib diisi.');
     }
+    if (report.source !== 'konten') {
+      throw new Error('Laporan jejaring diputus dari bagian Jejaring.');
+    }
+    if (!actionsForKind(report.target_kind).includes(action)) {
+      throw new Error('Tindakan ini tidak berlaku untuk jenis laporan tersebut.');
+    }
 
     isSubmitting.value = true;
     try {
-      const actionMap: Record<ModerationActionChoice, string> = {
-        abaikan: 'putusan_laporan_abaikan',
-        peringatkan: 'putusan_laporan_peringatkan',
-        sembunyikan: 'putusan_laporan_sembunyikan_konten',
-        tangguhkan: 'putusan_laporan_tangguhkan_akun'
-      };
-
-      const targetType = payload.report.target_type.toLowerCase();
-
-      if (payload.action === 'sembunyikan') {
-        if (targetType === 'barang' || targetType === 'produk' || targetType === 'showcase_product') {
-          const { error: hideErr } = await supabase.rpc('admin_update_showcase_product_status', {
-            p_product_id: payload.report.target_id,
-            p_status: 'disembunyikan'
-          });
-          if (hideErr) {
-            throw new Error(mapSafeErrorMessage(hideErr, 'Gagal menyembunyikan produk etalase.'));
-          }
-        } else if (targetType === 'listing') {
-          const { error: listErr } = await supabase
-            .from('listings')
-            .update({ status: 'disembunyikan' })
-            .eq('id', payload.report.target_id);
-          if (listErr) {
-            throw new Error(mapSafeErrorMessage(listErr, 'Gagal menyembunyikan listing.'));
-          }
-        } else if (targetType === 'komunitas' || targetType === 'community_group') {
-          const { error: cgErr } = await supabase.rpc('admin_moderate_community_group', {
-            p_group_id: payload.report.target_id,
-            p_hide: true,
-            p_reason: cleanNotes
-          });
-          if (cgErr) {
-            throw new Error(mapSafeErrorMessage(cgErr, 'Gagal menyembunyikan komunitas.'));
-          }
-        } else if (targetType === 'permintaan_beli' || targetType === 'purchase_request') {
-          const { error: prErr } = await supabase
-            .from('purchase_requests')
-            .update({ status: 'closed' })
-            .eq('id', payload.report.target_id);
-          if (prErr) {
-            throw new Error(mapSafeErrorMessage(prErr, 'Gagal menutup permintaan beli.'));
-          }
-        }
-      } else if (payload.action === 'tangguhkan' || payload.action === 'peringatkan') {
-        const ownerId = await resolveTargetOwnerId(payload.report);
-        if (ownerId) {
-          const { error: sancErr } = await supabase.rpc('admin_set_account_sanction', {
-            p_profile_id: ownerId,
-            p_status: payload.action === 'tangguhkan' ? 'ditangguhkan' : 'peringatan',
-            p_reason: cleanNotes
-          });
-          if (sancErr) {
-            throw new Error(mapSafeErrorMessage(sancErr, 'Gagal menerapkan sanksi akun.'));
-          }
-        }
+      if (action === 'sembunyikan') {
+        await setContentVisibility(report, false, cleanNotes, payload.adminId);
+      } else if (action === 'peringatkan') {
+        await sanctionOwner(report, 'peringatan', cleanNotes);
+      } else if (action === 'tangguhkan') {
+        await sanctionOwner(report, 'ditangguhkan', cleanNotes);
       }
 
       const { error: repErr } = await supabase
         .from('reports')
-        .update({ status: 'selesai' })
-        .eq('id', payload.report.id);
-
+        .update({
+          status: action === 'abaikan' ? 'diabaikan' : 'selesai',
+          tindakan_admin: `${ACTION_TITLES[action]}: ${cleanNotes}`,
+          ditangani_oleh: payload.adminId,
+          ditangani_pada: new Date().toISOString()
+        })
+        .eq('id', report.id);
       if (repErr) {
         throw new Error(mapSafeErrorMessage(repErr, 'Gagal memperbarui status laporan.'));
       }
 
-      const { error: auditErr } = await supabase.from('admin_actions').insert({
-        admin_id: payload.adminId,
-        aksi: actionMap[payload.action],
-        target_type: payload.report.target_type,
-        target_id: payload.report.target_id,
-        alasan: cleanNotes
-      });
+      await loadDashboardData();
+    } finally {
+      isSubmitting.value = false;
+    }
+  }
 
-      if (auditErr) {
-        throw new Error(mapSafeErrorMessage(auditErr, 'Gagal mencatat log audit admin.'));
+  /** Membatalkan tindakan: tampilkan lagi konten atau pulihkan akun pemilik ke status aktif. */
+  async function restoreTarget(payload: { adminId: string; report: AdminReportRow; what: 'konten' | 'akun'; notes: string }) {
+    if (!isSupabaseConfigured || !supabase) {
+      throw new Error('Layanan moderasi belum tersedia.');
+    }
+    const cleanNotes = payload.notes.trim();
+    if (cleanNotes.length < 5) {
+      throw new Error('Tulis alasan pemulihan minimal 5 karakter.');
+    }
+    isSubmitting.value = true;
+    try {
+      if (payload.what === 'konten') {
+        await setContentVisibility(payload.report, true, cleanNotes, payload.adminId);
+      } else {
+        await sanctionOwner(payload.report, 'aktif', cleanNotes);
       }
-
       await loadDashboardData();
     } finally {
       isSubmitting.value = false;
@@ -299,8 +591,11 @@ export function useAdminPanel() {
     reports,
     auditLogs,
     summary,
+    networkError,
     loadDashboardData,
     getSignedEvidenceUrl,
-    applyReportDecision
+    markReportInReview,
+    applyReportDecision,
+    restoreTarget
   };
 }
