@@ -1,8 +1,16 @@
+import type { IncomingMessage, ServerResponse } from 'node:http';
 import { createClient } from '@supabase/supabase-js';
+import nodemailer from 'nodemailer';
 
-export const config = {
-  runtime: 'edge'
-};
+interface VercelRequest extends IncomingMessage {
+  body?: unknown;
+  query?: Record<string, string | string[]>;
+}
+
+interface VercelResponse extends ServerResponse {
+  status(code: number): VercelResponse;
+  json(body: Record<string, unknown>): VercelResponse;
+}
 
 function constantTimeEqual(a: string, b: string): boolean {
   if (a.length !== b.length) return false;
@@ -22,11 +30,13 @@ function escapeHtml(value: string): string {
     .replace(/'/g, '&#39;');
 }
 
-function json(body: Record<string, unknown>, status = 200): Response {
-  return new Response(JSON.stringify(body), {
-    status,
-    headers: { 'content-type': 'application/json; charset=utf-8' }
-  });
+function sendJson(res: VercelResponse, statusCode: number, body: Record<string, unknown>) {
+  if (typeof res.status === 'function' && typeof res.json === 'function') {
+    return res.status(statusCode).json(body);
+  }
+  res.statusCode = statusCode;
+  res.setHeader('Content-Type', 'application/json; charset=utf-8');
+  res.end(JSON.stringify(body));
 }
 
 const RELEVANT_TYPES = new Set([
@@ -45,32 +55,43 @@ const RELEVANT_TYPES = new Set([
   'pengikut_baru'
 ]);
 
-export default async function handler(req: Request): Promise<Response> {
+export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (req.method !== 'POST') {
-    return json({ error: 'Method not allowed' }, 405);
+    return sendJson(res, 405, { error: 'Method not allowed' });
   }
 
   const expectedSecret = process.env.NOTIFICATION_WEBHOOK_SECRET || '';
-  const providedSecret = req.headers.get('x-webhook-secret') || '';
+  const rawHeader = req.headers['x-webhook-secret'];
+  const providedSecret = Array.isArray(rawHeader) ? (rawHeader[0] || '') : (rawHeader || '');
+
   if (!expectedSecret || !providedSecret || !constantTimeEqual(providedSecret, expectedSecret)) {
-    return json({ error: 'Unauthorized' }, 401);
+    return sendJson(res, 401, { error: 'Unauthorized' });
   }
 
   const supabaseUrl = process.env.SUPABASE_URL || '';
   const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY || '';
-  const resendApiKey = process.env.RESEND_API_KEY || '';
-  const emailFrom = process.env.EMAIL_FROM || 'TemuUsaha <no-reply@temuusaha.id>';
+  const smtpHost = process.env.SMTP_HOST || 'smtp.gmail.com';
+  const smtpPort = Number(process.env.SMTP_PORT || 465);
+  const smtpUser = process.env.SMTP_USER || '';
+  const smtpPass = (process.env.SMTP_PASS || '').replace(/\s+/g, '');
+  const emailFrom = process.env.EMAIL_FROM || (smtpUser ? `TemuUsaha <${smtpUser}>` : '');
   const appUrl = (process.env.APP_URL || 'https://temuusaha-eta.vercel.app').replace(/\/$/, '');
 
-  if (!supabaseUrl || !serviceRoleKey || !resendApiKey) {
-    return json({ skipped: true, reason: 'missing_server_config' }, 200);
+  if (!supabaseUrl || !serviceRoleKey || !smtpUser || !smtpPass) {
+    return sendJson(res, 200, { skipped: true, reason: 'missing_server_config' });
   }
 
   let payload: Record<string, unknown>;
   try {
-    payload = (await req.json()) as Record<string, unknown>;
+    if (typeof req.body === 'string') {
+      payload = JSON.parse(req.body) as Record<string, unknown>;
+    } else if (req.body && typeof req.body === 'object') {
+      payload = req.body as Record<string, unknown>;
+    } else {
+      return sendJson(res, 400, { error: 'Invalid JSON payload' });
+    }
   } catch {
-    return json({ error: 'Invalid JSON payload' }, 400);
+    return sendJson(res, 400, { error: 'Invalid JSON payload' });
   }
 
   const record = (payload.record && typeof payload.record === 'object' ? payload.record : payload) as Record<string, unknown>;
@@ -83,11 +104,11 @@ export default async function handler(req: Request): Promise<Response> {
   const bodyText = rawBody.trim() ? rawBody.trim() : 'Ada pembaruan baru untuk akun TemuUsaha kamu.';
 
   if (!userId) {
-    return json({ skipped: true, reason: 'missing_user_id' }, 200);
+    return sendJson(res, 200, { skipped: true, reason: 'missing_user_id' });
   }
 
   if (notifType && !RELEVANT_TYPES.has(notifType) && !notifType.includes('chat') && !notifType.includes('community') && !notifType.includes('order')) {
-    return json({ skipped: true, reason: 'irrelevant_type' }, 200);
+    return sendJson(res, 200, { skipped: true, reason: 'irrelevant_type' });
   }
 
   try {
@@ -102,13 +123,13 @@ export default async function handler(req: Request): Promise<Response> {
       .maybeSingle();
 
     if (!profile || profile.email_notifications_enabled !== true) {
-      return json({ skipped: true, reason: 'preference_disabled' }, 200);
+      return sendJson(res, 200, { skipped: true, reason: 'preference_disabled' });
     }
 
     const { data: authData, error: authErr } = await adminClient.auth.admin.getUserById(userId);
     const recipientEmail = authData?.user?.email || '';
     if (authErr || !recipientEmail) {
-      return json({ skipped: true, reason: 'email_unavailable' }, 200);
+      return sendJson(res, 200, { skipped: true, reason: 'email_unavailable' });
     }
 
     const safeTitle = escapeHtml(title);
@@ -129,27 +150,26 @@ export default async function handler(req: Request): Promise<Response> {
 
     const text = `${title}\n\n${bodyText}\n\nBuka TemuUsaha: ${appUrl}`;
 
-    const resendResp = await fetch('https://api.resend.com/emails', {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${resendApiKey}`,
-        'Content-Type': 'application/json'
-      },
-      body: JSON.stringify({
-        from: emailFrom,
-        to: [recipientEmail],
-        subject: title,
-        html,
-        text
-      })
+    const transporter = nodemailer.createTransport({
+      host: smtpHost,
+      port: smtpPort,
+      secure: smtpPort === 465,
+      auth: {
+        user: smtpUser,
+        pass: smtpPass
+      }
     });
 
-    if (!resendResp.ok) {
-      return json({ sent: false, reason: 'email_provider_error' }, 502);
-    }
+    await transporter.sendMail({
+      from: emailFrom,
+      to: recipientEmail,
+      subject: title,
+      text,
+      html
+    });
 
-    return json({ sent: true }, 200);
+    return sendJson(res, 200, { sent: true });
   } catch {
-    return json({ sent: false, reason: 'internal_error' }, 500);
+    return sendJson(res, 500, { sent: false, reason: 'internal_error' });
   }
 }
