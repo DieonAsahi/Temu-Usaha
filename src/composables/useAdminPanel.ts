@@ -9,11 +9,26 @@ import { loadNetworkAdmin, type NetworkKind, type NetworkReport } from './useP1F
  * - reports.target_type: listing | profile | deal | product
  * - isi laporan ada di kolom `catatan`
  * - network_reports (komunitas, permintaan beli, pesanan bersama) dibaca lewat RPC admin_network_overview
+ * - aduan transaksi tidak membuat baris reports: tersimpan di deals (status dalam_aduan, aduan_teks, aduan_oleh)
  */
 
 export type AdminReportStatus = 'menunggu' | 'ditinjau' | 'selesai' | 'diabaikan';
 export type AdminTargetKind = 'product' | 'listing' | 'profile' | 'deal' | NetworkKind | 'lainnya';
-export type AdminReportSource = 'konten' | 'jejaring';
+export type AdminReportSource = 'konten' | 'jejaring' | 'aduan';
+
+/** Rincian transaksi untuk baris aduan (source 'aduan'). */
+export interface AdminDealDetail {
+  pencari_id: string;
+  pencari_name: string;
+  pemasok_id: string;
+  pemasok_name: string;
+  /** 'pembeli' atau 'pemasok', pihak yang mengajukan aduan. */
+  pengadu: 'pembeli' | 'pemasok' | 'lainnya';
+  jumlah_diminta: number;
+  deal_status: string;
+  catatan_admin: string;
+  dibuat_pada: string;
+}
 
 export interface AdminReportRow {
   id: string;
@@ -42,6 +57,7 @@ export interface AdminReportRow {
   ditangani_oleh_nama: string;
   ditangani_pada: string | null;
   dibuat_pada: string;
+  deal?: AdminDealDetail;
 }
 
 export interface AdminAuditRow {
@@ -66,10 +82,12 @@ export interface AdminPlatformSummary {
   tindakan30Hari: number | null;
 }
 
-export type ModerationActionChoice = 'abaikan' | 'peringatkan' | 'sembunyikan' | 'tangguhkan' | 'tandai_selesai';
+export type ModerationActionChoice = 'abaikan' | 'peringatkan' | 'sembunyikan' | 'tangguhkan' | 'blokir' | 'tandai_selesai';
+export type DisputeOutcome = 'selesai' | 'batal';
 
 const REPORT_LIMIT = 500;
 const AUDIT_LIMIT = 500;
+const DISPUTE_LIMIT = 200;
 
 const DB_TO_UI_STATUS: Record<string, AdminReportStatus> = {
   terbuka: 'menunggu',
@@ -89,7 +107,13 @@ export const ACTION_TITLES: Record<ModerationActionChoice, string> = {
   peringatkan: 'Peringatkan penjual',
   sembunyikan: 'Sembunyikan konten',
   tangguhkan: 'Tangguhkan akun',
+  blokir: 'Blokir permanen',
   tandai_selesai: 'Tandai sudah ditangani'
+};
+
+export const DISPUTE_TITLES: Record<DisputeOutcome, string> = {
+  selesai: 'Selesaikan transaksi',
+  batal: 'Batalkan transaksi'
 };
 
 export function normalizeTargetKind(raw: string): AdminTargetKind {
@@ -107,7 +131,7 @@ export function normalizeTargetKind(raw: string): AdminTargetKind {
 /** Tindakan yang masuk akal per jenis target laporan konten. */
 export function actionsForKind(kind: AdminTargetKind): ModerationActionChoice[] {
   if (kind === 'product' || kind === 'listing') return ['abaikan', 'peringatkan', 'sembunyikan', 'tangguhkan'];
-  if (kind === 'profile') return ['abaikan', 'peringatkan', 'tangguhkan'];
+  if (kind === 'profile') return ['abaikan', 'peringatkan', 'tangguhkan', 'blokir'];
   return ['abaikan', 'tandai_selesai'];
 }
 
@@ -142,6 +166,7 @@ export function useAdminPanel() {
   const reports = ref<AdminReportRow[]>([]);
   const auditLogs = ref<AdminAuditRow[]>([]);
   const networkError = ref('');
+  const disputeError = ref('');
   const summary = ref<AdminPlatformSummary>({
     pengguna: null,
     komunitasAktif: null,
@@ -262,13 +287,20 @@ export function useAdminPanel() {
     if (!isSupabaseConfigured || !supabase) return;
     isLoading.value = true;
     try {
-      const [reportsRes, auditRes, networkRes] = await Promise.all([
+      const [reportsRes, auditRes, networkRes, disputesRes] = await Promise.all([
         supabase.from('reports').select('*').order('dibuat_pada', { ascending: false }).limit(REPORT_LIMIT),
         supabase.from('admin_actions').select('*').order('waktu', { ascending: false }).limit(AUDIT_LIMIT),
         loadNetworkAdmin().then(
           (data) => ({ data, error: '' }),
           (err: unknown) => ({ data: null, error: mapSafeErrorMessage(err, 'Laporan jejaring belum dapat dimuat.') })
         ),
+        // Aduan transaksi: semua deal yang pernah diadukan (yang masih berjalan dan yang sudah diputus).
+        supabase
+          .from('deals')
+          .select('id, listing_id, product_id, pencari_id, pemasok_id, jumlah_diminta, status, aduan_teks, aduan_oleh, aduan_pada, catatan_admin, dibuat_pada, selesai_pada')
+          .not('aduan_teks', 'is', null)
+          .order('aduan_pada', { ascending: false })
+          .limit(DISPUTE_LIMIT),
         loadSummary()
       ]);
 
@@ -279,6 +311,8 @@ export function useAdminPanel() {
         throw new Error(mapSafeErrorMessage(auditRes.error, 'Gagal memuat log audit admin.'));
       }
       networkError.value = networkRes.error;
+      disputeError.value = disputesRes.error ? mapSafeErrorMessage(disputesRes.error, 'Aduan transaksi belum dapat dimuat.') : '';
+      const rawDisputes = (disputesRes.error ? [] : disputesRes.data || []) as Array<Record<string, unknown>>;
 
       const rawReports = (reportsRes.data || []) as Array<Record<string, unknown>>;
       const rawAudits = (auditRes.data || []) as Array<Record<string, unknown>>;
@@ -299,6 +333,16 @@ export function useAdminPanel() {
       rawAudits.forEach((a) => pushTarget(normalizeTargetKind(str(a.target_type)), str(a.target_id)));
 
       const deals = await fetchDeals(uniq(dealIds));
+      rawDisputes.forEach((d) => {
+        deals.set(str(d.id), {
+          id: str(d.id),
+          pemasok_id: d.pemasok_id ? str(d.pemasok_id) : null,
+          pencari_id: d.pencari_id ? str(d.pencari_id) : null,
+          listing_id: d.listing_id ? str(d.listing_id) : null,
+          product_id: d.product_id ? str(d.product_id) : null,
+          status: d.status ? str(d.status) : null
+        });
+      });
       deals.forEach((d) => {
         if (d.product_id) productIds.push(d.product_id);
         if (d.listing_id) listingIds.push(d.listing_id);
@@ -313,11 +357,18 @@ export function useAdminPanel() {
         ...networkReports.map((r) => str((r as unknown as Record<string, unknown>).reporter_id)),
         ...Array.from(products.values()).map((p) => p.owner_id),
         ...Array.from(listings.values()).map((l) => l.owner_id),
-        ...Array.from(deals.values()).flatMap((d) => [d.pemasok_id, d.pencari_id])
+        ...Array.from(deals.values()).flatMap((d) => [d.pemasok_id, d.pencari_id]),
+        ...rawDisputes.map((d) => str(d.aduan_oleh))
       ];
       const people = await fetchProfiles(uniq(personIds));
       const personName = (id: string | null | undefined, fallback: string) => (id && people.get(id)?.name) || fallback;
       const personFull = (id: string | null | undefined, fallback: string) => (id && people.get(id)?.label) || fallback;
+
+      const dealTitle = (dealId: string) => {
+        const d = deals.get(dealId);
+        const itemTitle = d?.product_id ? products.get(d.product_id)?.title : d?.listing_id ? listings.get(d.listing_id)?.title : '';
+        return `Transaksi ${itemTitle ? `"${itemTitle}"` : dealId.slice(0, 8).toUpperCase()}`;
+      };
 
       const contentRows: AdminReportRow[] = rawReports.map((r) => {
         const kind = normalizeTargetKind(str(r.target_type));
@@ -340,8 +391,7 @@ export function useAdminPanel() {
           ownerId = targetId || null;
         } else if (kind === 'deal') {
           const d = deals.get(targetId);
-          const itemTitle = d?.product_id ? products.get(d.product_id)?.title : d?.listing_id ? listings.get(d.listing_id)?.title : '';
-          title = `Transaksi ${itemTitle ? `"${itemTitle}"` : targetId.slice(0, 8).toUpperCase()}`;
+          title = dealTitle(targetId);
           ownerId = d?.pemasok_id || null;
           targetStatus = d?.status || null;
         } else {
@@ -405,7 +455,54 @@ export function useAdminPanel() {
         };
       });
 
-      reports.value = [...contentRows, ...networkRows].sort((a, b) => b.dibuat_pada.localeCompare(a.dibuat_pada));
+      const disputeRows: AdminReportRow[] = rawDisputes.map((d) => {
+        const id = str(d.id);
+        const pencariId = str(d.pencari_id);
+        const pemasokId = str(d.pemasok_id);
+        const pengaduId = str(d.aduan_oleh);
+        const dealStatus = str(d.status);
+        const open = dealStatus === 'dalam_aduan';
+        const owner = people.get(pemasokId);
+        const catatan = str(d.catatan_admin).trim();
+        const adminNote = catatan.match(/\[Admin\][^\[]*/g)?.pop()?.replace('[Admin]', '').trim() || '';
+        return {
+          id,
+          source: 'aduan',
+          reporter_id: pengaduId,
+          reporter_name: personFull(pengaduId, 'Pengadu'),
+          target_type: 'deal',
+          target_kind: 'deal',
+          target_id: id,
+          target_title: dealTitle(id),
+          owner_id: pemasokId || null,
+          owner_name: owner?.name || '',
+          owner_status: owner?.status || null,
+          owner_slug: owner?.slug || null,
+          target_status: dealStatus || null,
+          alasan: 'Aduan transaksi',
+          keterangan: str(d.aduan_teks),
+          foto_bukti: '',
+          foto_bukti_list: [],
+          status: open ? 'menunggu' : 'selesai',
+          tindakan_admin: open ? '' : adminNote || (dealStatus === 'batal' ? 'Transaksi dibatalkan.' : 'Transaksi selesai.'),
+          ditangani_oleh_nama: '',
+          ditangani_pada: open ? null : str(d.selesai_pada) || null,
+          dibuat_pada: str(d.aduan_pada) || str(d.dibuat_pada, new Date().toISOString()),
+          deal: {
+            pencari_id: pencariId,
+            pencari_name: personFull(pencariId, 'Pembeli'),
+            pemasok_id: pemasokId,
+            pemasok_name: personFull(pemasokId, 'Pemasok'),
+            pengadu: pengaduId === pencariId ? 'pembeli' : pengaduId === pemasokId ? 'pemasok' : 'lainnya',
+            jumlah_diminta: Number(d.jumlah_diminta) || 0,
+            deal_status: dealStatus,
+            catatan_admin: catatan,
+            dibuat_pada: str(d.dibuat_pada)
+          }
+        };
+      });
+
+      reports.value = [...contentRows, ...networkRows, ...disputeRows].sort((a, b) => b.dibuat_pada.localeCompare(a.dibuat_pada));
 
       // Nama target untuk Log Audit. Baris dari trigger memakai target_type 'report' dengan id laporan.
       const reportTitles = new Map(reports.value.map((r) => [r.id, r.target_title]));
@@ -422,7 +519,7 @@ export function useAdminPanel() {
         if (kind === 'product') return products.get(id)?.title || 'Barang';
         if (kind === 'listing') return listings.get(id)?.title || 'Postingan';
         if (kind === 'profile') return personName(id, 'Akun');
-        if (kind === 'deal') return `Transaksi ${id.slice(0, 8).toUpperCase()}`;
+        if (kind === 'deal') return deals.has(id) ? dealTitle(id) : `Transaksi ${id.slice(0, 8).toUpperCase()}`;
         return communityTitles.get(id) || reportTitles.get(id) || id.slice(0, 8);
       };
 
@@ -490,7 +587,7 @@ export function useAdminPanel() {
     }
   }
 
-  async function sanctionOwner(report: AdminReportRow, status: 'peringatan' | 'ditangguhkan' | 'aktif', notes: string) {
+  async function sanctionOwner(report: AdminReportRow, status: 'peringatan' | 'ditangguhkan' | 'diblokir' | 'aktif', notes: string) {
     if (!supabase) return;
     if (!report.owner_id) {
       throw new Error('Pemilik konten tidak ditemukan, jadi sanksi tidak bisa diterapkan.');
@@ -558,7 +655,7 @@ export function useAdminPanel() {
       throw new Error('Catatan internal wajib diisi.');
     }
     if (report.source !== 'konten') {
-      throw new Error('Laporan jejaring diputus dari bagian Jejaring.');
+      throw new Error(report.source === 'aduan' ? 'Aduan transaksi diputus dari bagian Aduan transaksi.' : 'Laporan jejaring diputus dari bagian Jejaring.');
     }
     if (!actionsForKind(report.target_kind).includes(action)) {
       throw new Error('Tindakan ini tidak berlaku untuk jenis laporan tersebut.');
@@ -572,6 +669,8 @@ export function useAdminPanel() {
         await sanctionOwner(report, 'peringatan', cleanNotes);
       } else if (action === 'tangguhkan') {
         await sanctionOwner(report, 'ditangguhkan', cleanNotes);
+      } else if (action === 'blokir') {
+        await sanctionOwner(report, 'diblokir', cleanNotes);
       }
 
       const { error: repErr } = await supabase
@@ -604,12 +703,110 @@ export function useAdminPanel() {
     }
     isSubmitting.value = true;
     try {
+      let restoredPosts = 0;
+      let skippedPosts = 0;
       if (payload.what === 'konten') {
         await setContentVisibility(payload.report, true, cleanNotes, payload.adminId);
       } else {
+        const previous = payload.report.owner_status;
         await sanctionOwner(payload.report, 'aktif', cleanNotes);
+        // Penangguhan/pemblokiran ikut menyembunyikan semua postingan (listings) pemilik. Tampilkan lagi.
+        if (previous === 'ditangguhkan' || previous === 'diblokir') {
+          ({ restored: restoredPosts, skipped: skippedPosts } = await restoreOwnerListings(payload.report.owner_id || '', cleanNotes, payload.adminId));
+        }
       }
       await loadDashboardData();
+      return { restoredPosts, skippedPosts };
+    } finally {
+      isSubmitting.value = false;
+    }
+  }
+
+  /**
+   * Menampilkan lagi postingan pemilik yang tersembunyi karena penangguhan.
+   * Postingan yang disembunyikan admin satu per satu (lewat laporan) tetap tersembunyi.
+   * Database membatasi 10 postingan aktif per akun, jadi sisanya dilewati.
+   */
+  async function restoreOwnerListings(ownerId: string, notes: string, adminId: string) {
+    if (!supabase || !ownerId) return { restored: 0, skipped: 0 };
+    const { data, error } = await supabase
+      .from('listings')
+      .select('id')
+      .eq('user_id', ownerId)
+      .eq('status', 'disembunyikan')
+      .order('dibuat_pada', { ascending: false })
+      .limit(50);
+    if (error || !data?.length) return { restored: 0, skipped: 0 };
+    const hiddenOnPurpose = new Set<string>([
+      ...auditLogs.value.filter((a) => a.aksi === 'sembunyikan_listing').map((a) => a.target_id),
+      ...reports.value
+        .filter((r) => r.target_kind === 'listing' && r.status === 'selesai' && r.tindakan_admin.startsWith(`${ACTION_TITLES.sembunyikan}:`))
+        .map((r) => r.target_id)
+    ]);
+    let restored = 0;
+    let skipped = 0;
+    for (const row of data as Array<{ id: string }>) {
+      if (hiddenOnPurpose.has(row.id)) continue;
+      const { error: upErr } = await supabase.from('listings').update({ status: 'aktif' }).eq('id', row.id).eq('status', 'disembunyikan');
+      if (upErr) skipped += 1;
+      else restored += 1;
+    }
+    if (restored > 0) {
+      await supabase.from('admin_actions').insert({
+        admin_id: adminId,
+        aksi: 'pulihkan_postingan_akun',
+        target_type: 'profile',
+        target_id: ownerId,
+        alasan: `${restored} postingan ditampilkan lagi. ${notes}`
+      });
+    }
+    return { restored, skipped };
+  }
+
+  /**
+   * Memutus aduan transaksi. Admin boleh mengubah deals (RLS) dan trigger database menangani sisanya:
+   * - selesai: stok pemasok berkurang dan kedua pihak mendapat notifikasi "transaksi selesai";
+   * - batal: kedua pihak mendapat notifikasi "transaksi dibatalkan".
+   * Tidak ada trigger audit untuk deals, jadi putusan dicatat ke admin_actions di sini.
+   */
+  async function resolveDispute(payload: { adminId: string; report: AdminReportRow; outcome: DisputeOutcome; notes: string }) {
+    if (!isSupabaseConfigured || !supabase) {
+      throw new Error('Layanan moderasi belum tersedia.');
+    }
+    const { report, outcome } = payload;
+    const cleanNotes = payload.notes.trim();
+    if (cleanNotes.length < 5) {
+      throw new Error('Tulis catatan keputusan minimal 5 karakter.');
+    }
+    if (report.source !== 'aduan' || !report.deal) {
+      throw new Error('Data aduan transaksi tidak ditemukan.');
+    }
+    isSubmitting.value = true;
+    try {
+      const note = `[Admin] ${DISPUTE_TITLES[outcome]}: ${cleanNotes}`;
+      const prevNote = report.deal.catatan_admin;
+      const changes: Record<string, unknown> = {
+        status: outcome,
+        catatan_admin: prevNote ? `${prevNote} ${note}` : note
+      };
+      if (outcome === 'selesai') changes.selesai_pada = new Date().toISOString();
+      const { data, error } = await supabase
+        .from('deals')
+        .update(changes)
+        .eq('id', report.target_id)
+        .eq('status', 'dalam_aduan')
+        .select('id');
+      if (error) throw new Error(mapSafeErrorMessage(error, 'Gagal memutus aduan transaksi.'));
+      if (!data || !data.length) throw new Error('Aduan ini sudah diputus atau transaksinya tidak ditemukan. Muat ulang data.');
+      const { error: auditErr } = await supabase.from('admin_actions').insert({
+        admin_id: payload.adminId,
+        aksi: `putusan_aduan_${outcome}`,
+        target_type: 'deal',
+        target_id: report.target_id,
+        alasan: cleanNotes
+      });
+      await loadDashboardData();
+      if (auditErr) throw new Error('Aduan sudah diputus, tetapi catatan Log Audit gagal disimpan.');
     } finally {
       isSubmitting.value = false;
     }
@@ -622,11 +819,13 @@ export function useAdminPanel() {
     auditLogs,
     summary,
     networkError,
+    disputeError,
     loadDashboardData,
     getSignedEvidenceUrl,
     getSignedEvidenceUrls,
     markReportInReview,
     applyReportDecision,
-    restoreTarget
+    restoreTarget,
+    resolveDispute
   };
 }

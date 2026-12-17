@@ -86,40 +86,58 @@
       <template v-else-if="activeTab === 'laporan'">
         <header class="mt-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
           <div>
-            <h1 class="text-[32px] font-semibold leading-10 text-ink lg:text-[40px] lg:leading-[48px]">{{ laporanView === 'jejaring' ? 'Laporan jejaring' : selectedReport ? `Laporan ${reportCode(selectedReport)}` : 'Antrean laporan' }}</h1>
-            <p class="mt-2 max-w-[560px] text-base text-ink-2">Periksa konten dan bukti, lalu pilih tindakan. Semua keputusan tercatat di Log Audit.</p>
+            <h1 class="text-[32px] font-semibold leading-10 text-ink lg:text-[40px] lg:leading-[48px]">{{ laporanView === 'jejaring' ? 'Laporan jejaring' : selectedReport ? `${selectedReport.source === 'aduan' ? 'Aduan' : 'Laporan'} ${reportCode(selectedReport)}` : laporanView === 'aduan' ? 'Aduan transaksi' : 'Antrean laporan' }}</h1>
+            <p class="mt-2 max-w-[560px] text-base text-ink-2">{{ laporanView === 'aduan' ? 'Periksa aduan pembeli atau pemasok, lalu putuskan transaksinya. Semua keputusan tercatat di Log Audit.' : 'Periksa konten dan bukti, lalu pilih tindakan. Semua keputusan tercatat di Log Audit.' }}</p>
           </div>
-          <button v-if="selectedReport && laporanView === 'konten'" type="button" class="inline-flex items-center gap-1.5 text-sm font-medium text-ink-2 hover:text-brand" @click="selectedReport = null"><UiIcon name="arrow-left" :size="14" />Kembali ke antrean</button>
+          <button v-if="selectedReport && laporanView !== 'jejaring'" type="button" class="inline-flex items-center gap-1.5 text-sm font-medium text-ink-2 hover:text-brand" @click="selectedReport = null"><UiIcon name="arrow-left" :size="14" />Kembali ke antrean</button>
         </header>
         <div class="mt-6">
           <UiTabs v-model="laporanView" :tabs="laporanViewTabs" />
         </div>
-        <div v-if="laporanView === 'konten'" class="mt-6 grid items-start gap-6 lg:grid-cols-12">
+        <p v-if="laporanView === 'aduan' && disputeError" role="alert" class="mt-6 rounded-control bg-danger-bg px-4 py-3 text-sm text-danger">{{ disputeError }}</p>
+        <div v-if="laporanView !== 'jejaring'" class="mt-6 grid items-start gap-6 lg:grid-cols-12">
           <aside class="overflow-hidden rounded-[20px] border border-line bg-white lg:col-span-5">
-            <div class="flex h-16 items-center justify-between border-b border-line px-6"><p class="micro-label text-ink-2">Antrean laporan</p><span class="text-sm text-ink-2">{{ contentQueue.length }} menunggu</span></div>
-            <button v-for="rep in contentQueue" :key="rep.id" type="button" :class="['flex min-h-[88px] w-full items-center justify-between gap-3 border-b border-line px-6 py-5 text-left last:border-b-0', selectedReport?.id === rep.id ? 'bg-mint-tint' : 'hover:bg-surface-soft']" @click="selectReport(rep)">
-              <span class="flex min-w-0 flex-col gap-1"><span class="block truncate text-sm font-semibold text-ink">{{ rep.target_title }}</span><span class="block truncate text-sm text-ink-2">{{ typeLabel(rep.target_type) }} · {{ rep.alasan }}</span></span>
+            <div class="flex h-16 items-center justify-between border-b border-line px-6"><p class="micro-label text-ink-2">{{ laporanView === 'aduan' ? 'Antrean aduan' : 'Antrean laporan' }}</p><span class="text-sm text-ink-2">{{ activeQueue.length }} menunggu</span></div>
+            <button v-for="rep in activeQueue" :key="rep.id" type="button" :class="['flex min-h-[88px] w-full items-center justify-between gap-3 border-b border-line px-6 py-5 text-left last:border-b-0', selectedReport?.id === rep.id ? 'bg-mint-tint' : 'hover:bg-surface-soft']" @click="selectReport(rep)">
+              <span class="flex min-w-0 flex-col gap-1"><span class="block truncate text-sm font-semibold text-ink">{{ rep.target_title }}</span><span class="block truncate text-sm text-ink-2">{{ rep.source === 'aduan' ? `Diadukan ${rep.deal?.pengadu === 'pemasok' ? 'pemasok' : 'pembeli'} · ${rep.reporter_name}` : `${typeLabel(rep.target_type)} · ${rep.alasan}` }}</span></span>
               <span class="shrink-0 text-sm text-ink-2">{{ relative(rep.dibuat_pada) }}</span>
             </button>
-            <p v-if="!contentQueue.length" class="px-6 py-8 text-center text-sm text-ink-3">Antrean kosong. Semua laporan sudah ditinjau.</p>
+            <p v-if="!activeQueue.length" class="px-6 py-8 text-center text-sm text-ink-3">{{ laporanView === 'aduan' ? 'Tidak ada aduan transaksi yang menunggu.' : 'Antrean kosong. Semua laporan sudah ditinjau.' }}</p>
+            <div v-if="laporanView === 'aduan' && decidedDisputes.length" class="border-t border-line">
+              <p class="micro-label px-6 pb-2 pt-4 text-ink-3">Sudah diputus</p>
+              <button v-for="rep in decidedDisputes.slice(0, 10)" :key="rep.id" type="button" :class="['flex w-full items-center justify-between gap-3 border-t border-line px-6 py-3 text-left', selectedReport?.id === rep.id ? 'bg-mint-tint' : 'hover:bg-surface-soft']" @click="selectReport(rep)">
+                <span class="min-w-0 truncate text-sm text-ink">{{ rep.target_title }}</span>
+                <span class="shrink-0 text-xs text-ink-2">{{ contentStatusLabel(rep.target_status || '') }}</span>
+              </button>
+            </div>
           </aside>
 
           <div v-if="selectedReport" class="space-y-6 lg:col-span-7">
             <section class="flex flex-col gap-6 rounded-[20px] border border-line bg-white p-6 sm:p-8">
-              <div class="flex items-center justify-between"><p class="flex items-center gap-3"><span class="micro-label text-ink-2">Laporan</span><span class="text-sm font-semibold text-ink">{{ reportCode(selectedReport) }}</span></p><StatusChip :status="selectedReport.status" /></div>
-              <dl class="divide-y divide-line border-y border-line text-sm">
+              <div class="flex items-center justify-between"><p class="flex items-center gap-3"><span class="micro-label text-ink-2">{{ selectedReport.source === 'aduan' ? 'Aduan' : 'Laporan' }}</span><span class="text-sm font-semibold text-ink">{{ reportCode(selectedReport) }}</span></p><StatusChip :status="selectedReport.status" /></div>
+              <dl v-if="selectedReport.source === 'aduan' && selectedReport.deal" class="divide-y divide-line border-y border-line text-sm">
+                <div class="grid grid-cols-[120px_1fr] gap-4 py-3 sm:grid-cols-[188px_1fr]"><dt class="text-ink-2">Pengadu</dt><dd class="font-medium text-ink">{{ selectedReport.reporter_name }} <span class="font-normal text-ink-2">({{ selectedReport.deal.pengadu }})</span></dd></div>
+                <div class="grid grid-cols-[120px_1fr] gap-4 py-3 sm:grid-cols-[188px_1fr]"><dt class="text-ink-2">Pembeli</dt><dd class="font-medium text-ink">{{ selectedReport.deal.pencari_name }}</dd></div>
+                <div class="grid grid-cols-[120px_1fr] gap-4 py-3 sm:grid-cols-[188px_1fr]"><dt class="text-ink-2">Pemasok</dt><dd class="font-medium text-ink">{{ selectedReport.deal.pemasok_name }}<span v-if="selectedReport.owner_status && selectedReport.owner_status !== 'aktif'" class="ml-2 rounded-full bg-danger-bg px-2 py-0.5 text-xs font-medium text-danger">Akun {{ accountStatusLabel(selectedReport.owner_status) }}</span></dd></div>
+                <div class="grid grid-cols-[120px_1fr] gap-4 py-3 sm:grid-cols-[188px_1fr]"><dt class="text-ink-2">Barang</dt><dd class="font-medium text-ink">{{ selectedReport.target_title.replace(/^Transaksi /, '').replace(/^"|"$/g, '') }}, {{ selectedReport.deal.jumlah_diminta.toLocaleString('id-ID') }} dipesan</dd></div>
+                <div class="grid grid-cols-[120px_1fr] gap-4 py-3 sm:grid-cols-[188px_1fr]"><dt class="text-ink-2">Status transaksi</dt><dd class="font-medium text-ink">{{ contentStatusLabel(selectedReport.deal.deal_status) }}</dd></div>
+                <div class="grid grid-cols-[120px_1fr] gap-4 py-3 sm:grid-cols-[188px_1fr]"><dt class="text-ink-2">Aduan masuk</dt><dd class="font-medium text-ink">{{ formatDate(selectedReport.dibuat_pada) }}</dd></div>
+                <div v-if="selectedReport.deal.dibuat_pada" class="grid grid-cols-[120px_1fr] gap-4 py-3 sm:grid-cols-[188px_1fr]"><dt class="text-ink-2">Transaksi dibuat</dt><dd class="font-medium text-ink">{{ formatDate(selectedReport.deal.dibuat_pada) }}</dd></div>
+              </dl>
+              <dl v-else class="divide-y divide-line border-y border-line text-sm">
                 <div class="grid grid-cols-[120px_1fr] gap-4 py-3 sm:grid-cols-[188px_1fr]"><dt class="text-ink-2">Pelapor</dt><dd class="font-medium text-ink">{{ selectedReport.reporter_name }}</dd></div>
                 <div class="grid grid-cols-[120px_1fr] gap-4 py-3 sm:grid-cols-[188px_1fr]"><dt class="text-ink-2">Alasan</dt><dd class="font-medium text-ink">{{ selectedReport.alasan }}</dd></div>
                 <div class="grid grid-cols-[120px_1fr] gap-4 py-3 sm:grid-cols-[188px_1fr]"><dt class="text-ink-2">Masuk</dt><dd class="font-medium text-ink">{{ formatDate(selectedReport.dibuat_pada) }}</dd></div>
                 <div class="grid grid-cols-[120px_1fr] gap-4 py-3 sm:grid-cols-[188px_1fr]"><dt class="text-ink-2">Konten</dt><dd class="font-medium text-ink">{{ selectedReport.target_title }} ({{ typeLabel(selectedReport.target_type) }})<span v-if="selectedReport.target_status" class="ml-2 rounded-full border border-line px-2 py-0.5 text-xs font-medium text-ink-2">{{ contentStatusLabel(selectedReport.target_status) }}</span></dd></div>
                 <div v-if="selectedReport.owner_id" class="grid grid-cols-[120px_1fr] gap-4 py-3 sm:grid-cols-[188px_1fr]"><dt class="text-ink-2">{{ selectedReport.target_kind === 'deal' ? 'Pemasok' : 'Pemilik' }}</dt><dd class="font-medium text-ink">{{ selectedReport.owner_name || 'Pengguna' }}<span v-if="selectedReport.owner_status" :class="['ml-2 rounded-full px-2 py-0.5 text-xs font-medium', selectedReport.owner_status === 'aktif' ? 'border border-line text-ink-2' : 'bg-danger-bg text-danger']">Akun {{ accountStatusLabel(selectedReport.owner_status) }}</span></dd></div>
               </dl>
-              <div v-if="selectedReport.keterangan" class="flex flex-col gap-1 rounded-[12px] bg-surface-soft p-4"><p class="micro-label text-ink-2">Keterangan pelapor</p><p class="whitespace-pre-wrap break-words text-sm text-ink-2">{{ selectedReport.keterangan }}</p></div>
+              <div v-if="selectedReport.keterangan" class="flex flex-col gap-1 rounded-[12px] bg-surface-soft p-4"><p class="micro-label text-ink-2">{{ selectedReport.source === 'aduan' ? 'Isi aduan' : 'Keterangan pelapor' }}</p><p class="whitespace-pre-wrap break-words text-sm text-ink-2">{{ selectedReport.keterangan }}</p></div>
               <a v-if="buildTargetUrl(selectedReport)" :href="buildTargetUrl(selectedReport) || undefined" target="_blank" rel="noopener" class="inline-flex w-fit items-center gap-1 text-sm font-medium text-brand hover:underline">{{ selectedReport.target_kind === 'profile' ? 'Buka halaman toko' : 'Buka toko pemilik' }}<UiIcon name="arrow-up-right" :size="16" /></a>
-              <p v-else class="text-sm text-ink-3">Pemilik belum punya halaman toko publik.</p>
+              <a v-else-if="selectedReport.source === 'aduan' && selectedReport.owner_slug" :href="`/toko/${encodeURIComponent(selectedReport.owner_slug)}`" target="_blank" rel="noopener" class="inline-flex w-fit items-center gap-1 text-sm font-medium text-brand hover:underline">Buka toko pemasok<UiIcon name="arrow-up-right" :size="16" /></a>
+              <p v-else-if="selectedReport.source !== 'aduan'" class="text-sm text-ink-3">Pemilik belum punya halaman toko publik.</p>
             </section>
 
-            <section class="flex flex-col gap-6 rounded-[20px] border border-line bg-white p-6 sm:p-8">
+            <section v-if="selectedReport.source !== 'aduan'" class="flex flex-col gap-6 rounded-[20px] border border-line bg-white p-6 sm:p-8">
               <div class="flex items-center justify-between"><p class="flex items-center gap-2 micro-label text-ink-2"><UiIcon name="lock" :size="16" class="text-brand-teal" />Bukti privat</p><span class="text-sm text-ink-2">{{ selectedReport.foto_bukti_list.length ? `${selectedReport.foto_bukti_list.length} berkas` : 'Tidak ada berkas' }}</span></div>
               <div v-if="selectedReport.foto_bukti_list.length" class="flex flex-wrap gap-6">
                 <div v-for="(path, index) in selectedReport.foto_bukti_list" :key="path" class="flex w-[160px] flex-col gap-2">
@@ -136,7 +154,7 @@
             <section class="flex flex-col gap-6 rounded-[20px] border border-line bg-white p-6 sm:p-8">
               <p class="micro-label text-ink-2">Tindakan</p>
               <div v-if="isDecided(selectedReport)" class="rounded-control bg-surface-soft p-4 text-sm">
-                <p class="font-semibold text-ink">Laporan sudah diputus{{ selectedReport.ditangani_oleh_nama ? ` oleh ${selectedReport.ditangani_oleh_nama}` : '' }}{{ selectedReport.ditangani_pada ? `, ${formatDate(selectedReport.ditangani_pada)}` : '' }}.</p>
+                <p class="font-semibold text-ink">{{ selectedReport.source === 'aduan' ? 'Aduan' : 'Laporan' }} sudah diputus{{ selectedReport.ditangani_oleh_nama ? ` oleh ${selectedReport.ditangani_oleh_nama}` : '' }}{{ selectedReport.ditangani_pada ? `, ${formatDate(selectedReport.ditangani_pada)}` : '' }}.</p>
                 <p v-if="selectedReport.tindakan_admin" class="mt-1 whitespace-pre-wrap break-words text-ink-2">{{ selectedReport.tindakan_admin }}</p>
               </div>
               <div v-else class="flex flex-col gap-3" role="radiogroup" aria-label="Pilihan tindakan moderasi">
@@ -149,11 +167,11 @@
               <div v-if="!isDecided(selectedReport)" class="flex flex-col gap-1">
                 <label for="decision-notes" class="text-sm font-medium text-ink">Catatan Internal <span class="text-danger" aria-hidden="true">*</span><span class="sr-only">(wajib)</span></label>
                 <textarea id="decision-notes" v-model="decisionNotes" rows="3" maxlength="500" required :class="[inputClass, 'h-24 resize-y py-3']" placeholder="Tulis alasan keputusan untuk arsip." />
-                <div class="flex justify-between text-sm text-ink-2"><span>Hanya terlihat oleh admin. Masuk ke Log Audit.</span><span>{{ decisionNotes.length }}/500</span></div>
+                <div class="flex justify-between text-sm text-ink-2"><span>{{ selectedReport.source === 'aduan' ? 'Tersimpan di catatan admin transaksi dan Log Audit.' : 'Hanya terlihat oleh admin. Masuk ke Log Audit.' }}</span><span>{{ decisionNotes.length }}/500</span></div>
               </div>
               <div v-if="!isDecided(selectedReport)" class="flex justify-end gap-3 pt-1">
                 <UiButton variant="ghost" @click="resetDecision">Batal</UiButton>
-                <UiButton :loading="isSubmitting" @click="submitDecision">Terapkan Tindakan</UiButton>
+                <UiButton :loading="isSubmitting" :disabled="!decisionAction" @click="submitDecision">Terapkan Tindakan</UiButton>
               </div>
             </section>
 
@@ -248,7 +266,9 @@ import {
   useAdminPanel,
   actionsForKind,
   ACTION_TITLES,
+  DISPUTE_TITLES,
   type AdminReportRow,
+  type DisputeOutcome,
   type ModerationActionChoice
 } from '../../composables/useAdminPanel';
 import NetworkModerationView from './NetworkModerationView.vue';
@@ -274,12 +294,14 @@ const {
   auditLogs,
   summary,
   networkError,
+  disputeError,
   loadDashboardData,
   getSignedEvidenceUrl,
   getSignedEvidenceUrls,
   markReportInReview,
   applyReportDecision,
-  restoreTarget
+  restoreTarget,
+  resolveDispute
 } = useAdminPanel();
 
 const { adminTab: activeTab, adminPendingCount } = useAdminNav();
@@ -387,13 +409,23 @@ const isOpen = (r: AdminReportRow) => r.status === 'menunggu' || r.status === 'd
 const waitingReports = computed(() => reports.value.filter(isOpen));
 const contentQueue = computed(() => reports.value.filter((r) => r.source === 'konten' && isOpen(r)));
 const networkOpenCount = computed(() => reports.value.filter((r) => r.source === 'jejaring' && isOpen(r)).length);
+const disputeQueue = computed(() => reports.value.filter((r) => r.source === 'aduan' && isOpen(r)));
+const decidedDisputes = computed(() => reports.value.filter((r) => r.source === 'aduan' && !isOpen(r)));
 
-const laporanView = ref<'konten' | 'jejaring'>('konten');
+const laporanView = ref<'konten' | 'jejaring' | 'aduan'>('konten');
+const activeQueue = computed(() => (laporanView.value === 'aduan' ? disputeQueue.value : contentQueue.value));
 const networkFocusId = ref('');
 const laporanViewTabs = computed(() => [
-  { value: 'konten', label: 'Barang, toko, transaksi', count: contentQueue.value.length },
+  { value: 'konten', label: 'Barang & toko', count: contentQueue.value.length },
+  { value: 'aduan', label: 'Aduan transaksi', count: disputeQueue.value.length },
   { value: 'jejaring', label: 'Jejaring komunitas', count: networkOpenCount.value }
 ]);
+
+// Pindah sub-tab: tutup detail yang bukan milik sub-tab itu.
+watch(laporanView, (view) => {
+  const rep = selectedReport.value;
+  if (rep && (view === 'jejaring' || (view === 'aduan') !== (rep.source === 'aduan'))) selectedReport.value = null;
+});
 
 const filteredDashboardReports = computed(() => {
   const q = dashboardSearch.value.toLowerCase();
@@ -417,7 +449,7 @@ const visibleDashboardReports = computed(() =>
 // Tab 2 State
 const selectedReport = ref<AdminReportRow | null>(null);
 const openingEvidence = ref(false);
-const decisionAction = ref<ModerationActionChoice>('abaikan');
+const decisionAction = ref<ModerationActionChoice | DisputeOutcome | ''>('abaikan');
 const decisionNotes = ref('');
 
 const restoreNotes = ref('');
@@ -447,16 +479,25 @@ const ACTION_DESCRIPTIONS: Record<ModerationActionChoice, string> = {
   peringatkan: 'Status akun pemilik jadi Peringatan, tokonya tidak tampil di Katalog.',
   sembunyikan: 'Konten tidak tampil di Katalog. Bisa ditampilkan lagi dari bagian Pulihkan.',
   tangguhkan: 'Akun pemilik ditangguhkan, semua postingannya disembunyikan.',
+  blokir: 'Akun pemilik diblokir permanen, semua postingannya disembunyikan.',
   tandai_selesai: 'Masalah sudah ditangani di luar aplikasi, misalnya lewat chat dengan kedua pihak.'
 };
 
-const availableActions = computed(() =>
-  actionsForKind(selectedReport.value?.target_kind || 'lainnya').map((value) => ({
+const availableActions = computed<Array<{ value: ModerationActionChoice | DisputeOutcome; label: string; desc: string }>>(() => {
+  const rep = selectedReport.value;
+  if (rep?.source === 'aduan') {
+    const qty = rep.deal ? rep.deal.jumlah_diminta.toLocaleString('id-ID') : '';
+    return [
+      { value: 'selesai', label: DISPUTE_TITLES.selesai, desc: `Barang dianggap sudah diterima. Stok pemasok berkurang ${qty}, kedua pihak diberi tahu.` },
+      { value: 'batal', label: DISPUTE_TITLES.batal, desc: 'Transaksi dibatalkan, stok tidak berubah, kedua pihak diberi tahu.' }
+    ];
+  }
+  return actionsForKind(rep?.target_kind || 'lainnya').map((value) => ({
     value,
     label: ACTION_TITLES[value],
     desc: ACTION_DESCRIPTIONS[value]
-  }))
-);
+  }));
+});
 
 function isDecided(rep: AdminReportRow) {
   return rep.status === 'selesai' || rep.status === 'diabaikan';
@@ -485,8 +526,8 @@ function inspectReport(rep: AdminReportRow) {
     networkFocusId.value = rep.target_id;
     return;
   }
-  laporanView.value = 'konten';
-  selectReport(rep);
+  laporanView.value = rep.source === 'aduan' ? 'aduan' : 'konten';
+  void nextTick(() => selectReport(rep));
 }
 
 function selectReport(rep: AdminReportRow) {
@@ -497,7 +538,8 @@ function selectReport(rep: AdminReportRow) {
 }
 
 function resetDecision() {
-  decisionAction.value = 'abaikan';
+  // Aduan transaksi tidak punya pilihan bawaan: admin harus memilih sendiri.
+  decisionAction.value = selectedReport.value?.source === 'aduan' ? '' : 'abaikan';
   decisionNotes.value = '';
 }
 
@@ -528,22 +570,37 @@ async function handleOpenEvidence(path: string) {
 
 async function submitDecision() {
   if (!selectedReport.value || !currentUser.value?.id) return;
+  if (!decisionAction.value) {
+    showToast('Pilih tindakan dulu.', 'error');
+    return;
+  }
   if (!decisionNotes.value.trim()) {
     showToast('Catatan internal wajib diisi.', 'error');
     return;
   }
+  const isDispute = selectedReport.value.source === 'aduan';
   try {
-    await applyReportDecision({
-      adminId: currentUser.value.id,
-      report: selectedReport.value,
-      action: decisionAction.value,
-      notes: decisionNotes.value
-    });
-    showToast('Tindakan moderasi berhasil diterapkan dan dicatat ke Log Audit.', 'success');
-    resetDecision();
-    const next = contentQueue.value[0];
+    if (isDispute) {
+      await resolveDispute({
+        adminId: currentUser.value.id,
+        report: selectedReport.value,
+        outcome: decisionAction.value as DisputeOutcome,
+        notes: decisionNotes.value
+      });
+      showToast(decisionAction.value === 'selesai' ? 'Transaksi diselesaikan. Kedua pihak mendapat notifikasi.' : 'Transaksi dibatalkan. Kedua pihak mendapat notifikasi.', 'success');
+    } else {
+      await applyReportDecision({
+        adminId: currentUser.value.id,
+        report: selectedReport.value,
+        action: decisionAction.value as ModerationActionChoice,
+        notes: decisionNotes.value
+      });
+      showToast('Tindakan moderasi berhasil diterapkan dan dicatat ke Log Audit.', 'success');
+    }
+    const next = (isDispute ? disputeQueue.value : contentQueue.value)[0];
     if (next) selectReport(next);
     else selectedReport.value = null;
+    resetDecision();
   } catch (err) {
     showToast(mapSafeErrorMessage(err, 'Gagal menerapkan tindakan moderasi.'), 'error');
   }
@@ -556,9 +613,14 @@ async function submitRestore(what: 'konten' | 'akun') {
     return;
   }
   try {
-    await restoreTarget({ adminId: currentUser.value.id, report: selectedReport.value, what, notes: restoreNotes.value });
+    const result = await restoreTarget({ adminId: currentUser.value.id, report: selectedReport.value, what, notes: restoreNotes.value });
     restoreNotes.value = '';
-    showToast(what === 'konten' ? 'Konten tampil lagi di Katalog.' : 'Akun pemilik sudah dipulihkan.', 'success');
+    if (what === 'konten') showToast('Konten tampil lagi di Katalog.', 'success');
+    else {
+      const posts = result.restoredPosts ? ` ${result.restoredPosts} postingan tampil lagi.` : '';
+      const skipped = result.skippedPosts ? ` ${result.skippedPosts} postingan dilewati karena batas 10 postingan aktif.` : '';
+      showToast(`Akun pemilik sudah dipulihkan.${posts}${skipped}`, 'success');
+    }
   } catch (err) {
     showToast(mapSafeErrorMessage(err, 'Pemulihan gagal.'), 'error');
   }
@@ -664,6 +726,7 @@ function accountStatusLabel(status: string) {
 
 function rowSubtitle(rep: AdminReportRow) {
   if (rep.source === 'jejaring') return `Pelapor: ${rep.reporter_name}`;
+  if (rep.source === 'aduan') return `Pengadu: ${rep.reporter_name} · Pemasok: ${rep.deal?.pemasok_name || rep.owner_name}`;
   if (rep.owner_name && rep.target_kind !== 'profile') return `${rep.target_kind === 'deal' ? 'Pemasok' : 'Toko'}: ${rep.owner_name} · Pelapor: ${rep.reporter_name}`;
   return `Pelapor: ${rep.reporter_name}`;
 }
@@ -721,6 +784,9 @@ const ACTION_LABELS: Record<string, string> = {
   sanksi_akun_ditangguhkan: 'Tangguhkan akun',
   sanksi_akun_diblokir: 'Blokir akun',
   sanksi_akun_aktif: 'Pulihkan akun',
+  pulihkan_postingan_akun: 'Tampilkan lagi postingan akun',
+  putusan_aduan_selesai: 'Selesaikan transaksi',
+  putusan_aduan_batal: 'Batalkan transaksi',
   moderasi_produk_etalase: 'Sembunyikan barang',
   pulihkan_produk_etalase: 'Tampilkan lagi barang',
   hapus_produk_etalase: 'Hapus barang',
@@ -754,7 +820,7 @@ function auditNote(log: AuditLike) {
   return splitDecision(log)?.note ?? log.alasan;
 }
 function reportCode(rep: AdminReportRow) {
-  return `LP-${new Date(rep.dibuat_pada).getFullYear()}-${rep.id.replace(/-/g, '').slice(0, 4).toUpperCase()}`;
+  return `${rep.source === 'aduan' ? 'AD' : 'LP'}-${new Date(rep.dibuat_pada).getFullYear()}-${rep.id.replace(/-/g, '').slice(0, 4).toUpperCase()}`;
 }
 function auditCode(id: string) {
   return `AUD-${id.replace(/-/g, '').slice(0, 4).toUpperCase()}`;
