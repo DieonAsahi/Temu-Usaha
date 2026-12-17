@@ -1,0 +1,130 @@
+import { createClient } from '@supabase/supabase-js';
+
+export const config = {
+  runtime: 'edge'
+};
+
+function json(body: Record<string, unknown>, status = 200): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { 'content-type': 'application/json; charset=utf-8' }
+  });
+}
+
+export default async function handler(req: Request): Promise<Response> {
+  if (req.method !== 'POST') {
+    return json({ error: 'Method not allowed' }, 405);
+  }
+
+  const supabaseUrl = process.env.SUPABASE_URL || '';
+  const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY || '';
+  if (!supabaseUrl || !serviceRoleKey) {
+    return json({ error: 'Konfigurasi server belum lengkap.' }, 500);
+  }
+
+  const authHeader = req.headers.get('authorization') || '';
+  const token = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
+  if (!token) {
+    return json({ error: 'Sesi tidak valid. Silakan masuk ulang.' }, 401);
+  }
+
+  let body: { confirmation?: string } = {};
+  try {
+    body = (await req.json()) as { confirmation?: string };
+  } catch {
+    return json({ error: 'Payload tidak valid.' }, 400);
+  }
+
+  if ((body.confirmation || '').trim() !== 'HAPUS') {
+    return json({ error: 'Ketik HAPUS untuk mengonfirmasi penghapusan akun.' }, 400);
+  }
+
+  const adminClient = createClient(supabaseUrl, serviceRoleKey, {
+    auth: { autoRefreshToken: false, persistSession: false }
+  });
+
+  const { data: userData, error: userErr } = await adminClient.auth.getUser(token);
+  const user = userData?.user;
+  if (userErr || !user) {
+    return json({ error: 'Sesi sudah kedaluwarsa. Silakan masuk ulang.' }, 401);
+  }
+
+  try {
+    // 1. Cek komunitas yang dipimpin user
+    const { data: ledCommunities, error: commErr } = await adminClient
+      .from('community_groups')
+      .select('id, name')
+      .eq('leader_id', user.id);
+
+    if (commErr) {
+      return json({ error: 'Gagal memeriksa status keanggotaan komunitas.' }, 500);
+    }
+
+    const blockingCommunities: Array<{ id: string; name: string; memberCount: number }> = [];
+    const emptyCommunityIds: string[] = [];
+
+    for (const comm of ledCommunities || []) {
+      const { count } = await adminClient
+        .from('community_members')
+        .select('id', { count: 'exact', head: true })
+        .eq('community_id', comm.id)
+        .eq('status', 'approved')
+        .neq('user_id', user.id);
+
+      const otherCount = count || 0;
+      if (otherCount > 0) {
+        blockingCommunities.push({
+          id: comm.id,
+          name: comm.name,
+          memberCount: otherCount + 1
+        });
+      } else {
+        emptyCommunityIds.push(comm.id);
+      }
+    }
+
+    if (blockingCommunities.length > 0) {
+      return json(
+        {
+          error: 'Kamu masih menjadi Ketua di komunitas yang memiliki anggota aktif lain.',
+          blockingCommunities
+        },
+        409
+      );
+    }
+
+    // 2. Hapus komunitas kosong yang dipimpin user agar tidak melanggar FK
+    if (emptyCommunityIds.length > 0) {
+      await adminClient.from('community_members').delete().in('community_id', emptyCommunityIds);
+      await adminClient.from('community_groups').delete().in('id', emptyCommunityIds);
+    }
+
+    // 2.5. Bersihkan relasi FK tanpa ON DELETE CASCADE / SET NULL
+    await adminClient.from('listings').update({ aduan_oleh: null }).eq('aduan_oleh', user.id);
+    await adminClient.from('chat_rooms').update({ last_proposed_by: null }).eq('last_proposed_by', user.id);
+    await adminClient.from('admin_audit_logs').delete().eq('admin_id', user.id);
+
+    // 3. Best-effort cleanup storage files milik user
+    for (const bucket of ['avatars', 'listings', 'store-banners', 'products']) {
+      try {
+        const { data: files } = await adminClient.storage.from(bucket).list(user.id);
+        if (files && files.length > 0) {
+          const paths = files.map((f) => `${user.id}/${f.name}`);
+          await adminClient.storage.from(bucket).remove(paths);
+        }
+      } catch {
+        // Abaikan jika bucket tidak ada
+      }
+    }
+
+    // 4. Hapus user dari auth.users (cascade ke profiles & tabel berelasi)
+    const { error: deleteErr } = await adminClient.auth.admin.deleteUser(user.id);
+    if (deleteErr) {
+      return json({ error: 'Gagal menghapus akun secara permanen. Silakan coba lagi.' }, 500);
+    }
+
+    return json({ deleted: true }, 200);
+  } catch {
+    return json({ error: 'Terjadi kesalahan saat menghapus akun.' }, 500);
+  }
+}

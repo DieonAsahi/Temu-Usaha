@@ -196,6 +196,15 @@
             <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-line bg-surface-soft text-xs font-semibold text-brand">{{ initialsOf(personName(member.user_id)) }}</span>
             <div class="min-w-0 flex-1"><p class="truncate font-semibold text-ink">{{ personName(member.user_id) }}<template v-if="member.user_id === user.id"> (Kamu)</template></p><p class="truncate text-sm text-ink-2">{{ storeLine(member.user_id) }}</p></div>
             <UiChip v-if="member.user_id === community.leader_id" status="peran">Ketua</UiChip>
+            <button
+              v-else-if="isLeader && member.user_id !== user.id && member.status === 'approved'"
+              type="button"
+              :disabled="busy === `transfer-${member.user_id}`"
+              class="shrink-0 rounded-[8px] border border-[#D7E0DD] bg-white px-3 py-1.5 text-xs font-medium text-[#065F46] transition-colors hover:bg-[#E3F1EC] disabled:opacity-50"
+              @click="transferLeader(member.user_id)"
+            >
+              {{ busy === `transfer-${member.user_id}` ? 'Memproses...' : 'Jadikan Ketua' }}
+            </button>
           </li>
         </ul>
       </section>
@@ -228,6 +237,7 @@
 <script setup lang="ts">
 import { computed, defineComponent, h, onMounted, ref, watch, type PropType } from 'vue';
 import type { ChatRoom, CommunityGroup, CommunityGroupBuy, CommunityMemberStatus, ShowcaseProduct, UserProfile } from '../../types';
+import { supabase } from '../../lib/supabase';
 import { useTemuFeatures } from '../../composables/useTemuFeatures';
 import { showToast } from '../../composables/useToast';
 import { formatRupiah } from '../../lib/format';
@@ -257,7 +267,7 @@ const emit = defineEmits<{
   (e: 'left'): void;
 }>();
 
-const { members, groupBuys, groupBuyItems, openCommunityRoom, reviewCommunityMember, inviteCommunityMember, leaveCommunity } = useTemuFeatures();
+const { members, groupBuys, groupBuyItems, loadCommunities, openCommunityRoom, reviewCommunityMember, inviteCommunityMember, leaveCommunity } = useTemuFeatures();
 const tab = ref<DetailTab>(props.initialTab || 'obrolan');
 watch(() => props.initialTab, (value) => { if (value) tab.value = value; });
 const error = ref('');
@@ -384,6 +394,20 @@ async function run(key: string, action: () => Promise<unknown>, success?: string
 }
 const review = (id: string, status: 'approved' | 'rejected') =>
   run('review', () => reviewCommunityMember(props.user, id, status), status === 'approved' ? 'Anggota diterima.' : 'Permintaan ditolak.');
+
+async function transferLeader(newLeaderId: string) {
+  const targetName = personName(newLeaderId);
+  if (!window.confirm(`Jadikan ${targetName} sebagai Ketua komunitas ${props.community.name}?`)) return;
+  await run(`transfer-${newLeaderId}`, async () => {
+    if (!supabase) throw new Error('Layanan tidak tersedia.');
+    const { error: rpcErr } = await supabase.rpc('transfer_community_leader', {
+      p_community_id: props.community.id,
+      p_new_leader_id: newLeaderId
+    });
+    if (rpcErr) throw new Error(rpcErr.message);
+    await loadCommunities();
+  }, `Jabatan Ketua dialihkan ke ${targetName}.`);
+}
 async function invite() {
   const ok = await run('invite', () => inviteCommunityMember(props.user, props.community.id, inviteeId.value), 'Undangan dikirim.');
   if (ok) { inviteOpen.value = false; inviteeId.value = ''; }

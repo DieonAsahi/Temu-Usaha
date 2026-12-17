@@ -444,6 +444,8 @@
         <ProfileView
           v-else
           @open-store-settings="akunView = 'toko'"
+          @open-help="isHelpOpen = true"
+          @open-community="(id) => { communityFocus = { communityId: id, tab: 'anggota', nonce: Date.now() }; handleTabClick('patungan'); }"
           @logged-out="handleLoggedOut"
         />
       </section>

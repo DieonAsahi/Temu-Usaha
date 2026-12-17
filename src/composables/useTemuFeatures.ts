@@ -225,10 +225,11 @@ export function useTemuFeatures() {
   async function inviteCommunityMember(leader: UserProfile, communityId: string, userId: string) {
     if (!userId || userId === leader.id) throw new Error('Pilih UMKM lain untuk diundang.');
     if (!isSupabaseConfigured || !supabase) throw new Error('Supabase belum dikonfigurasi untuk komunitas.');
-    const result = await supabase.from('community_members').upsert({
-      community_id: communityId, user_id: userId, status: 'invited'
-    }, { onConflict: 'community_id,user_id' });
-    if (result.error) throw new Error(mapSafeErrorMessage(result.error, 'Undangan anggota belum dapat dikirim.'));
+    const { error } = await supabase.rpc('invite_community_member', {
+      p_community_id: communityId,
+      p_target_user_id: userId
+    });
+    if (error) throw new Error(mapSafeErrorMessage(error, 'Undangan anggota belum dapat dikirim.'));
     await loadCommunities(leader);
   }
 
