@@ -290,11 +290,7 @@ export function useTemuFeatures() {
   }
 
   async function removeGroupBuyItem(user: UserProfile, groupBuy: CommunityGroupBuy) {
-    if (!isSupabaseConfigured || !supabase) throw new Error('Supabase belum dikonfigurasi untuk alokasi pembelian.');
-    const { error } = await supabase.from('community_group_buy_items').delete()
-      .eq('group_buy_id', groupBuy.id).eq('user_id', user.id);
-    if (error) throw new Error(mapSafeErrorMessage(error, 'Porsi belum dapat dibatalkan.'));
-    await loadCommunities(user);
+    await setGroupBuyQuantity(user, groupBuy, 0);
   }
 
   async function leaveCommunity(user: UserProfile, communityId: string) {

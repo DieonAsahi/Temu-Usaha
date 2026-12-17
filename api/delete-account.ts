@@ -140,19 +140,36 @@ export default async function handler(req: Request): Promise<Response> {
 
     // 2.5. Bersihkan relasi FK tanpa ON DELETE CASCADE / SET NULL
     // Kolom aduan_oleh dan last_proposed_by ada di tabel deals.
-    await adminClient.from('deals').update({ aduan_oleh: null }).eq('aduan_oleh', user.id);
-    await adminClient.from('deals').update({ last_proposed_by: null }).eq('last_proposed_by', user.id);
+    const { error: aduanErr } = await adminClient.from('deals').update({ aduan_oleh: null }).eq('aduan_oleh', user.id);
+    if (aduanErr) {
+      console.error('[delete-account] aduanErr:', { code: aduanErr.code, message: aduanErr.message });
+      return json({ error: 'Gagal membersihkan data aduan terkait akun.' }, 500);
+    }
+    const { error: propErr } = await adminClient.from('deals').update({ last_proposed_by: null }).eq('last_proposed_by', user.id);
+    if (propErr) {
+      console.error('[delete-account] propErr:', { code: propErr.code, message: propErr.message });
+      return json({ error: 'Gagal membersihkan data negosiasi terkait akun.' }, 500);
+    }
 
-    // 3. Best-effort cleanup storage files milik user
-    for (const bucket of ['avatars', 'listings', 'store-banners', 'products']) {
+    // 3. Best-effort cleanup storage files milik user di bucket live catalog-images.
+    // Catatan: report-evidence TIDAK dihapus karena reports.reporter_id memakai ON DELETE SET NULL
+    // dan laporan terbuka/tinjauan masih dapat merujuk bukti tersebut.
+    for (const prefix of [`listings/${user.id}`, `showcase/${user.id}`]) {
       try {
-        const { data: files } = await adminClient.storage.from(bucket).list(user.id);
-        if (files && files.length > 0) {
-          const paths = files.map((f) => `${user.id}/${f.name}`);
-          await adminClient.storage.from(bucket).remove(paths);
+        let offset = 0;
+        const limit = 100;
+        while (true) {
+          const { data: files, error: listErr } = await adminClient.storage
+            .from('catalog-images')
+            .list(prefix, { limit, offset });
+          if (listErr || !files || files.length === 0) break;
+          const paths = files.map((f) => `${prefix}/${f.name}`);
+          await adminClient.storage.from('catalog-images').remove(paths);
+          if (files.length < limit) break;
+          offset += limit;
         }
       } catch {
-        // Abaikan jika bucket tidak ada
+        // Abaikan kegagalan cleanup storage best-effort
       }
     }
 

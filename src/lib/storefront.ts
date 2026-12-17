@@ -10,7 +10,7 @@ export function contrastTextColor(color: string): string {
 }
 export function safeBannerUrl(value?: string | null): string | null {
   try {
-    if (!value || value.length > 2048 || /\s/.test(value)) return null;
+    if (!value || value.length > 2048 || /[\s"'();\\]/.test(value)) return null;
     const url = new URL(value);
     return url.protocol === 'https:' && !url.username && !url.password ? url.href : null;
   } catch { return null; }

@@ -30,8 +30,8 @@
       <!-- 1. Banner -->
       <div class="relative h-[180px] overflow-hidden rounded-card border border-line bg-mint-tint sm:h-[280px]">
         <img
-          v-if="store.store_banner_url && !bannerFailed"
-          :src="store.store_banner_url"
+          v-if="safeBannerUrl(store.store_banner_url) && !bannerFailed"
+          :src="safeBannerUrl(store.store_banner_url)!"
           :alt="`Banner ${storeName}`"
           class="h-full w-full object-cover"
           @error="bannerFailed = true"
@@ -208,6 +208,7 @@
 </template>
 
 <script setup lang="ts">
+import { safeBannerUrl } from '../lib/storefront';
 import { ref, computed, watch, onBeforeUnmount } from 'vue';
 import { setStoreSeoMeta } from '../composables/useAppRouter';
 import { UserProfile, ShowcaseProduct, WasteListing } from '../types';

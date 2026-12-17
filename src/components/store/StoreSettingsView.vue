@@ -244,7 +244,7 @@
             <span class="flex-1 truncate rounded-full border border-line bg-white px-3 py-0.5 text-xs text-ink-2">{{ host }}/toko/{{ form.slug_toko || 'nama-toko' }}</span>
           </div>
           <p class="border-b border-line bg-white px-3 py-1.5 text-right text-xs font-medium" :style="{ color: theme }">Katalog · Masuk</p>
-          <div class="relative h-24 bg-cover bg-center" :style="form.store_banner_url ? { backgroundImage: `url(${form.store_banner_url})` } : { backgroundColor: tint }" />
+          <div class="relative h-24 bg-cover bg-center" :style="safeBannerUrl(form.store_banner_url) ? { backgroundImage: `url(${safeBannerUrl(form.store_banner_url)})` } : { backgroundColor: tint }" />
           <div class="bg-white px-4 pb-4">
             <span class="relative -mt-6 flex h-12 w-12 items-center justify-center overflow-hidden rounded-full border-2 border-white bg-white text-ink-2 shadow-sm">
               <img v-if="form.foto" :src="form.foto" alt="" class="h-full w-full object-cover" /><UiIcon v-else name="coffee" :size="18" />
@@ -279,6 +279,7 @@
 </template>
 
 <script setup lang="ts">
+import { safeBannerUrl } from '../../lib/storefront';
 import { computed, reactive, ref, watch } from 'vue';
 import type { ShowcaseProduct } from '../../types';
 import { useWasteApp } from '../../composables/useWasteApp';
@@ -552,7 +553,7 @@ async function save() {
     slug_toko: form.slug_toko.trim(),
     bio_toko: form.bio_toko.trim(),
     foto: form.foto,
-    store_banner_url: form.store_banner_url || null,
+    store_banner_url: safeBannerUrl(form.store_banner_url),
     store_theme_color: theme.value,
     show_wa_public: form.show_wa_public
   });
