@@ -1,5 +1,5 @@
 // Service Worker - TemuUsaha PWA
-const CACHE_NAME = 'temuusaha-cache-v4';
+const CACHE_NAME = 'temuusaha-cache-v5';
 const STATIC_ASSETS = [
   '/',
   '/index.html',
@@ -45,6 +45,11 @@ self.addEventListener('fetch', (event) => {
 
   // Bypass Service Worker cache/SPA fallback for public store routes & API
   if (url.pathname.startsWith('/toko/') || url.pathname.startsWith('/api/')) {
+    return;
+  }
+
+  // Video (permintaan Range/206) langsung ke jaringan; HTTP cache browser yang menyimpannya
+  if (url.pathname.startsWith('/video/')) {
     return;
   }
 
