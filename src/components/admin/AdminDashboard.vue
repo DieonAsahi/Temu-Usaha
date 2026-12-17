@@ -75,8 +75,9 @@
               </tbody>
             </table>
             <div v-if="filteredDashboardReports.length" class="flex items-center justify-between border-t border-line bg-surface-soft px-6 py-3 text-sm">
-              <span class="text-ink-2">Menampilkan {{ visibleDashboardReports.length }} dari {{ filteredDashboardReports.length }} konten</span>
+              <span class="text-ink-2">Menampilkan {{ visibleDashboardReports.length }} dari {{ filteredDashboardReports.length }}{{ hasMoreReports ? "+" : "" }} konten</span>
               <button v-if="visibleDashboardReports.length < filteredDashboardReports.length" type="button" class="inline-flex items-center gap-1 font-medium text-brand hover:underline" @click="dashboardLimit += 10">Muat lebih banyak<UiIcon name="chevron-down" :size="14" /></button>
+              <button v-else-if="hasMoreReports" type="button" class="inline-flex items-center gap-1 font-medium text-brand hover:underline disabled:opacity-50" :disabled="isLoading" @click="loadOlder('laporan')">{{ isLoading ? 'Memuat…' : 'Muat laporan lama' }}<UiIcon name="chevron-down" :size="14" /></button>
             </div>
           </div>
         </section>
@@ -245,8 +246,9 @@
             </tbody>
           </table>
           <div v-if="filteredAuditLogs.length" class="admin-no-print flex items-center justify-between border-t border-line bg-surface-soft px-6 py-3 text-sm">
-            <span class="text-ink-2">Menampilkan {{ visibleAuditLogs.length }} dari {{ filteredAuditLogs.length }} tindakan</span>
+            <span class="text-ink-2">Menampilkan {{ visibleAuditLogs.length }} dari {{ filteredAuditLogs.length }}{{ hasMoreAudits ? "+" : "" }} tindakan</span>
             <button v-if="visibleAuditLogs.length < filteredAuditLogs.length" type="button" class="inline-flex items-center gap-1 font-medium text-brand hover:underline" @click="auditLimit += 15">Muat lebih banyak<UiIcon name="chevron-down" :size="14" /></button>
+            <button v-else-if="hasMoreAudits" type="button" class="inline-flex items-center gap-1 font-medium text-brand hover:underline disabled:opacity-50" :disabled="isLoading" @click="loadOlder('audit')">{{ isLoading ? 'Memuat…' : 'Muat catatan lama' }}<UiIcon name="chevron-down" :size="14" /></button>
           </div>
         </section>
       </template>
@@ -295,6 +297,9 @@ const {
   summary,
   networkError,
   disputeError,
+  hasMoreReports,
+  hasMoreAudits,
+  loadOlderHistory,
   loadDashboardData,
   getSignedEvidenceUrl,
   getSignedEvidenceUrls,
@@ -306,6 +311,12 @@ const {
 
 const { adminTab: activeTab, adminPendingCount } = useAdminNav();
 const exportOpen = ref(false);
+
+function loadOlder(kind: 'laporan' | 'audit') {
+  return loadOlderHistory(kind).catch((err) => {
+    showToast(mapSafeErrorMessage(err, 'Gagal memuat data lama.'), 'error');
+  });
+}
 
 function reloadData() {
   return loadDashboardData().catch((err) => {

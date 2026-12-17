@@ -85,8 +85,9 @@ export interface AdminPlatformSummary {
 export type ModerationActionChoice = 'abaikan' | 'peringatkan' | 'sembunyikan' | 'tangguhkan' | 'blokir' | 'tandai_selesai';
 export type DisputeOutcome = 'selesai' | 'batal';
 
-const REPORT_LIMIT = 500;
-const AUDIT_LIMIT = 500;
+/** Laporan yang sudah diputus dan Log Audit dimuat per halaman; laporan yang belum diputus selalu dimuat semua. */
+const HISTORY_PAGE = 500;
+const OPEN_REPORT_MAX = 2000;
 const DISPUTE_LIMIT = 200;
 
 const DB_TO_UI_STATUS: Record<string, AdminReportStatus> = {
@@ -167,6 +168,10 @@ export function useAdminPanel() {
   const auditLogs = ref<AdminAuditRow[]>([]);
   const networkError = ref('');
   const disputeError = ref('');
+  const reportHistoryLimit = ref(HISTORY_PAGE);
+  const auditHistoryLimit = ref(HISTORY_PAGE);
+  const hasMoreReports = ref(false);
+  const hasMoreAudits = ref(false);
   const summary = ref<AdminPlatformSummary>({
     pengguna: null,
     komunitasAktif: null,
@@ -287,9 +292,10 @@ export function useAdminPanel() {
     if (!isSupabaseConfigured || !supabase) return;
     isLoading.value = true;
     try {
-      const [reportsRes, auditRes, networkRes, disputesRes] = await Promise.all([
-        supabase.from('reports').select('*').order('dibuat_pada', { ascending: false }).limit(REPORT_LIMIT),
-        supabase.from('admin_actions').select('*').order('waktu', { ascending: false }).limit(AUDIT_LIMIT),
+      const [openRes, decidedRes, auditRes, networkRes, disputesRes] = await Promise.all([
+        supabase.from('reports').select('*').in('status', ['terbuka', 'dalam_tinjauan']).order('dibuat_pada', { ascending: false }).limit(OPEN_REPORT_MAX),
+        supabase.from('reports').select('*').in('status', ['selesai', 'diabaikan']).order('dibuat_pada', { ascending: false }).limit(reportHistoryLimit.value),
+        supabase.from('admin_actions').select('*').order('waktu', { ascending: false }).limit(auditHistoryLimit.value),
         loadNetworkAdmin().then(
           (data) => ({ data, error: '' }),
           (err: unknown) => ({ data: null, error: mapSafeErrorMessage(err, 'Laporan jejaring belum dapat dimuat.') })
@@ -304,8 +310,9 @@ export function useAdminPanel() {
         loadSummary()
       ]);
 
-      if (reportsRes.error) {
-        throw new Error(mapSafeErrorMessage(reportsRes.error, 'Gagal memuat antrean laporan.'));
+      const reportsError = openRes.error || decidedRes.error;
+      if (reportsError) {
+        throw new Error(mapSafeErrorMessage(reportsError, 'Gagal memuat antrean laporan.'));
       }
       if (auditRes.error) {
         throw new Error(mapSafeErrorMessage(auditRes.error, 'Gagal memuat log audit admin.'));
@@ -314,8 +321,11 @@ export function useAdminPanel() {
       disputeError.value = disputesRes.error ? mapSafeErrorMessage(disputesRes.error, 'Aduan transaksi belum dapat dimuat.') : '';
       const rawDisputes = (disputesRes.error ? [] : disputesRes.data || []) as Array<Record<string, unknown>>;
 
-      const rawReports = (reportsRes.data || []) as Array<Record<string, unknown>>;
+      const decidedRows = (decidedRes.data || []) as Array<Record<string, unknown>>;
+      const rawReports = [...((openRes.data || []) as Array<Record<string, unknown>>), ...decidedRows];
       const rawAudits = (auditRes.data || []) as Array<Record<string, unknown>>;
+      hasMoreReports.value = decidedRows.length >= reportHistoryLimit.value;
+      hasMoreAudits.value = rawAudits.length >= auditHistoryLimit.value;
       const networkReports = (networkRes.data?.reports || []) as NetworkReport[];
 
       // Kumpulkan id target per jenis, termasuk target yang muncul di Log Audit.
@@ -541,6 +551,13 @@ export function useAdminPanel() {
     } finally {
       isLoading.value = false;
     }
+  }
+
+  /** Muat 500 laporan lama atau 500 catatan Log Audit lama berikutnya. */
+  async function loadOlderHistory(kind: 'laporan' | 'audit') {
+    if (kind === 'laporan') reportHistoryLimit.value += HISTORY_PAGE;
+    else auditHistoryLimit.value += HISTORY_PAGE;
+    await loadDashboardData();
   }
 
   async function getSignedEvidenceUrl(storagePath: string): Promise<string> {
@@ -820,6 +837,9 @@ export function useAdminPanel() {
     summary,
     networkError,
     disputeError,
+    hasMoreReports,
+    hasMoreAudits,
+    loadOlderHistory,
     loadDashboardData,
     getSignedEvidenceUrl,
     getSignedEvidenceUrls,
