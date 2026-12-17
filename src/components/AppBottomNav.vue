@@ -1,7 +1,7 @@
 <template>
   <!-- Bottom nav mobile (blueprint 6.3), memakai token DS v2: putih, border 1px, tanpa bayangan, tab aktif Mint Tint. -->
   <nav class="fixed inset-x-0 bottom-0 z-40 w-full border-t border-line bg-white px-1 pb-[max(4px,env(safe-area-inset-bottom))] pt-1 lg:hidden" aria-label="Menu utama">
-    <div :class="['mx-auto grid w-full max-w-xl items-center text-center', isAdminRoute ? 'grid-cols-3' : 'grid-cols-5']">
+    <div :class="['mx-auto grid w-full max-w-xl items-center text-center', isAdminRoute ? 'grid-cols-4' : 'grid-cols-5']">
       <button
         v-for="item in navItems"
         :key="item.key"
@@ -42,11 +42,12 @@ const items = [
 ];
 
 const { adminTab, adminPendingCount } = useAdminNav();
-/** Di Panel Admin, menu bawah memakai tiga menu admin (Dasbor, Laporan, Log Audit) agar tab bisa dipindah di HP. */
+/** Di Panel Admin, menu bawah memakai empat menu admin (Dasbor, Laporan, Pengguna, Log Audit) agar tab bisa dipindah di HP. */
 const isAdminRoute = computed(() => props.currentPath === '/admin');
 const adminItems = computed(() => [
   { key: 'dasbor', label: 'Dasbor', icon: 'layout-grid', count: 0 },
   { key: 'laporan', label: 'Laporan', icon: 'flag', count: adminPendingCount.value },
+  { key: 'pengguna', label: 'Pengguna', icon: 'users', count: 0 },
   { key: 'audit', label: 'Log Audit', icon: 'file-text', count: 0 }
 ]);
 const navItems = computed<Array<{ key: string; label: string; icon: string; count?: number }>>(() => (isAdminRoute.value ? adminItems.value : items));

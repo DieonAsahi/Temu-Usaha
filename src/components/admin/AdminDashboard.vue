@@ -17,7 +17,7 @@
         <nav aria-label="Breadcrumb" class="flex items-center gap-1.5 text-ink-2">
           <span>Admin</span><UiIcon name="chevron-right" :size="14" />
           <template v-if="activeTab === 'laporan' && selectedReport"><button type="button" class="hover:text-brand" @click="selectedReport = null">Laporan</button><UiIcon name="chevron-right" :size="14" /><span class="font-medium text-ink">{{ reportCode(selectedReport) }}</span></template>
-          <span v-else class="font-medium text-ink">{{ activeTab === 'dasbor' ? 'Dasbor' : activeTab === 'laporan' ? 'Laporan' : 'Log Audit' }}</span>
+          <span v-else class="font-medium text-ink">{{ activeTab === 'dasbor' ? 'Dasbor' : activeTab === 'laporan' ? 'Laporan' : activeTab === 'pengguna' ? 'Pengguna' : 'Log Audit' }}</span>
         </nav>
         <span class="flex items-center gap-4 text-ink-2">
           <button type="button" class="inline-flex items-center gap-1.5 whitespace-nowrap font-medium text-brand hover:underline disabled:opacity-50" :disabled="isLoading" @click="reloadData"><UiIcon name="refresh" :size="14" :class="isLoading ? 'animate-spin' : ''" />{{ isLoading ? 'Memuat…' : 'Muat ulang' }}</button>
@@ -170,9 +170,14 @@
                 <textarea id="decision-notes" v-model="decisionNotes" rows="3" maxlength="500" required :class="[inputClass, 'h-24 resize-y py-3']" placeholder="Tulis alasan keputusan untuk arsip." />
                 <div class="flex justify-between text-sm text-ink-2"><span>{{ selectedReport.source === 'aduan' ? 'Tersimpan di catatan admin transaksi dan Log Audit.' : 'Hanya terlihat oleh admin. Masuk ke Log Audit.' }}</span><span>{{ decisionNotes.length }}/500</span></div>
               </div>
+              <div v-if="!isDecided(selectedReport) && decisionAction === 'hapus' && confirmDelete" class="rounded-control border border-danger bg-danger-bg p-4 text-sm text-danger" role="alert">
+                <p class="font-semibold">Hapus "{{ selectedReport.target_title }}" secara permanen?</p>
+                <p class="mt-1">Barang, fotonya, dan datanya di etalase hilang dan tidak bisa dipulihkan. Semua laporan untuk barang ini ikut ditutup, dan pemilik mendapat notifikasi.</p>
+              </div>
               <div v-if="!isDecided(selectedReport)" class="flex justify-end gap-3 pt-1">
                 <UiButton variant="ghost" @click="resetDecision">Batal</UiButton>
-                <UiButton :loading="isSubmitting" :disabled="!decisionAction" @click="submitDecision">Terapkan Tindakan</UiButton>
+                <UiButton v-if="decisionAction === 'hapus'" variant="danger" :loading="isSubmitting" @click="confirmDelete ? submitDecision() : askDeleteConfirm()">{{ confirmDelete ? 'Ya, hapus permanen' : 'Hapus permanen…' }}</UiButton>
+                <UiButton v-else :loading="isSubmitting" :disabled="!decisionAction" @click="submitDecision">Terapkan Tindakan</UiButton>
               </div>
             </section>
 
@@ -198,6 +203,22 @@
           <NetworkModerationView :focus-target-id="networkFocusId" @changed="reloadData" />
         </div>
       </template>
+
+      <!-- PENGGUNA -->
+      <AdminUsersView
+        v-else-if="activeTab === 'pengguna'"
+        :users="users"
+        :loading="usersLoading"
+        :error="usersError"
+        :truncated="usersTruncated"
+        :submitting="isSubmitting"
+        :admin-id="currentUser?.id || ''"
+        :load-detail="loadUserDetail"
+        :set-status="setAccountStatus"
+        :format-action="auditActionText"
+        :format-note="auditNote"
+        @inspect-report="inspectReport"
+      />
 
       <!-- LOG AUDIT -->
       <template v-else>
@@ -274,6 +295,7 @@ import {
   type ModerationActionChoice
 } from '../../composables/useAdminPanel';
 import NetworkModerationView from './NetworkModerationView.vue';
+import AdminUsersView from './AdminUsersView.vue';
 import { showToast } from '../../composables/useToast';
 import { mapSafeErrorMessage } from '../../lib/safeError';
 import { useAdminNav } from '../../composables/useAdminNav';
@@ -306,10 +328,19 @@ const {
   markReportInReview,
   applyReportDecision,
   restoreTarget,
-  resolveDispute
+  resolveDispute,
+  users,
+  usersLoading,
+  usersError,
+  usersTruncated,
+  loadUsers,
+  loadUserDetail,
+  setAccountStatus
 } = useAdminPanel();
 
 const { adminTab: activeTab, adminPendingCount } = useAdminNav();
+// Daftar pengguna dimuat saat tab Pengguna dibuka (dan dimuat ulang tiap kali dibuka lagi).
+watch([activeTab, isAdmin], ([tab, ok]) => { if (tab === 'pengguna' && ok) void loadUsers(); }, { immediate: true });
 const exportOpen = ref(false);
 
 function loadOlder(kind: 'laporan' | 'audit') {
@@ -319,6 +350,7 @@ function loadOlder(kind: 'laporan' | 'audit') {
 }
 
 function reloadData() {
+  if (activeTab.value === 'pengguna') void loadUsers();
   return loadDashboardData().catch((err) => {
     showToast(mapSafeErrorMessage(err, 'Gagal memuat data Panel Admin.'), 'error');
   });
@@ -489,6 +521,7 @@ const ACTION_DESCRIPTIONS: Record<ModerationActionChoice, string> = {
   abaikan: 'Konten tidak melanggar aturan.',
   peringatkan: 'Status akun pemilik jadi Peringatan, tokonya tidak tampil di Katalog.',
   sembunyikan: 'Konten tidak tampil di Katalog. Bisa ditampilkan lagi dari bagian Pulihkan.',
+  hapus: 'Barang dihapus dari etalase untuk selamanya. Tidak bisa dipulihkan.',
   tangguhkan: 'Akun pemilik ditangguhkan, semua postingannya disembunyikan.',
   blokir: 'Akun pemilik diblokir permanen, semua postingannya disembunyikan.',
   tandai_selesai: 'Masalah sudah ditangani di luar aplikasi, misalnya lewat chat dengan kedua pihak.'
@@ -548,7 +581,18 @@ function selectReport(rep: AdminReportRow) {
   void markReportInReview(rep);
 }
 
+const confirmDelete = ref(false);
+watch(decisionAction, () => { confirmDelete.value = false; });
+function askDeleteConfirm() {
+  if (decisionNotes.value.trim().length < 5) {
+    showToast('Tulis alasan penghapusan minimal 5 karakter.', 'error');
+    return;
+  }
+  confirmDelete.value = true;
+}
+
 function resetDecision() {
+  confirmDelete.value = false;
   // Aduan transaksi tidak punya pilihan bawaan: admin harus memilih sendiri.
   decisionAction.value = selectedReport.value?.source === 'aduan' ? '' : 'abaikan';
   decisionNotes.value = '';
@@ -606,7 +650,7 @@ async function submitDecision() {
         action: decisionAction.value as ModerationActionChoice,
         notes: decisionNotes.value
       });
-      showToast('Tindakan moderasi berhasil diterapkan dan dicatat ke Log Audit.', 'success');
+      showToast(decisionAction.value === 'hapus' ? 'Barang dihapus permanen. Laporannya ditutup dan pemilik diberi tahu.' : 'Tindakan moderasi berhasil diterapkan dan dicatat ke Log Audit.', 'success');
     }
     const next = (isDispute ? disputeQueue.value : contentQueue.value)[0];
     if (next) selectReport(next);

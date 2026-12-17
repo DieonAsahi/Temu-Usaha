@@ -82,7 +82,40 @@ export interface AdminPlatformSummary {
   tindakan30Hari: number | null;
 }
 
-export type ModerationActionChoice = 'abaikan' | 'peringatkan' | 'sembunyikan' | 'tangguhkan' | 'blokir' | 'tandai_selesai';
+/** Baris daftar pengguna di halaman Pengguna (admin). */
+export interface AdminUserRow {
+  id: string;
+  nama: string;
+  toko: string;
+  label: string;
+  slug: string | null;
+  kota: string;
+  jenis_usaha: string;
+  peran: string;
+  status: string;
+  alasan_sanksi: string;
+  transaksi_selesai: number;
+  email_terverifikasi: boolean;
+  lokasi_terverifikasi: boolean;
+  dibuat_pada: string;
+}
+export interface AdminUserDetail {
+  listings: { total: number; aktif: number; disembunyikan: number; lainnya: number };
+  products: { total: number; aktif: number; disembunyikan: number; lainnya: number };
+  reportsAgainst: AdminReportRow[];
+  reportsMade: number;
+  history: AdminAuditRow[];
+}
+export type AccountStatusChoice = 'aktif' | 'peringatan' | 'ditangguhkan' | 'diblokir';
+export const ACCOUNT_STATUS_LABEL: Record<string, string> = {
+  aktif: 'Aktif',
+  peringatan: 'Peringatan',
+  ditangguhkan: 'Ditangguhkan',
+  diblokir: 'Diblokir'
+};
+const USER_LIST_MAX = 2000;
+
+export type ModerationActionChoice = 'abaikan' | 'peringatkan' | 'sembunyikan' | 'hapus' | 'tangguhkan' | 'blokir' | 'tandai_selesai';
 export type DisputeOutcome = 'selesai' | 'batal';
 
 /** Laporan yang sudah diputus dan Log Audit dimuat per halaman; laporan yang belum diputus selalu dimuat semua. */
@@ -107,6 +140,7 @@ export const ACTION_TITLES: Record<ModerationActionChoice, string> = {
   abaikan: 'Abaikan laporan',
   peringatkan: 'Peringatkan penjual',
   sembunyikan: 'Sembunyikan konten',
+  hapus: 'Hapus barang permanen',
   tangguhkan: 'Tangguhkan akun',
   blokir: 'Blokir permanen',
   tandai_selesai: 'Tandai sudah ditangani'
@@ -131,7 +165,8 @@ export function normalizeTargetKind(raw: string): AdminTargetKind {
 
 /** Tindakan yang masuk akal per jenis target laporan konten. */
 export function actionsForKind(kind: AdminTargetKind): ModerationActionChoice[] {
-  if (kind === 'product' || kind === 'listing') return ['abaikan', 'peringatkan', 'sembunyikan', 'tangguhkan'];
+  if (kind === 'product') return ['abaikan', 'peringatkan', 'sembunyikan', 'hapus', 'tangguhkan'];
+  if (kind === 'listing') return ['abaikan', 'peringatkan', 'sembunyikan', 'tangguhkan'];
   if (kind === 'profile') return ['abaikan', 'peringatkan', 'tangguhkan', 'blokir'];
   return ['abaikan', 'tandai_selesai'];
 }
@@ -179,6 +214,11 @@ export function useAdminPanel() {
     tokoAktif: null,
     tindakan30Hari: null
   });
+
+  const users = ref<AdminUserRow[]>([]);
+  const usersLoading = ref(false);
+  const usersError = ref('');
+  const usersTruncated = ref(false);
 
   async function fetchProfiles(ids: string[]): Promise<Map<string, ProfileInfo>> {
     const map = new Map<string, ProfileInfo>();
@@ -678,6 +718,11 @@ export function useAdminPanel() {
       throw new Error('Tindakan ini tidak berlaku untuk jenis laporan tersebut.');
     }
 
+    if (action === 'hapus') {
+      await deleteProductPermanently({ adminId: payload.adminId, report, notes: cleanNotes });
+      return;
+    }
+
     isSubmitting.value = true;
     try {
       if (action === 'sembunyikan') {
@@ -829,6 +874,152 @@ export function useAdminPanel() {
     }
   }
 
+  /** Daftar semua akun untuk halaman Pengguna. Admin boleh membaca tabel profiles (RLS). */
+  async function loadUsers() {
+    if (!isSupabaseConfigured || !supabase) return;
+    usersLoading.value = true;
+    usersError.value = '';
+    try {
+      const { data, error } = await supabase
+        .from('profiles')
+        .select('id, nama_tampilan, nama_toko_profesi, slug_toko, area_kota, jenis_usaha, peran_sistem, status_akun, alasan_sanksi, jumlah_transaksi_selesai, email_terverifikasi, lokasi_terverifikasi, dibuat_pada')
+        .order('dibuat_pada', { ascending: false })
+        .limit(USER_LIST_MAX + 1);
+      if (error) throw error;
+      const rows = (data || []) as Array<Record<string, unknown>>;
+      usersTruncated.value = rows.length > USER_LIST_MAX;
+      users.value = rows.slice(0, USER_LIST_MAX).map((p) => ({
+        id: str(p.id),
+        nama: str(p.nama_tampilan) || 'Pengguna',
+        toko: str(p.nama_toko_profesi),
+        label: personLabel(p),
+        slug: p.slug_toko ? str(p.slug_toko) : null,
+        kota: str(p.area_kota),
+        jenis_usaha: str(p.jenis_usaha),
+        peran: str(p.peran_sistem, 'pengguna'),
+        status: str(p.status_akun, 'aktif'),
+        alasan_sanksi: str(p.alasan_sanksi),
+        transaksi_selesai: Number(p.jumlah_transaksi_selesai) || 0,
+        email_terverifikasi: p.email_terverifikasi === true,
+        lokasi_terverifikasi: p.lokasi_terverifikasi === true,
+        dibuat_pada: str(p.dibuat_pada)
+      }));
+    } catch (err) {
+      usersError.value = mapSafeErrorMessage(err, 'Daftar pengguna belum dapat dimuat.');
+    } finally {
+      usersLoading.value = false;
+    }
+  }
+
+  /** Ringkasan satu akun: jumlah postingan/barang, laporan terhadapnya, dan riwayat tindakan admin. */
+  async function loadUserDetail(userId: string): Promise<AdminUserDetail> {
+    const count = (rows: Array<{ status?: string | null }>) => ({
+      total: rows.length,
+      aktif: rows.filter((r) => r.status === 'aktif').length,
+      disembunyikan: rows.filter((r) => r.status === 'disembunyikan').length,
+      lainnya: rows.filter((r) => r.status !== 'aktif' && r.status !== 'disembunyikan').length
+    });
+    const empty = { total: 0, aktif: 0, disembunyikan: 0, lainnya: 0 };
+    if (!supabase || !isUuid(userId)) {
+      return { listings: empty, products: empty, reportsAgainst: [], reportsMade: 0, history: [] };
+    }
+    const [ls, ps, made, hist] = await Promise.all([
+      supabase.from('listings').select('id, status').eq('user_id', userId).limit(500),
+      supabase.from('showcase_products').select('id, status').eq('owner_id', userId).limit(500),
+      supabase.from('reports').select('id', { count: 'exact', head: true }).eq('reporter_id', userId),
+      supabase.from('admin_actions').select('id, admin_id, aksi, target_type, target_id, alasan, waktu').eq('target_id', userId).order('waktu', { ascending: false }).limit(50)
+    ]);
+    const admins = await fetchProfiles(uniq(((hist.data || []) as Array<Record<string, unknown>>).map((a) => str(a.admin_id))));
+    return {
+      listings: count((ls.data || []) as Array<{ status?: string | null }>),
+      products: count((ps.data || []) as Array<{ status?: string | null }>),
+      reportsAgainst: reports.value.filter((r) => r.owner_id === userId || (r.target_kind === 'profile' && r.target_id === userId)),
+      reportsMade: made.count || 0,
+      history: ((hist.data || []) as Array<Record<string, unknown>>).map((a) => ({
+        id: str(a.id),
+        admin_id: str(a.admin_id),
+        admin_nama: admins.get(str(a.admin_id))?.label || 'Admin',
+        aksi: str(a.aksi),
+        target_type: str(a.target_type),
+        target_id: str(a.target_id),
+        target_nama: '',
+        target_jenis: str(a.target_type),
+        alasan: str(a.alasan),
+        waktu: str(a.waktu)
+      }))
+    };
+  }
+
+  /**
+   * Sanksi langsung dari halaman Pengguna (tanpa laporan). RPC admin_set_account_sanction
+   * menyembunyikan postingan saat ditangguhkan/diblokir dan menulis Log Audit sendiri.
+   * Memulihkan akun yang ditangguhkan/diblokir juga menampilkan lagi postingannya.
+   */
+  async function setAccountStatus(payload: { adminId: string; user: AdminUserRow; status: AccountStatusChoice; notes: string }) {
+    if (!isSupabaseConfigured || !supabase) throw new Error('Layanan moderasi belum tersedia.');
+    const cleanNotes = payload.notes.trim();
+    if (cleanNotes.length < 5) throw new Error('Tulis alasan minimal 5 karakter.');
+    if (payload.user.peran === 'admin') throw new Error('Akun admin tidak bisa diberi sanksi dari panel.');
+    if (payload.user.id === payload.adminId) throw new Error('Anda tidak bisa memberi sanksi pada akun sendiri.');
+    if (payload.user.status === payload.status) throw new Error('Status akun sudah sama.');
+    isSubmitting.value = true;
+    try {
+      const previous = payload.user.status;
+      const { error } = await supabase.rpc('admin_set_account_sanction', {
+        p_profile_id: payload.user.id,
+        p_status: payload.status,
+        p_reason: cleanNotes
+      });
+      if (error) throw new Error(mapSafeErrorMessage(error, 'Gagal mengubah status akun.'));
+      let restoredPosts = 0;
+      let skippedPosts = 0;
+      if (payload.status === 'aktif' && (previous === 'ditangguhkan' || previous === 'diblokir')) {
+        ({ restored: restoredPosts, skipped: skippedPosts } = await restoreOwnerListings(payload.user.id, cleanNotes, payload.adminId));
+      }
+      const row = users.value.find((u) => u.id === payload.user.id);
+      if (row) {
+        row.status = payload.status;
+        row.alasan_sanksi = cleanNotes;
+      }
+      await loadDashboardData();
+      return { restoredPosts, skippedPosts };
+    } finally {
+      isSubmitting.value = false;
+    }
+  }
+
+  /** Hapus permanen barang etalase lewat RPC (RPC menulis Log Audit "hapus_produk_etalase" sendiri). */
+  async function deleteProductPermanently(payload: { adminId: string; report: AdminReportRow; notes: string }) {
+    if (!isSupabaseConfigured || !supabase) throw new Error('Layanan moderasi belum tersedia.');
+    const { report } = payload;
+    const cleanNotes = payload.notes.trim();
+    if (cleanNotes.length < 5) throw new Error('Tulis alasan penghapusan minimal 5 karakter.');
+    if (report.source !== 'konten' || report.target_kind !== 'product') throw new Error('Hanya barang etalase yang bisa dihapus permanen.');
+    isSubmitting.value = true;
+    try {
+      const { data, error } = await supabase.rpc('admin_delete_showcase_product', { p_product_id: report.target_id });
+      if (error) throw new Error(mapSafeErrorMessage(error, 'Gagal menghapus barang.'));
+      if (data === false) throw new Error('Barang tidak ditemukan atau sudah dihapus.');
+      // Tutup laporan barang ini (semua pelapor) supaya tidak tertinggal di antrean.
+      const open = reports.value.filter((r) => r.source === 'konten' && r.target_kind === 'product' && r.target_id === report.target_id && (r.status === 'menunggu' || r.status === 'ditinjau'));
+      const ids = uniq([report.id, ...open.map((r) => r.id)]);
+      const { error: repErr } = await supabase
+        .from('reports')
+        .update({
+          status: 'selesai',
+          tindakan_admin: `${ACTION_TITLES.hapus}: ${cleanNotes}`,
+          ditangani_oleh: payload.adminId,
+          ditangani_pada: new Date().toISOString()
+        })
+        .in('id', ids)
+        .in('status', ['terbuka', 'dalam_tinjauan']);
+      await loadDashboardData();
+      if (repErr) throw new Error('Barang sudah dihapus, tetapi status laporan gagal diperbarui.');
+    } finally {
+      isSubmitting.value = false;
+    }
+  }
+
   return {
     isLoading,
     isSubmitting,
@@ -846,6 +1037,14 @@ export function useAdminPanel() {
     markReportInReview,
     applyReportDecision,
     restoreTarget,
-    resolveDispute
+    resolveDispute,
+    users,
+    usersLoading,
+    usersError,
+    usersTruncated,
+    loadUsers,
+    loadUserDetail,
+    setAccountStatus,
+    deleteProductPermanently
   };
 }

@@ -205,6 +205,7 @@ const menuItems = computed(() => {
     return [
       { key: 'dasbor', label: 'Dasbor', icon: 'layout-grid', active: adminTab.value === 'dasbor', count: 0, onClick: () => (adminTab.value = 'dasbor') },
       { key: 'laporan', label: 'Laporan', icon: 'flag', active: adminTab.value === 'laporan', count: adminPendingCount.value, onClick: () => (adminTab.value = 'laporan') },
+      { key: 'pengguna', label: 'Pengguna', icon: 'users', active: adminTab.value === 'pengguna', count: 0, onClick: () => (adminTab.value = 'pengguna') },
       { key: 'audit', label: 'Log Audit', icon: 'file-text', active: adminTab.value === 'audit', count: 0, onClick: () => (adminTab.value = 'audit') }
     ];
   }
