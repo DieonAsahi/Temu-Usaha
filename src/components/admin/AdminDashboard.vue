@@ -20,8 +20,9 @@
           <span v-else class="font-medium text-ink">{{ activeTab === 'dasbor' ? 'Dasbor' : activeTab === 'laporan' ? 'Laporan' : 'Log Audit' }}</span>
         </nav>
         <span class="flex items-center gap-4 text-ink-2">
-          <button type="button" class="inline-flex items-center gap-1.5 font-medium text-brand hover:underline disabled:opacity-50" :disabled="isLoading" @click="reloadData"><UiIcon name="refresh" :size="14" :class="isLoading ? 'animate-spin' : ''" />{{ isLoading ? 'Memuat…' : 'Muat ulang' }}</button>
-          <span class="flex items-center gap-1.5"><UiIcon name="shield" :size="14" />Sesi admin aktif</span>
+          <button type="button" class="inline-flex items-center gap-1.5 whitespace-nowrap font-medium text-brand hover:underline disabled:opacity-50" :disabled="isLoading" @click="reloadData"><UiIcon name="refresh" :size="14" :class="isLoading ? 'animate-spin' : ''" />{{ isLoading ? 'Memuat…' : 'Muat ulang' }}</button>
+          <span v-if="lastSyncedAt" class="hidden text-xs text-ink-3 sm:inline">Diperbarui {{ timeLabel(lastSyncedAt.toISOString()) }} · otomatis tiap menit</span>
+          <span class="hidden items-center gap-1.5 whitespace-nowrap sm:flex"><UiIcon name="shield" :size="14" />Sesi admin aktif</span>
         </span>
       </div>
 
@@ -119,10 +120,15 @@
             </section>
 
             <section class="rounded-card border border-line bg-white p-6">
-              <div class="flex items-center justify-between"><p class="flex items-center gap-2 micro-label text-ink-3"><UiIcon name="lock" :size="14" />Bukti privat</p><span class="text-sm text-ink-2">{{ selectedReport.foto_bukti ? '1 berkas' : 'Tidak ada berkas' }}</span></div>
-              <div v-if="selectedReport.foto_bukti" class="mt-4">
-                <div class="flex h-[104px] w-[104px] flex-col items-center justify-center gap-2 rounded-control border border-line bg-surface-soft text-ink-2"><UiIcon name="image" :size="20" /><span class="text-xs">bukti-1</span></div>
-                <button type="button" class="mt-2 inline-flex items-center gap-1 text-sm font-medium text-brand hover:underline" :disabled="openingEvidence" @click="handleOpenEvidence(selectedReport.foto_bukti)"><UiIcon name="eye" :size="14" />{{ openingEvidence ? 'Membuka…' : 'Buka' }}</button>
+              <div class="flex items-center justify-between"><p class="flex items-center gap-2 micro-label text-ink-3"><UiIcon name="lock" :size="14" />Bukti privat</p><span class="text-sm text-ink-2">{{ selectedReport.foto_bukti_list.length ? `${selectedReport.foto_bukti_list.length} berkas` : 'Tidak ada berkas' }}</span></div>
+              <div v-if="selectedReport.foto_bukti_list.length" class="mt-4 flex flex-wrap gap-4">
+                <div v-for="(path, index) in selectedReport.foto_bukti_list" :key="path">
+                  <button type="button" class="block h-[104px] w-[104px] overflow-hidden rounded-control border border-line bg-surface-soft text-ink-2" :aria-label="`Perbesar bukti ${index + 1}`" @click="evidencePreviews[index] ? (lightboxUrl = evidencePreviews[index]) : handleOpenEvidence(path)">
+                    <img v-if="evidencePreviews[index]" :src="evidencePreviews[index]" :alt="`Bukti ${index + 1}`" class="h-full w-full object-cover" />
+                    <span v-else class="flex h-full w-full flex-col items-center justify-center gap-2"><UiIcon name="image" :size="20" /><span class="text-xs">{{ loadingPreviews ? 'Memuat…' : `bukti-${index + 1}` }}</span></span>
+                  </button>
+                  <button type="button" class="mt-2 inline-flex items-center gap-1 text-sm font-medium text-brand hover:underline" :disabled="openingEvidence" @click="handleOpenEvidence(path)"><UiIcon name="eye" :size="14" />Buka di tab baru</button>
+                </div>
               </div>
               <p class="mt-4 flex items-center gap-2 rounded-control bg-mint-tint px-4 py-3 text-sm text-brand"><UiIcon name="shield" :size="16" />Bukti disimpan di bucket privat. Hanya admin yang bisa melihat, dan tautan berlaku 5 menit.</p>
             </section>
@@ -191,12 +197,16 @@
             <UiIcon name="search" :size="16" class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink-3" />
             <input v-model="auditSearch" type="search" placeholder="Cari admin, target, atau catatan" aria-label="Cari log audit" :class="[inputClass, 'pl-9']" />
           </div>
-          <select v-model="auditRange" aria-label="Rentang waktu" :class="inputClass"><option value="7d">7 hari terakhir</option><option value="30d">30 hari terakhir</option><option value="all">Semua waktu</option></select>
-          <select v-model="auditActionFilter" aria-label="Jenis tindakan" :class="inputClass"><option value="all">Semua tindakan</option><option v-for="act in uniqueAuditActions" :key="act" :value="act">{{ actionLabel(act) }}</option></select>
+          <div class="relative"><svg class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-2" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2" /><path d="M16 2v4M8 2v4M3 10h18" /></svg><select v-model="auditRange" aria-label="Rentang waktu" :class="[inputClass, 'pl-9 font-medium']"><option value="7d">7 hari terakhir</option><option value="30d">30 hari terakhir</option><option value="all">Semua waktu</option></select></div>
+          <select v-model="auditActionFilter" aria-label="Jenis tindakan" :class="[inputClass, 'font-medium']"><option value="all">Semua tindakan</option><option v-for="act in uniqueAuditActions" :key="act" :value="act">{{ actionLabel(act) }}</option></select>
         </div>
-        <section class="mt-6 overflow-x-auto rounded-card border border-line bg-white">
-          <div class="flex items-center justify-between border-b border-line px-6 py-4">
-            <p class="flex items-center gap-2"><span class="micro-label text-ink-3">Riwayat tindakan</span><span class="text-sm text-ink-2">{{ filteredAuditLogs.length }} tindakan</span></p>
+        <section class="admin-print-area mt-6 overflow-x-auto rounded-card border border-line bg-white">
+          <div class="hidden px-6 pt-6 print:block">
+            <p class="text-lg font-semibold text-ink">Log Audit Admin TemuUsaha</p>
+            <p class="text-sm text-ink-2">{{ printRangeLabel }} · dicetak {{ formatDate(new Date().toISOString()) }} oleh {{ currentUser?.nama_tampilan || 'Admin' }}</p>
+          </div>
+          <div class="flex flex-wrap items-center justify-between gap-2 border-b border-line px-6 py-4">
+            <p class="flex items-center gap-2 whitespace-nowrap"><span class="micro-label text-ink-3">Riwayat tindakan</span><span class="text-sm text-ink-2">{{ filteredAuditLogs.length }} tindakan</span></p>
             <span class="flex items-center gap-1.5 text-sm text-ink-2"><UiIcon name="lock" :size="14" />Tidak bisa diubah atau dihapus</span>
           </div>
           <table class="w-full min-w-[900px] text-left text-sm">
@@ -205,26 +215,30 @@
               <tr v-for="log in visibleAuditLogs" :key="log.id" class="border-t border-line align-top">
                 <td class="whitespace-nowrap px-6 py-4 text-ink"><p class="font-medium">{{ dayLabel(log.waktu) }}</p><p class="text-ink-2">{{ timeLabel(log.waktu) }}</p></td>
                 <td class="px-4 py-4 text-ink">{{ log.admin_nama }}</td>
-                <td class="px-4 py-4"><span class="whitespace-nowrap rounded-full border border-line px-3 py-1 text-ink">{{ actionLabel(log.aksi) }}</span></td>
-                <td class="px-4 py-4"><p class="font-semibold text-ink">{{ log.target_nama }}</p><p class="text-ink-2">{{ typeLabel(log.target_type) }}</p></td>
+                <td class="px-4 py-4"><span class="inline-flex h-7 items-center whitespace-nowrap rounded-full border border-line bg-surface-soft px-3 text-sm text-ink">{{ actionLabel(log.aksi) }}</span></td>
+                <td class="px-4 py-4"><p class="font-semibold text-ink">{{ log.target_nama }}</p><p class="text-ink-2">{{ typeLabel(log.target_jenis) }}</p></td>
                 <td class="max-w-[260px] truncate px-4 py-4 text-ink-2" :title="log.alasan">{{ log.alasan || '-' }}</td>
-                <td class="px-6 py-4 text-right font-mono text-xs text-ink-2">{{ shortId(log.id).toUpperCase() }}</td>
+                <td class="whitespace-nowrap px-6 py-4 text-right text-ink-2" :title="log.id">{{ auditCode(log.id) }}</td>
               </tr>
               <tr v-if="!visibleAuditLogs.length"><td colspan="6" class="px-6 py-10 text-center text-ink-3">Belum ada tindakan pada rentang ini.</td></tr>
             </tbody>
           </table>
-          <div v-if="filteredAuditLogs.length" class="flex items-center justify-between border-t border-line bg-surface-soft px-6 py-3 text-sm">
+          <div v-if="filteredAuditLogs.length" class="admin-no-print flex items-center justify-between border-t border-line bg-surface-soft px-6 py-3 text-sm">
             <span class="text-ink-2">Menampilkan {{ visibleAuditLogs.length }} dari {{ filteredAuditLogs.length }} tindakan</span>
             <button v-if="visibleAuditLogs.length < filteredAuditLogs.length" type="button" class="inline-flex items-center gap-1 font-medium text-brand hover:underline" @click="auditLimit += 15">Muat lebih banyak<UiIcon name="chevron-down" :size="14" /></button>
           </div>
         </section>
       </template>
     </template>
+    <div v-if="lightboxUrl" class="admin-no-print fixed inset-0 z-[70] flex items-center justify-center bg-ink/80 p-6" role="dialog" aria-label="Pratinjau bukti" @click.self="lightboxUrl = ''">
+      <img :src="lightboxUrl" alt="Pratinjau bukti" class="max-h-[85vh] max-w-full rounded-card object-contain" />
+      <button type="button" class="absolute right-6 top-6 flex h-10 w-10 items-center justify-center rounded-full bg-white text-ink" aria-label="Tutup pratinjau" @click="lightboxUrl = ''"><UiIcon name="x" :size="18" /></button>
+    </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref, watch } from 'vue';
+import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue';
 import { supabase } from '../../lib/supabase';
 import { useWasteApp } from '../../composables/useWasteApp';
 import {
@@ -259,6 +273,7 @@ const {
   networkError,
   loadDashboardData,
   getSignedEvidenceUrl,
+  getSignedEvidenceUrls,
   markReportInReview,
   applyReportDecision,
   restoreTarget
@@ -320,7 +335,27 @@ async function resolveAccess() {
 }
 
 watch([isAdmin, () => currentUser.value?.id], () => { void resolveAccess(); }, { immediate: true });
-onBeforeUnmount(() => { if (accessTimer) clearTimeout(accessTimer); });
+
+// Pembaruan otomatis: muat ulang tiap 60 detik saat tab terlihat, dan saat admin kembali ke tab.
+const AUTO_REFRESH_MS = 60000;
+const lastSyncedAt = ref<Date | null>(null);
+let autoRefreshTimer: ReturnType<typeof setInterval> | null = null;
+function silentRefresh() {
+  if (!accessGranted || isLoading.value || isSubmitting.value || document.visibilityState !== 'visible') return;
+  void reloadData();
+}
+function handleVisibility() {
+  if (document.visibilityState === 'visible' && lastSyncedAt.value && Date.now() - lastSyncedAt.value.getTime() > 15000) silentRefresh();
+}
+autoRefreshTimer = setInterval(silentRefresh, AUTO_REFRESH_MS);
+document.addEventListener('visibilitychange', handleVisibility);
+watch(isLoading, (loading, wasLoading) => { if (wasLoading && !loading) lastSyncedAt.value = new Date(); });
+
+onBeforeUnmount(() => {
+  if (accessTimer) clearTimeout(accessTimer);
+  if (autoRefreshTimer) clearInterval(autoRefreshTimer);
+  document.removeEventListener('visibilitychange', handleVisibility);
+});
 
 // Tab 1 State
 const dashboardSearch = ref('');
@@ -383,6 +418,26 @@ const decisionAction = ref<ModerationActionChoice>('abaikan');
 const decisionNotes = ref('');
 
 const restoreNotes = ref('');
+const evidencePreviews = ref<string[]>([]);
+const loadingPreviews = ref(false);
+const lightboxUrl = ref('');
+
+// Pratinjau bukti: tautan bertanda tangan 5 menit dibuat saat laporan dipilih.
+watch(
+  () => selectedReport.value?.id,
+  async (id) => {
+    evidencePreviews.value = [];
+    const rep = selectedReport.value;
+    if (!id || !rep || !rep.foto_bukti_list.length) return;
+    loadingPreviews.value = true;
+    try {
+      const urls = await getSignedEvidenceUrls(rep.foto_bukti_list);
+      if (selectedReport.value?.id === id) evidencePreviews.value = urls;
+    } finally {
+      loadingPreviews.value = false;
+    }
+  }
+);
 
 const ACTION_DESCRIPTIONS: Record<ModerationActionChoice, string> = {
   abaikan: 'Konten tidak melanggar aturan. Laporan ditutup sebagai Diabaikan.',
@@ -564,7 +619,24 @@ function exportAuditCsv() {
   URL.revokeObjectURL(url);
 }
 
-function printAuditPdf() {
+const printRangeLabel = computed(() => {
+  const range = auditRange.value === '7d' ? '7 hari terakhir' : auditRange.value === '30d' ? '30 hari terakhir' : 'Semua waktu';
+  const action = auditActionFilter.value === 'all' ? 'semua tindakan' : actionLabel(auditActionFilter.value);
+  return `${range}, ${action}, ${filteredAuditLogs.value.length} tindakan`;
+});
+
+/** Cetak hanya tabel Log Audit (semua baris hasil filter), tanpa navbar dan tombol. */
+async function printAuditPdf() {
+  const previousLimit = auditLimit.value;
+  auditLimit.value = Math.max(previousLimit, filteredAuditLogs.value.length);
+  await nextTick();
+  const cleanup = () => {
+    document.body.classList.remove('admin-print-audit');
+    auditLimit.value = previousLimit;
+    window.removeEventListener('afterprint', cleanup);
+  };
+  document.body.classList.add('admin-print-audit');
+  window.addEventListener('afterprint', cleanup);
   window.print();
 }
 
@@ -658,8 +730,8 @@ function actionLabel(action: string) {
 function reportCode(rep: AdminReportRow) {
   return `LP-${new Date(rep.dibuat_pada).getFullYear()}-${rep.id.replace(/-/g, '').slice(0, 4).toUpperCase()}`;
 }
-function shortId(id: string) {
-  return id.length > 12 ? id.slice(0, 8) : id;
+function auditCode(id: string) {
+  return `AUD-${id.replace(/-/g, '').slice(0, 4).toUpperCase()}`;
 }
 function relative(iso: string) {
   const diff = Date.now() - new Date(iso).getTime();
@@ -689,3 +761,19 @@ const StatusChip = defineComponent({
   }
 });
 </script>
+
+<style>
+/* Gaya cetak Log Audit: hanya area tabel yang tercetak, tabel tidak terpotong. */
+@media print {
+  body.admin-print-audit * { visibility: hidden !important; }
+  body.admin-print-audit .admin-print-area,
+  body.admin-print-audit .admin-print-area * { visibility: visible !important; }
+  body.admin-print-audit .admin-print-area { position: absolute; inset: 0 auto auto 0; width: 100%; margin: 0; border: 0; overflow: visible; }
+  body.admin-print-audit .admin-print-area table { min-width: 0 !important; font-size: 9pt; }
+  body.admin-print-audit .admin-print-area td,
+  body.admin-print-audit .admin-print-area th { padding: 6px 8px !important; }
+  body.admin-print-audit .admin-print-area td.truncate { white-space: normal; overflow: visible; max-width: none; }
+  body.admin-print-audit .admin-print-area tr { break-inside: avoid; }
+  body.admin-print-audit .admin-no-print { display: none !important; }
+}
+</style>

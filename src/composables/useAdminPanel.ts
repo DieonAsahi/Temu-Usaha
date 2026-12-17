@@ -35,6 +35,8 @@ export interface AdminReportRow {
   alasan: string;
   keterangan: string;
   foto_bukti: string;
+  /** Semua foto bukti (foto_bukti + foto_bukti_tambahan bila kolomnya ada). */
+  foto_bukti_list: string[];
   status: AdminReportStatus;
   tindakan_admin: string;
   ditangani_oleh_nama: string;
@@ -50,6 +52,8 @@ export interface AdminAuditRow {
   target_type: string;
   target_id: string;
   target_nama: string;
+  /** Jenis konten target, mis. 'product' atau 'community'. Untuk baris putusan laporan, jenis konten yang dilaporkan. */
+  target_jenis: string;
   alasan: string;
   waktu: string;
 }
@@ -352,6 +356,7 @@ export function useAdminPanel() {
           alasan: str(r.alasan, '-'),
           keterangan: str(r.catatan),
           foto_bukti: str(r.foto_bukti),
+          foto_bukti_list: [str(r.foto_bukti), ...(Array.isArray(r.foto_bukti_tambahan) ? (r.foto_bukti_tambahan as unknown[]).map((x) => str(x)) : [])].filter(Boolean),
           status: DB_TO_UI_STATUS[str(r.status)] || 'menunggu',
           tindakan_admin: str(r.tindakan_admin),
           ditangani_oleh_nama: handlerId ? personName(handlerId, 'Admin') : '',
@@ -380,6 +385,7 @@ export function useAdminPanel() {
           alasan: r.reason,
           keterangan: '',
           foto_bukti: '',
+          foto_bukti_list: [],
           status: NETWORK_TO_UI_STATUS[r.status] || 'menunggu',
           tindakan_admin: r.action_note || '',
           ditangani_oleh_nama: '',
@@ -392,6 +398,7 @@ export function useAdminPanel() {
 
       // Nama target untuk Log Audit. Baris dari trigger memakai target_type 'report' dengan id laporan.
       const reportTitles = new Map(reports.value.map((r) => [r.id, r.target_title]));
+      const reportKinds = new Map(reports.value.map((r) => [r.id, r.target_type]));
       const communityTitles = new Map<string, string>();
       if (networkRes.data) {
         networkRes.data.communities.forEach((c) => communityTitles.set(c.id, c.name || c.title || 'Komunitas'));
@@ -400,7 +407,7 @@ export function useAdminPanel() {
       }
       const auditTargetName = (type: string, id: string) => {
         const kind = normalizeTargetKind(type);
-        if (type === 'report') return reportTitles.get(id) ? `Laporan: ${reportTitles.get(id)}` : 'Laporan';
+        if (type === 'report') return reportTitles.get(id) || 'Laporan';
         if (kind === 'product') return products.get(id)?.title || 'Barang';
         if (kind === 'listing') return listings.get(id)?.title || 'Postingan';
         if (kind === 'profile') return personName(id, 'Akun');
@@ -418,6 +425,7 @@ export function useAdminPanel() {
           target_type: str(a.target_type),
           target_id: str(a.target_id),
           target_nama: auditTargetName(str(a.target_type), str(a.target_id)),
+          target_jenis: str(a.target_type) === 'report' ? reportKinds.get(str(a.target_id)) || 'report' : str(a.target_type),
           alasan: str(a.alasan),
           waktu: str(a.waktu, new Date().toISOString())
         };
@@ -444,6 +452,17 @@ export function useAdminPanel() {
       throw new Error(mapSafeErrorMessage(error, 'Gagal membuat tautan bukti privat (5 menit).'));
     }
     return data.signedUrl;
+  }
+
+  /** Tautan bertanda tangan (5 menit) untuk beberapa bukti sekaligus, dipakai untuk pratinjau. */
+  async function getSignedEvidenceUrls(paths: string[]): Promise<string[]> {
+    const direct = paths.map((p) => (p.startsWith('http://') || p.startsWith('https://') ? p : ''));
+    const privatePaths = paths.filter((p, i) => p && !direct[i]);
+    if (!privatePaths.length || !supabase) return direct;
+    const { data, error } = await supabase.storage.from('report-evidence').createSignedUrls(privatePaths, 300);
+    if (error || !data) return direct;
+    const byPath = new Map(data.map((d) => [d.path || '', d.signedUrl || '']));
+    return paths.map((p, i) => direct[i] || byPath.get(p) || '');
   }
 
   /** Tandai laporan konten sedang ditinjau saat admin membukanya (tidak menulis Log Audit). */
@@ -594,6 +613,7 @@ export function useAdminPanel() {
     networkError,
     loadDashboardData,
     getSignedEvidenceUrl,
+    getSignedEvidenceUrls,
     markReportInReview,
     applyReportDecision,
     restoreTarget

@@ -1566,6 +1566,8 @@ Apakah masih tersedia untuk saya ambil? Terima kasih.`;
     alasan: string;
     catatan: string;
     foto_bukti: string; // Wajib foto bukti!
+    /** Foto bukti ke-2 dan ke-3 (opsional, butuh kolom reports.foto_bukti_tambahan). */
+    foto_bukti_tambahan?: string[];
   }): Promise<{ success: boolean; message?: string }> {
     if (!requireAuth('mengirimkan laporan pengaduan', { type: 'submit_report', payload: data })) {
       return { success: false, message: 'Harap masuk terlebih dahulu.' };
@@ -1593,19 +1595,24 @@ Apakah masih tersedia untuk saya ambil? Terima kasih.`;
         }
 
         // 2. Unggah bukti ke bucket privat agar tidak dapat diakses publik.
-        let photoUrl = data.foto_bukti;
-        if (photoUrl.startsWith('data:') || photoUrl.startsWith('blob:')) {
+        const uploadEvidence = async (raw: string, index: number) => {
+          if (!(raw.startsWith('data:') || raw.startsWith('blob:'))) return raw;
           const uploadRes = await uploadImageToStorage(
-            photoUrl,
-            `reports/${currentUser.value!.id}/${Date.now()}.jpg`,
+            raw,
+            `reports/${currentUser.value!.id}/${Date.now()}-${index}.jpg`,
             'report-evidence'
           );
           if (!uploadRes.path) throw uploadRes.error || new Error('Foto bukti gagal diunggah.');
-          photoUrl = uploadRes.path;
+          return uploadRes.path;
+        };
+        const photoUrl = await uploadEvidence(data.foto_bukti, 0);
+        const extraPhotos: string[] = [];
+        for (const [i, raw] of (data.foto_bukti_tambahan || []).slice(0, 2).entries()) {
+          extraPhotos.push(await uploadEvidence(raw, i + 1));
         }
 
         // 3. Simpan baris laporan
-        const { error: repErr } = await supabase.from('reports').insert({
+        const baseRow: Record<string, unknown> = {
           reporter_id: currentUser.value!.id,
           target_type: data.target_type,
           target_id: data.target_id,
@@ -1613,7 +1620,15 @@ Apakah masih tersedia untuk saya ambil? Terima kasih.`;
           catatan: data.catatan,
           foto_bukti: photoUrl,
           status: 'terbuka'
-        });
+        };
+        let { error: repErr } = await supabase
+          .from('reports')
+          .insert(extraPhotos.length ? ({ ...baseRow, foto_bukti_tambahan: extraPhotos } as Record<string, unknown>) : baseRow);
+        // Bila migrasi foto_bukti_tambahan belum dijalankan, simpan foto pertama saja.
+        if (repErr && extraPhotos.length && /foto_bukti_tambahan/.test(`${repErr.message} ${repErr.details || ''}`)) {
+          ({ error: repErr } = await supabase.from('reports').insert(baseRow));
+          if (!repErr) showToast('Laporan terkirim dengan 1 foto. Foto tambahan belum bisa disimpan.', 'info');
+        }
 
         if (repErr) {
           const safeMsg = mapSafeErrorMessage(repErr, 'Laporan belum dapat dikirim.');
