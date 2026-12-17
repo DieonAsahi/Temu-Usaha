@@ -111,7 +111,7 @@
               </button>
               <div class="flex shrink-0 items-center gap-3 text-xs">
                 <span class="text-[#7A8C86]">{{ notifTime(notif.dibuat_pada) }}</span>
-                <button type="button" class="font-semibold text-[#065F46] hover:underline" @click="markNotificationRead(notif.id)">{{ kindOf(notif) === 'paket' ? 'Buka Paket →' : kindOf(notif) === 'komunitas' ? 'Tinjau →' : kindOf(notif) === 'pesan' ? 'Buka Chat →' : kindOf(notif) === 'transaksi' ? 'Catat ke Buku Kas →' : 'Buka Room →' }}</button>
+                <button type="button" class="font-semibold text-[#065F46] hover:underline" @click="openNotif(notif)">{{ notifCta(notif) }}</button>
               </div>
             </div>
           </template>
@@ -144,7 +144,7 @@
         <p class="mb-3 px-2 text-[11px] font-medium uppercase tracking-[0.05em] text-[#7A8C86]">JENIS NOTIFIKASI</p>
         <ul class="space-y-1">
           <template v-for="kind in notifKinds" :key="kind.value">
-            <li v-if="['semua', 'paket', 'komunitas', 'pesan'].includes(kind.value)">
+            <li v-if="['semua', 'paket', 'komunitas', 'pesan'].includes(kind.value) || kind.count > 0">
               <button type="button" :class="['flex w-full items-center gap-3 rounded-[10px] px-3 py-2.5 text-[13px]', notifKind === kind.value ? 'bg-[#E3F1EC] font-semibold text-[#065F46]' : 'text-[#4B5F59] hover:bg-[#F7FAF9]']" @click="notifKind = kind.value">
                 <UiIcon :name="kind.icon" :size="16" /><span class="flex-1 text-left">{{ kind.label }}</span><span>{{ kind.count }}</span>
               </button>
@@ -153,6 +153,45 @@
         </ul>
         <div class="my-4 border-t border-[#D7E0DD]" />
         <button type="button" class="flex w-full items-center gap-2 px-2 py-2 text-[13px] font-medium text-[#065F46] hover:underline"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" class="h-4 w-4 text-[#4B5F59]"><path d="M10.4 2h3.2l.5 2.1a8.3 8.3 0 0 1 1.7.7l1.9-1L20 6.1l-1 1.9c.3.5.6 1.1.7 1.7l2.1.5v3.2l-2.1.5a8.3 8.3 0 0 1-.7 1.7l1 1.9-2.3 2.3-1.9-1a8.3 8.3 0 0 1-1.7.7l-.5 2.1h-3.2l-.5-2.1a8.3 8.3 0 0 1-1.7-.7l-1.9 1L4 18l1-1.9a8.3 8.3 0 0 1-.7-1.7l-2.1-.5v-3.2l2.1-.5A8.3 8.3 0 0 1 5 8.5L4 6.6l2.3-2.3 1.9 1a8.3 8.3 0 0 1 1.7-.7L10.4 2z" /><circle cx="12" cy="12" r="3" /></svg>Pengaturan notifikasi</button>
+      </aside>
+    </div>
+
+    <!-- LAPORAN SAYA: status laporan yang pernah dikirim pengguna -->
+    <div v-else-if="section === 'laporan'" class="mt-6 grid items-start gap-6 lg:grid-cols-12">
+      <section class="overflow-hidden rounded-[16px] border border-[#D7E0DD] bg-white lg:col-span-8">
+        <div class="flex flex-wrap items-center justify-between gap-3 border-b border-[#D7E0DD] px-6 py-4">
+          <p class="flex items-center gap-2"><span class="text-[11px] font-medium uppercase tracking-[0.05em] text-[#7A8C86]">LAPORAN SAYA</span><span class="text-[13px] text-[#4B5F59]">{{ myReportRows.length }} laporan</span></p>
+          <div class="flex items-center gap-1 rounded-full border border-[#D7E0DD] bg-[#F7FAF9] p-1">
+            <button v-for="opt in REPORT_FILTERS" :key="opt.value" type="button" :class="['rounded-full px-3 py-1.5 text-xs', reportFilter === opt.value ? 'bg-[#E3F1EC] font-semibold text-[#065F46]' : 'text-[#4B5F59]']" @click="reportFilter = opt.value">{{ opt.label }}</button>
+          </div>
+        </div>
+        <p v-if="myReportsLoading" class="px-6 py-10 text-center text-[13px] text-[#4B5F59]">Memuat laporan…</p>
+        <ul v-else-if="filteredReportRows.length" class="divide-y divide-[#D7E0DD]">
+          <li v-for="row in filteredReportRows" :key="row.key" class="flex flex-col gap-3 px-6 py-5 sm:flex-row sm:items-start">
+            <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-[10px] bg-[#F7FAF9] text-[#4B5F59]"><UiIcon name="flag" :size="18" /></span>
+            <div class="min-w-0 flex-1">
+              <p class="text-[14px] font-semibold text-[#0F2A24]">{{ row.title }}</p>
+              <p class="mt-1 text-[13px] text-[#4B5F59]">{{ row.kindLabel }} · Alasan: {{ row.reason }}</p>
+              <p class="mt-1 text-[12px] text-[#7A8C86]">Dikirim {{ shortDate(row.createdAt) }}<template v-if="row.decidedAt"> · Diputus {{ shortDate(row.decidedAt) }}</template></p>
+              <p class="mt-2 text-[13px] text-[#0F2A24]">{{ REPORT_STATE[row.state].desc }}</p>
+            </div>
+            <span :class="['inline-flex shrink-0 items-center gap-1 rounded-full px-3 py-1 text-xs font-medium', REPORT_STATE[row.state].cls]"><UiIcon :name="REPORT_STATE[row.state].icon" :size="12" />{{ REPORT_STATE[row.state].label }}</span>
+          </li>
+        </ul>
+        <div v-else class="px-6 py-12 text-center">
+          <span class="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-mint-tint text-brand"><UiIcon name="flag" :size="22" /></span>
+          <p class="mt-4 font-semibold text-ink">{{ myReportRows.length ? 'Tidak ada laporan di filter ini' : 'Belum ada laporan' }}</p>
+          <p class="mx-auto mt-1 max-w-[360px] text-sm text-ink-2">Laporan yang Anda kirim lewat tombol Laporkan pada barang, toko, atau komunitas akan tampil di sini beserta hasil peninjauannya.</p>
+        </div>
+      </section>
+      <aside class="rounded-[16px] border border-[#D7E0DD] bg-white p-6 lg:col-span-4">
+        <p class="text-[11px] font-medium uppercase tracking-[0.05em] text-[#7A8C86]">CARA KERJA</p>
+        <ol class="mt-3 space-y-3 text-[13px] leading-[20px] text-[#4B5F59]">
+          <li><span class="font-semibold text-[#0F2A24]">Menunggu</span> berarti laporan sudah masuk antrean pengawas.</li>
+          <li><span class="font-semibold text-[#0F2A24]">Ditinjau</span> berarti pengawas sedang memeriksa bukti.</li>
+          <li><span class="font-semibold text-[#0F2A24]">Ditindaklanjuti</span> atau <span class="font-semibold text-[#0F2A24]">Ditutup</span> adalah hasil akhir. Anda juga mendapat notifikasi.</li>
+        </ol>
+        <p class="mt-4 text-[12px] text-[#7A8C86]">Identitas Anda sebagai pelapor tidak ditampilkan kepada pihak yang dilaporkan.</p>
       </aside>
     </div>
 
@@ -206,6 +245,7 @@
 <script setup lang="ts">
 import { computed, defineComponent, h, onMounted, ref, watch } from 'vue';
 import type { AppNotification, CommunityGroupBuy } from '../types';
+import { supabase } from '../lib/supabase';
 import { useWasteApp } from '../composables/useWasteApp';
 import { useTemuFeatures } from '../composables/useTemuFeatures';
 import { showToast } from '../composables/useToast';
@@ -227,7 +267,7 @@ const emit = defineEmits<{
 const { currentUser, profiles: publicProfiles, myActiveDeals, myCompletedDeals, myNotifications, unreadNotificationsCount, markNotificationRead, markAllNotificationsRead } = useWasteApp();
 const { groups, members, groupBuys, groupBuyItems, loadCommunities, leaveCommunity } = useTemuFeatures();
 
-const section = ref<'berjalan' | 'notifikasi' | 'selesai'>('berjalan');
+const section = ref<'berjalan' | 'notifikasi' | 'laporan' | 'selesai'>('berjalan');
 const notifFilter = ref('semua');
 const notifKind = ref('semua');
 const notifLimit = ref(8);
@@ -249,6 +289,99 @@ async function refresh() {
 }
 onMounted(refresh);
 watch(() => currentUser.value?.id, refresh);
+
+// Laporan saya: laporan konten (reports) dan laporan jejaring (network_reports) milik pengguna.
+type ReportState = 'menunggu' | 'ditinjau' | 'ditindak' | 'ditutup';
+type MyReportRow = { key: string; title: string; kindLabel: string; reason: string; state: ReportState; createdAt: string; decidedAt: string };
+const REPORT_STATE: Record<ReportState, { label: string; icon: string; cls: string; desc: string }> = {
+  menunggu: { label: 'Menunggu', icon: 'clock', cls: 'bg-[#FEF3C7] text-[#92400E]', desc: 'Laporan sudah masuk dan menunggu ditinjau pengawas.' },
+  ditinjau: { label: 'Ditinjau', icon: 'eye', cls: 'bg-[#E3F1EC] text-[#065F46]', desc: 'Pengawas sedang memeriksa laporan dan bukti Anda.' },
+  ditindak: { label: 'Ditindaklanjuti', icon: 'check', cls: 'bg-[#065F46] text-white', desc: 'Pengawas sudah mengambil tindakan atas laporan ini. Terima kasih sudah membantu menjaga TemuUsaha.' },
+  ditutup: { label: 'Ditutup', icon: 'x', cls: 'bg-[#F7FAF9] text-[#4B5F59]', desc: 'Sudah ditinjau. Pengawas tidak menemukan pelanggaran yang perlu ditindak.' }
+};
+const REPORT_FILTERS = [
+  { value: 'semua', label: 'Semua' },
+  { value: 'proses', label: 'Diproses' },
+  { value: 'selesai', label: 'Selesai' }
+] as const;
+const KIND_LABEL: Record<string, string> = {
+  listing: 'Postingan', product: 'Barang', profile: 'Akun atau toko', deal: 'Transaksi',
+  community: 'Komunitas', purchase_request: 'Permintaan beli', group_buy: 'Pesanan beli bareng'
+};
+const reportFilter = ref<'semua' | 'proses' | 'selesai'>('semua');
+const myReportRows = ref<MyReportRow[]>([]);
+const myReportsLoading = ref(false);
+let myReportsLoadedFor = '';
+const openReportCount = computed(() => myReportRows.value.filter((r) => r.state === 'menunggu' || r.state === 'ditinjau').length);
+const filteredReportRows = computed(() => myReportRows.value.filter((r) =>
+  reportFilter.value === 'semua' || (reportFilter.value === 'proses' ? ['menunggu', 'ditinjau'].includes(r.state) : ['ditindak', 'ditutup'].includes(r.state))));
+
+async function loadMyReports(force = false) {
+  const me = currentUser.value?.id;
+  if (!me || !supabase || (!force && myReportsLoadedFor === me)) return;
+  myReportsLoading.value = true;
+  try {
+    const [content, network] = await Promise.all([
+      supabase.from('reports').select('id,target_type,target_id,alasan,status,dibuat_pada,ditangani_pada').eq('reporter_id', me).order('dibuat_pada', { ascending: false }).limit(200),
+      supabase.from('network_reports').select('id,target_kind,target_title,reason,status,created_at,decided_at').eq('reporter_id', me).order('created_at', { ascending: false }).limit(200)
+    ]);
+    const rows = (content.data || []) as any[];
+    const idsOf = (t: string) => rows.filter((r) => r.target_type === t).map((r) => String(r.target_id));
+    const titles = new Map<string, string>();
+    const listingIds = idsOf('listing');
+    const productIds = idsOf('product');
+    const [ls, ps] = await Promise.all([
+      listingIds.length ? supabase.from('listings').select('id,judul').in('id', listingIds) : Promise.resolve({ data: [] as any[] }),
+      productIds.length ? supabase.from('showcase_products').select('id,judul_produk').in('id', productIds) : Promise.resolve({ data: [] as any[] })
+    ]);
+    (ls.data || []).forEach((r: any) => titles.set(String(r.id), r.judul));
+    (ps.data || []).forEach((r: any) => titles.set(String(r.id), r.judul_produk));
+    publicProfiles.value.forEach((p: any) => titles.set(String(p.id), p.nama_toko_profesi || p.nama_tampilan));
+    const stateOf = (s: string): ReportState => (s === 'selesai' || s === 'resolved' ? 'ditindak' : s === 'diabaikan' || s === 'dismissed' ? 'ditutup' : s === 'dalam_tinjauan' ? 'ditinjau' : 'menunggu');
+    const out: MyReportRow[] = rows.map((r) => ({
+      key: `r-${r.id}`,
+      title: titles.get(String(r.target_id)) || `${KIND_LABEL[r.target_type] || 'Konten'} yang dilaporkan`,
+      kindLabel: KIND_LABEL[r.target_type] || 'Konten',
+      reason: r.alasan,
+      state: stateOf(r.status),
+      createdAt: r.dibuat_pada,
+      decidedAt: ['selesai', 'diabaikan'].includes(r.status) ? r.ditangani_pada || '' : ''
+    }));
+    ((network.error ? [] : network.data) || []).forEach((r: any) => out.push({
+      key: `n-${r.id}`,
+      title: r.target_title,
+      kindLabel: KIND_LABEL[r.target_kind] || 'Jejaring',
+      reason: r.reason,
+      state: stateOf(r.status),
+      createdAt: r.created_at,
+      decidedAt: r.decided_at || ''
+    }));
+    myReportRows.value = out.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+    myReportsLoadedFor = me;
+  } catch (cause) {
+    error.value = cause instanceof Error ? cause.message : 'Laporan Anda belum dapat dimuat.';
+  } finally {
+    myReportsLoading.value = false;
+  }
+}
+onMounted(() => loadMyReports());
+watch(() => currentUser.value?.id, () => loadMyReports());
+watch(section, (v) => { if (v === 'laporan') loadMyReports(true); });
+
+function notifCta(notif: AppNotification) {
+  const t = String(notif.tipe || '');
+  if (t === 'laporan_diputuskan') return 'Lihat laporan →';
+  if (t === 'sanksi_admin') return notif.dibaca ? 'Sudah dibaca' : 'Tandai dibaca';
+  if (t === 'keputusan_aduan') return 'Lihat transaksi →';
+  const k = kindOf(notif);
+  return k === 'paket' ? 'Buka Paket →' : k === 'komunitas' ? 'Tinjau →' : k === 'pesan' ? 'Buka Chat →' : k === 'transaksi' ? 'Catat ke Buku Kas →' : 'Buka Room →';
+}
+function openNotif(notif: AppNotification) {
+  markNotificationRead(notif.id);
+  const t = String(notif.tipe || '');
+  if (t === 'laporan_diputuskan') section.value = 'laporan';
+  else if (t === 'keputusan_aduan') section.value = 'selesai';
+}
 
 const me = computed(() => currentUser.value?.id || '');
 function communityName(id: string) { return groups.value.find((g) => g.id === id)?.name || 'Komunitas'; }
@@ -371,6 +504,7 @@ const totalSaving = computed(() => doneBuys.value.reduce((sum, row) => sum + Mat
 const tabs = computed(() => [
   { value: 'berjalan', label: 'Berjalan', icon: 'loader', count: runningCount.value },
   { value: 'notifikasi', label: 'Notifikasi', icon: 'bell', count: unreadNotificationsCount.value },
+  { value: 'laporan', label: 'Laporan saya', icon: 'flag', count: openReportCount.value || undefined },
   { value: 'selesai', label: 'Selesai', icon: 'check-circle' }
 ]);
 

@@ -1637,7 +1637,7 @@ Apakah masih tersedia untuk saya ambil? Terima kasih.`;
         }
 
         await fetchUserData(currentUser.value!.id);
-        showToast('Laporan berhasil dikirim beserta foto bukti. Tim admin akan menindaklanjuti.');
+        showToast('Laporan berhasil dikirim beserta foto bukti. Pantau hasilnya di Aktivitas, tab Laporan saya.');
         return { success: true };
       } catch (err: any) {
         const safeMsg = mapSafeErrorMessage(err, 'Laporan belum dapat diproses.');
