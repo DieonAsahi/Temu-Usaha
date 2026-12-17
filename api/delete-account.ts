@@ -58,6 +58,12 @@ export default async function handler(req: Request): Promise<Response> {
       .eq('id', user.id)
       .maybeSingle();
     if (profileErr) {
+      console.error('[delete-account] profileErr:', {
+        code: profileErr.code,
+        message: profileErr.message,
+        details: profileErr.details,
+        hint: profileErr.hint
+      });
       return json({ error: 'Gagal memeriksa jenis akun.' }, 500);
     }
     if (ownProfile?.peran_sistem === 'admin') {
@@ -74,6 +80,12 @@ export default async function handler(req: Request): Promise<Response> {
       .eq('leader_id', user.id);
 
     if (commErr) {
+      console.error('[delete-account] commErr:', {
+        code: commErr.code,
+        message: commErr.message,
+        details: commErr.details,
+        hint: commErr.hint
+      });
       return json({ error: 'Gagal memeriksa status keanggotaan komunitas.' }, 500);
     }
 
@@ -81,12 +93,22 @@ export default async function handler(req: Request): Promise<Response> {
     const emptyCommunityIds: string[] = [];
 
     for (const comm of ledCommunities || []) {
-      const { count } = await adminClient
+      const { count, error: memberCountErr } = await adminClient
         .from('community_members')
         .select('id', { count: 'exact', head: true })
         .eq('community_id', comm.id)
         .eq('status', 'approved')
         .neq('user_id', user.id);
+
+      if (memberCountErr) {
+        console.error('[delete-account] memberCountErr:', {
+          code: memberCountErr.code,
+          message: memberCountErr.message,
+          details: memberCountErr.details,
+          hint: memberCountErr.hint
+        });
+        return json({ error: 'Gagal memeriksa status keanggotaan komunitas.' }, 500);
+      }
 
       const otherCount = count || 0;
       if (otherCount > 0) {
@@ -137,11 +159,16 @@ export default async function handler(req: Request): Promise<Response> {
     // 4. Hapus user dari auth.users (cascade ke profiles & tabel berelasi)
     const { error: deleteErr } = await adminClient.auth.admin.deleteUser(user.id);
     if (deleteErr) {
+      console.error('[delete-account] deleteErr:', {
+        code: (deleteErr as { code?: string }).code,
+        message: deleteErr.message
+      });
       return json({ error: 'Gagal menghapus akun secara permanen. Silakan coba lagi.' }, 500);
     }
 
     return json({ deleted: true }, 200);
-  } catch {
+  } catch (err) {
+    console.error('[delete-account] unexpected error:', err instanceof Error ? err.message : String(err));
     return json({ error: 'Terjadi kesalahan saat menghapus akun.' }, 500);
   }
 }
