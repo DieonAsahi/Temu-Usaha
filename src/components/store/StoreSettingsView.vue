@@ -1,21 +1,34 @@
 <template>
   <!-- Toko Saya sesuai Figma DESAIN FIKS 8:11653 (default), 8:12169 (error slug & warna), 8:12359 (produk kosong) -->
-  <div v-if="user" class="min-w-0 pb-16 pt-4 lg:pt-8">
-    <nav aria-label="Breadcrumb" class="flex items-center gap-1.5 text-sm text-ink-2">
-      <span>Akun</span><UiIcon name="chevron-right" :size="14" /><span class="font-medium text-ink" aria-current="page">Toko Saya</span>
+  <div v-if="user" class="min-w-0 pb-16 pt-6 lg:pt-8">
+    <nav aria-label="Breadcrumb" class="mb-5 flex items-center gap-1.5 text-sm text-[#7A8C86]">
+      <span>Akun</span><UiIcon name="chevron-right" :size="14" /><span class="font-medium text-[#0F2A24]" aria-current="page">Toko Saya</span>
     </nav>
 
-    <header class="mt-8 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+    <header class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
       <div>
-        <h1 class="text-[32px] font-semibold leading-10 text-ink lg:text-[40px] lg:leading-[48px]">{{ user.slug_toko ? 'Atur halaman tokomu' : 'Buka halaman tokomu' }}</h1>
-        <p class="mt-2 max-w-[560px] text-base text-ink-2">Halaman ini tampil publik dan bisa ditemukan di Google. Data pribadi diatur di Profil Saya.</p>
+        <h1 class="text-[32px] font-semibold leading-10 text-[#0F2A24] lg:text-[40px] lg:leading-[48px]">{{ user.slug_toko ? 'Atur halaman tokomu' : 'Buka halaman tokomu' }}</h1>
+        <p class="mt-2 max-w-[560px] text-base text-[#4B5F59]">Halaman ini tampil publik dan bisa ditemukan di Google. Data pribadi diatur di Profil Saya.</p>
       </div>
       <UiButton v-if="user.slug_toko" variant="secondary" @click="$emit('view-store', user.slug_toko)">Lihat Halaman Toko<UiIcon name="arrow-up-right" :size="14" /></UiButton>
     </header>
 
     <div class="mt-6 flex flex-wrap items-center gap-4">
-      <UiTabs :model-value="'toko'" :tabs="[{ value: 'profil', label: 'Profil Saya', icon: 'user' }, { value: 'toko', label: 'Toko Saya', icon: 'store' }]" @update:model-value="(v) => v === 'profil' && $emit('open-profile')" />
-      <p class="text-sm text-ink-2">Profil Saya privat. Toko Saya publik.</p>
+      <div class="inline-flex items-center rounded-full border border-[#D7E0DD] bg-white p-1">
+        <button
+          type="button"
+          class="inline-flex items-center gap-2 rounded-full px-4 py-1.5 text-sm font-medium text-[#4B5F59] transition-colors hover:text-[#0F2A24]"
+          @click="$emit('open-profile')"
+        >
+          <UiIcon name="user" :size="15" />
+          Profil Saya
+        </button>
+        <span class="inline-flex items-center gap-2 rounded-full bg-[#E3F1EC] px-4 py-1.5 text-sm font-semibold text-[#065F46]">
+          <UiIcon name="store" :size="15" />
+          Toko Saya
+        </span>
+      </div>
+      <p class="text-sm text-[#4B5F59]">Profil Saya privat. Toko Saya publik.</p>
     </div>
 
     <div class="mt-6 grid items-start gap-6 lg:grid-cols-12">
@@ -54,18 +67,18 @@
           </UiField>
           <div>
             <label for="store-slug" class="text-sm font-medium text-ink">Slug Toko <span class="text-danger">*</span></label>
-            <div :class="['mt-1.5 flex overflow-hidden rounded-control border bg-white focus-within:ring-2', errors.slug ? 'border-danger focus-within:ring-danger/20' : 'border-line focus-within:border-teal focus-within:ring-teal/20']">
-              <span class="flex items-center border-r border-line bg-surface-soft px-3 text-sm text-ink-2">{{ host }}/toko/</span>
-              <input id="store-slug" v-model="form.slug_toko" maxlength="60" class="min-h-[44px] min-w-0 flex-1 px-3 text-sm text-ink outline-none" :aria-invalid="Boolean(errors.slug)" @input="onSlugInput" />
+            <div :class="['mt-1.5 flex overflow-hidden rounded-[10px] border bg-white transition-colors', errors.slug ? 'border-[#B91C1C] focus-within:ring-2 focus-within:ring-[#B91C1C]/15' : 'border-[#D7E0DD] focus-within:border-[#065F46] focus-within:ring-2 focus-within:ring-[#065F46]/15']">
+              <span class="flex items-center border-r border-[#D7E0DD] bg-[#F7FAF9] px-3 text-sm text-[#4B5F59]">{{ host }}/toko/</span>
+              <input id="store-slug" v-model="form.slug_toko" maxlength="60" class="min-h-[44px] min-w-0 flex-1 px-3 text-sm text-[#0F2A24] outline-none" :aria-invalid="Boolean(errors.slug)" @input="onSlugInput" />
               <span class="flex items-center pr-3">
-                <UiIcon v-if="errors.slug" name="alert-circle" :size="16" class="text-danger" />
-                <UiIcon v-else-if="slugState === 'ok'" name="check" :size="16" class="text-brand" />
+                <UiIcon v-if="errors.slug" name="alert-circle" :size="16" class="text-[#B91C1C]" />
+                <UiIcon v-else-if="slugState === 'ok'" name="check" :size="16" class="text-[#065F46]" />
               </span>
             </div>
             <div class="mt-1.5 flex flex-wrap items-center justify-between gap-2 text-sm">
-              <span v-if="errors.slug" class="flex items-center gap-1.5 text-danger"><UiIcon name="alert-circle" :size="14" />{{ errors.slug }}</span>
-              <span v-else class="text-ink-2">Huruf kecil, angka, dan tanda hubung. Harus unik. Dipakai untuk tautan dan QR Code.</span>
-              <button v-if="errors.slug && slugSuggestion" type="button" class="font-medium text-brand hover:underline" @click="form.slug_toko = slugSuggestion; onSlugInput()">Saran {{ slugSuggestion }}</button>
+              <span v-if="errors.slug" class="flex items-center gap-1.5 text-[12px] text-[#B91C1C]"><UiIcon name="alert-circle" :size="16" class="shrink-0" />{{ errors.slug }}</span>
+              <span v-else class="text-[#4B5F59]">Huruf kecil, angka, dan tanda hubung. Harus unik. Dipakai untuk tautan dan QR Code.</span>
+              <button v-if="errors.slug && slugSuggestion" type="button" class="text-[13px] font-medium text-[#065F46] underline hover:text-[#044E3B]" @click="form.slug_toko = slugSuggestion; onSlugInput()">Saran {{ slugSuggestion }}</button>
             </div>
             <p v-if="!errors.slug && slugState === 'ok'" class="mt-1 flex items-center gap-1 text-sm text-brand"><UiIcon name="check" :size="14" />Tersedia.</p>
             <p v-else-if="slugState === 'checking'" class="mt-1 text-sm text-ink-3">Memeriksa…</p>
@@ -89,20 +102,56 @@
             </button>
           </div>
           <div class="mt-6 grid gap-4 border-t border-line pt-6 sm:grid-cols-2">
-            <div>
-              <label for="store-hex" class="text-sm font-medium text-ink">Warna Bebas</label>
-              <div :class="['mt-1.5 flex items-center overflow-hidden rounded-control border bg-white', errors.color ? 'border-danger' : 'border-line focus-within:border-teal']">
-                <label class="relative h-11 w-11 shrink-0 cursor-pointer" :style="{ backgroundColor: theme }">
-                  <span class="sr-only">Pilih warna</span>
-                  <input type="color" :value="theme" class="absolute inset-0 h-full w-full cursor-pointer opacity-0" @input="(e) => setTheme((e.target as HTMLInputElement).value)" />
-                </label>
-                <input id="store-hex" v-model="hexDraft" maxlength="7" class="min-h-[44px] min-w-0 flex-1 px-3 text-sm uppercase text-ink outline-none" @blur="commitHex" @keydown.enter.prevent="commitHex" />
-                <UiIcon name="pencil" :size="14" class="mr-3 text-ink-3" />
+            <div class="relative">
+              <label for="store-hex" class="text-sm font-medium text-[#0F2A24]">Warna Bebas</label>
+              <div :class="['mt-1.5 flex items-center overflow-hidden rounded-[10px] border bg-white transition-colors', errors.color ? 'border-[#B91C1C]' : 'border-[#D7E0DD] focus-within:border-[#065F46]']">
+                <button
+                  type="button"
+                  aria-label="Buka pemilih warna"
+                  class="h-11 w-11 shrink-0 cursor-pointer border-r border-[#D7E0DD]"
+                  :style="{ backgroundColor: theme }"
+                  @click="colorPickerOpen = !colorPickerOpen"
+                />
+                <input id="store-hex" v-model="hexDraft" maxlength="7" class="min-h-[44px] min-w-0 flex-1 px-3 text-sm uppercase text-[#0F2A24] outline-none" @blur="commitHex" @keydown.enter.prevent="commitHex" />
+                <button type="button" aria-label="Ubah warna" class="mr-3 text-[#7A8C86] hover:text-[#0F2A24]" @click="colorPickerOpen = !colorPickerOpen">
+                  <UiIcon name="pencil" :size="14" />
+                </button>
               </div>
-              <p :class="['mt-1.5 text-sm', errors.color ? 'text-danger' : 'text-ink-2']">{{ errors.color || 'Format #RRGGBB. Warna asli TemuUsaha: #065F46.' }}</p>
+              <!-- Popover Pemilih Warna Interaktif -->
+              <div v-if="colorPickerOpen" class="mt-2 rounded-[14px] border border-[#D7E0DD] bg-white p-3.5 shadow-lg">
+                <div
+                  class="relative h-36 w-full cursor-crosshair overflow-hidden rounded-[10px]"
+                  :style="{ backgroundColor: `hsl(${hsv.h}, 100%, 50%)` }"
+                  @mousedown="startSvDrag"
+                >
+                  <div class="absolute inset-0 bg-gradient-to-r from-white to-transparent" />
+                  <div class="absolute inset-0 bg-gradient-to-t from-black to-transparent" />
+                  <span
+                    class="pointer-events-none absolute h-3.5 w-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white shadow"
+                    :style="{ left: `${hsv.s}%`, top: `${100 - hsv.v}%` }"
+                  />
+                </div>
+                <input
+                  v-model.number="hsv.h"
+                  type="range"
+                  min="0"
+                  max="360"
+                  aria-label="Pilih hue warna"
+                  class="mt-3 h-3 w-full cursor-pointer appearance-none rounded-full"
+                  style="background: linear-gradient(to right, #f00 0%, #ff0 17%, #0f0 33%, #0ff 50%, #00f 67%, #f0f 83%, #f00 100%)"
+                  @input="applyHsv"
+                />
+              </div>
+              <p :class="['mt-1.5 text-[12px]', errors.color ? 'text-[#B91C1C]' : 'text-[#4B5F59]']">{{ errors.color || 'Format #RRGGBB. Warna asli TemuUsaha: #065F46.' }}</p>
             </div>
-            <div class="flex items-center justify-between gap-3 self-start rounded-card border border-line bg-surface-soft p-4">
-              <div><p class="micro-label text-ink-3">Teks tombol</p><p class="mt-1 text-sm text-ink-2">{{ onAccent === '#FFFFFF' ? 'Putih' : 'Gelap' }} otomatis agar tetap terbaca</p></div>
+            <div class="flex items-center justify-between gap-3 self-start rounded-[14px] border border-[#D7E0DD] bg-[#F7FAF9] p-4">
+              <div>
+                <p class="text-[11px] font-medium uppercase tracking-[0.05em] text-[#7A8C86]">TEKS TOMBOL</p>
+                <p class="mt-1 text-sm text-[#4B5F59]">
+                  <template v-if="onAccent === '#FFFFFF'">Putih otomatis, kontras {{ contrastRatioText }}</template>
+                  <template v-else>Gelap otomatis agar tetap terbaca</template>
+                </p>
+              </div>
               <span class="rounded-full px-4 py-1.5 text-sm font-semibold" :style="{ backgroundColor: theme, color: onAccent }">Contoh</span>
             </div>
           </div>
@@ -136,7 +185,7 @@
           <p class="text-sm text-ink-2">Perubahan produk di bawah tersimpan langsung.</p>
           <div class="flex gap-3">
             <UiButton variant="ghost" :disabled="!dirty" @click="reset">Batalkan perubahan</UiButton>
-            <UiButton type="submit" :loading="saving"><template #icon><UiIcon name="check" :size="16" /></template>Simpan Perubahan</UiButton>
+            <UiButton type="submit" :loading="saving" :disabled="Boolean(errors.slug) || slugState === 'checking'"><template #icon><UiIcon name="check" :size="16" /></template>Simpan Perubahan</UiButton>
           </div>
         </div>
 
@@ -153,11 +202,23 @@
               <button type="button" :aria-label="`Hapus ${product.judul_produk}`" class="flex h-9 w-9 items-center justify-center rounded-control text-danger hover:bg-danger-bg" @click="$emit('delete-product', product)"><UiIcon name="trash" :size="16" /></button>
             </li>
           </ul>
-          <div v-else class="border-t border-line px-6 py-10 text-center">
-            <span class="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-mint-tint text-brand"><UiIcon name="package" :size="22" /></span>
-            <p class="mt-4 font-semibold text-ink">Belum ada produk di tokomu</p>
-            <p class="mt-1 text-sm text-ink-2">Pajang produk pertama agar halaman tokomu siap dibagikan.</p>
-            <UiButton class="mt-4" @click="$emit('add-product')"><template #icon><UiIcon name="plus" :size="16" /></template>Pajang Produk Pertama</UiButton>
+          <div v-else class="border-t border-[#D7E0DD] px-6 py-12 text-center">
+            <span class="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-[#E3F1EC] text-[#065F46]"><UiIcon name="package" :size="24" /></span>
+            <p class="mt-4 text-base font-semibold text-[#0F2A24]">Belum ada produk di tokomu</p>
+            <p class="mx-auto mt-1 max-w-[320px] text-sm text-[#4B5F59]">Pajang barang pertamamu agar tampil di halaman toko dan Katalog.</p>
+            <button
+              type="button"
+              class="mt-5 inline-flex h-[42px] items-center justify-center gap-2 rounded-[10px] bg-[#065F46] px-5 text-sm font-medium text-white transition-colors hover:bg-[#044E3B]"
+              @click="$emit('add-product')"
+            >
+              <UiIcon name="plus" :size="16" />
+              Pajang Barang
+            </button>
+            <div class="mt-4">
+              <button type="button" class="text-sm font-medium text-[#4B5F59] hover:text-[#065F46] hover:underline" @click="$emit('open-help')">
+                Pelajari cara memajang barang
+              </button>
+            </div>
           </div>
           <div v-if="myProducts.length > 4" class="flex items-center justify-between border-t border-line px-6 py-3 text-sm">
             <span class="text-ink-2">Menampilkan {{ shownProducts.length }} dari {{ myProducts.length }} barang</span>
@@ -167,7 +228,7 @@
       </form>
 
       <!-- Pratinjau langsung -->
-      <aside class="rounded-card border border-line bg-white p-5 lg:sticky lg:top-24 lg:col-span-5">
+      <aside class="rounded-[16px] border border-[#D7E0DD] bg-white p-5 lg:sticky lg:top-[96px] lg:col-span-5">
         <div class="flex items-center justify-between"><p class="micro-label text-ink-3">Pratinjau langsung</p><p class="flex items-center gap-1.5 text-sm text-ink-2"><UiIcon name="refresh" :size="14" />Mengikuti perubahanmu</p></div>
         <div class="mt-4 overflow-hidden rounded-card border border-line" :style="themeVars">
           <div class="flex items-center gap-2 border-b border-line bg-surface-soft px-3 py-2">
@@ -197,7 +258,7 @@
                 <p class="text-sm font-semibold" :style="{ color: theme }">{{ formatRupiah(myProducts[0].harga) }}/{{ myProducts[0].satuan_jual }}</p>
               </div>
             </div>
-            <p v-else class="py-4 text-center text-xs text-ink-3">Produk tokomu tampil di sini.</p>
+            <p v-else class="rounded-[12px] border border-[#D7E0DD] bg-white py-4 text-center text-xs text-[#7A8C86]">Belum ada produk.</p>
           </div>
           <p class="flex justify-between border-t border-line bg-white px-3 py-2 text-[11px] text-ink-3"><span>TemuUsaha</span><span>Belanja Bersama. Tumbuh Bersama.</span></p>
         </div>
@@ -222,12 +283,12 @@ import StoreQrModal from './StoreQrModal.vue';
 import UiButton from '../ui/UiButton.vue';
 import UiField from '../ui/UiField.vue';
 import UiIcon from '../ui/UiIcon.vue';
-import UiTabs from '../ui/UiTabs.vue';
 import UiToggle from '../ui/UiToggle.vue';
 import { inputClass, inputErrorClass } from '../ui/inputClass';
 
 const emit = defineEmits<{
   (e: 'open-profile'): void;
+  (e: 'open-help'): void;
   (e: 'view-store', slug: string): void;
   (e: 'add-product'): void;
   (e: 'edit-product', product: ShowcaseProduct): void;
@@ -272,6 +333,88 @@ const theme = computed(() => normalizeHex(form.store_theme_color));
 const onAccent = computed(() => onAccentText(theme.value));
 const tint = computed(() => tintOf(theme.value));
 const themeVars = computed(() => ({ '--store-accent': theme.value }));
+
+const colorPickerOpen = ref(false);
+const hsv = reactive({ h: 162, s: 94, v: 37 });
+
+function hexToHsv(hex: string) {
+  const clean = normalizeHex(hex).slice(1);
+  const r = parseInt(clean.slice(0, 2), 16) / 255;
+  const g = parseInt(clean.slice(2, 4), 16) / 255;
+  const b = parseInt(clean.slice(4, 6), 16) / 255;
+  const max = Math.max(r, g, b);
+  const min = Math.min(r, g, b);
+  const d = max - min;
+  let h = 0;
+  if (d !== 0) {
+    if (max === r) h = ((g - b) / d + (g < b ? 6 : 0)) * 60;
+    else if (max === g) h = ((b - r) / d + 2) * 60;
+    else h = ((r - g) / d + 4) * 60;
+  }
+  const s = max === 0 ? 0 : (d / max) * 100;
+  const v = max * 100;
+  hsv.h = Math.round(h);
+  hsv.s = Math.round(s);
+  hsv.v = Math.round(v);
+}
+
+function hsvToHex(h: number, s: number, v: number) {
+  const s1 = s / 100;
+  const v1 = v / 100;
+  const c = v1 * s1;
+  const x = c * (1 - Math.abs(((h / 60) % 2) - 1));
+  const m = v1 - c;
+  let r = 0; let g = 0; let b = 0;
+  if (h < 60) { r = c; g = x; }
+  else if (h < 120) { r = x; g = c; }
+  else if (h < 180) { g = c; b = x; }
+  else if (h < 240) { g = x; b = c; }
+  else if (h < 300) { r = x; b = c; }
+  else { r = c; b = x; }
+  const toHex = (n: number) => Math.round((n + m) * 255).toString(16).padStart(2, '0').toUpperCase();
+  return `#${toHex(r)}${toHex(g)}${toHex(b)}`;
+}
+
+function applyHsv() {
+  const nextHex = hsvToHex(hsv.h, hsv.s, hsv.v);
+  form.store_theme_color = nextHex;
+  hexDraft.value = nextHex;
+  errors.color = '';
+}
+
+function startSvDrag(e: MouseEvent) {
+  const target = e.currentTarget as HTMLElement;
+  const update = (ev: MouseEvent) => {
+    const rect = target.getBoundingClientRect();
+    const x = Math.max(0, Math.min(1, (ev.clientX - rect.left) / rect.width));
+    const y = Math.max(0, Math.min(1, (ev.clientY - rect.top) / rect.height));
+    hsv.s = Math.round(x * 100);
+    hsv.v = Math.round((1 - y) * 100);
+    applyHsv();
+  };
+  update(e);
+  const onMove = (ev: MouseEvent) => update(ev);
+  const onUp = () => {
+    window.removeEventListener('mousemove', onMove);
+    window.removeEventListener('mouseup', onUp);
+  };
+  window.addEventListener('mousemove', onMove);
+  window.addEventListener('mouseup', onUp);
+}
+
+const contrastRatioText = computed(() => {
+  const clean = theme.value.slice(1);
+  const toLin = (c: number) => {
+    const s = c / 255;
+    return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
+  };
+  const lum =
+    0.2126 * toLin(parseInt(clean.slice(0, 2), 16)) +
+    0.7152 * toLin(parseInt(clean.slice(2, 4), 16)) +
+    0.0722 * toLin(parseInt(clean.slice(4, 6), 16));
+  const ratio = (1.05 / (lum + 0.05));
+  return `${ratio.toFixed(1).replace('.', ',')}:1`;
+});
 const publicUrl = computed(() => storeUrl(currentUser.value?.slug_toko || form.slug_toko));
 const qrPreview = computed(() => (currentUser.value?.slug_toko ? qrSvg(publicUrl.value, 1) : ''));
 const myProducts = computed(() => showcaseProducts.value.filter((p) => p.owner_id === currentUser.value?.id));
@@ -283,6 +426,7 @@ function slugify(value: string) {
 function setTheme(hex: string) {
   form.store_theme_color = normalizeHex(hex);
   hexDraft.value = form.store_theme_color;
+  hexToHsv(form.store_theme_color);
   errors.color = '';
 }
 function commitHex() {
