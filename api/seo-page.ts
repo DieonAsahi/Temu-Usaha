@@ -34,10 +34,17 @@ function injectMeta(
     prerenderHtml?: string;
   }
 ): string {
+function safeHttpUrl(url?: string | null): string {
+  if (!url) return DEFAULT_OG_IMAGE;
+  const trimmed = url.trim();
+  if (/^https?:\/\//i.test(trimmed)) return trimmed;
+  return DEFAULT_OG_IMAGE;
+}
+
   const safeTitle = escapeHtml(opts.title);
   const safeDesc = escapeHtml(opts.description);
   const safeCanonical = escapeHtml(opts.canonical);
-  const safeImage = escapeHtml(opts.ogImage || DEFAULT_OG_IMAGE);
+  const safeImage = escapeHtml(safeHttpUrl(opts.ogImage));
   const safeRobots = escapeHtml(opts.robots || 'index, follow, max-image-preview:large');
 
   let out = html
@@ -54,7 +61,7 @@ function injectMeta(
     .replace(/<meta\s+name="twitter:image"\s+content="[^"]*"\s*\/?>/i, `<meta name="twitter:image" content="${safeImage}" />`);
 
   if (opts.jsonLd) {
-    const ldScript = `<script type="application/ld+json">${JSON.stringify(opts.jsonLd)}</script>`;
+    const ldScript = `<script type="application/ld+json">${JSON.stringify(opts.jsonLd).replace(/</g, '\\u003c')}</script>`;
     out = out.replace('</head>', `${ldScript}\n  </head>`);
   }
 

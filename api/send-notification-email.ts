@@ -154,16 +154,21 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       host: smtpHost,
       port: smtpPort,
       secure: smtpPort === 465,
+      connectionTimeout: 4000,
+      greetingTimeout: 4000,
+      socketTimeout: 6000,
       auth: {
         user: smtpUser,
         pass: smtpPass
       }
     });
 
+    const safeSubject = String(title).replace(/[\r\n]+/g, ' ').trim();
+
     await transporter.sendMail({
       from: emailFrom,
       to: recipientEmail,
-      subject: title,
+      subject: safeSubject,
       text,
       html
     });
