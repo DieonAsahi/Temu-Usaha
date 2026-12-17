@@ -86,7 +86,7 @@ const NETWORK_TO_UI_STATUS: Record<string, AdminReportStatus> = {
 
 export const ACTION_TITLES: Record<ModerationActionChoice, string> = {
   abaikan: 'Abaikan laporan',
-  peringatkan: 'Peringatkan pemilik',
+  peringatkan: 'Peringatkan penjual',
   sembunyikan: 'Sembunyikan konten',
   tangguhkan: 'Tangguhkan akun',
   tandai_selesai: 'Tandai sudah ditangani'
@@ -111,10 +111,18 @@ export function actionsForKind(kind: AdminTargetKind): ModerationActionChoice[] 
   return ['abaikan', 'tandai_selesai'];
 }
 
-interface ProfileInfo { id: string; name: string; status: string | null; slug: string | null }
+interface ProfileInfo { id: string; name: string; label: string; status: string | null; slug: string | null }
 interface ProductInfo { id: string; title: string; owner_id: string | null; status: string | null }
 interface ListingInfo { id: string; title: string; owner_id: string | null; status: string | null }
 interface DealInfo { id: string; pemasok_id: string | null; pencari_id: string | null; listing_id: string | null; product_id: string | null; status: string | null }
+
+/** "Nama · Toko" seperti di Figma (mis. "Rina Marlina · Teras Kopi Rina"). */
+function personLabel(p: Record<string, unknown>): string {
+  const nama = str(p.nama_tampilan).trim();
+  const toko = str(p.nama_toko_profesi).trim();
+  if (nama && toko && nama.toLowerCase() !== toko.toLowerCase()) return `${nama} · ${toko}`;
+  return nama || toko || 'Pengguna';
+}
 
 function str(v: unknown, fallback = ''): string {
   return v === null || v === undefined ? fallback : String(v);
@@ -156,6 +164,7 @@ export function useAdminPanel() {
       map.set(id, {
         id,
         name: str(p.nama_toko_profesi) || str(p.nama_tampilan) || 'Pengguna',
+        label: personLabel(p),
         status: p.status_akun ? str(p.status_akun) : null,
         slug: p.slug_toko ? str(p.slug_toko) : null
       });
@@ -172,6 +181,7 @@ export function useAdminPanel() {
         map.set(id, {
           id,
           name: str(p.nama_toko_profesi) || str(p.nama_tampilan) || 'Pengguna',
+          label: personLabel(p),
           status: p.status_akun ? str(p.status_akun) : null,
           slug: p.slug_toko ? str(p.slug_toko) : null
         });
@@ -307,6 +317,7 @@ export function useAdminPanel() {
       ];
       const people = await fetchProfiles(uniq(personIds));
       const personName = (id: string | null | undefined, fallback: string) => (id && people.get(id)?.name) || fallback;
+      const personFull = (id: string | null | undefined, fallback: string) => (id && people.get(id)?.label) || fallback;
 
       const contentRows: AdminReportRow[] = rawReports.map((r) => {
         const kind = normalizeTargetKind(str(r.target_type));
@@ -343,7 +354,7 @@ export function useAdminPanel() {
           id: str(r.id),
           source: 'konten',
           reporter_id: reporterId,
-          reporter_name: personName(reporterId, 'Pelapor (akun dihapus)'),
+          reporter_name: personFull(reporterId, 'Pelapor (akun dihapus)'),
           target_type: str(r.target_type),
           target_kind: kind,
           target_id: targetId,
@@ -372,7 +383,7 @@ export function useAdminPanel() {
           id: r.id,
           source: 'jejaring',
           reporter_id: reporterId,
-          reporter_name: personName(reporterId, 'Pelapor'),
+          reporter_name: personFull(reporterId, 'Pelapor'),
           target_type: r.target_kind,
           target_kind: r.target_kind,
           target_id: r.target_id,

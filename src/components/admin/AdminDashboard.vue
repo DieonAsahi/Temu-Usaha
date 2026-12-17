@@ -1,11 +1,11 @@
 <template>
   <!-- Panel Admin sesuai Figma DESAIN FIKS: Dasbor 8:12495, Tinjau Laporan 8:12791, Log Audit 8:13058 -->
   <div class="pb-16">
-    <div v-if="!isAdmin && checkingAccess" class="mx-auto my-12 max-w-md rounded-card border border-line bg-white p-8 text-center">
+    <div v-if="!isAdmin && checkingAccess" class="mx-auto my-12 max-w-md rounded-[20px] border border-line bg-white p-8 text-center">
       <p class="micro-label text-ink-3">Panel Admin</p>
       <p class="mt-2 text-sm text-ink-2">Memeriksa sesi admin…</p>
     </div>
-    <div v-else-if="!isAdmin" class="mx-auto my-12 max-w-md rounded-card border border-line bg-white p-8 text-center">
+    <div v-else-if="!isAdmin" class="mx-auto my-12 max-w-md rounded-[20px] border border-line bg-white p-8 text-center">
       <p class="micro-label text-ink-3">Akses dibatasi</p>
       <h2 class="mt-2 text-xl font-semibold text-ink">Halaman khusus admin</h2>
       <p class="mt-2 text-sm text-ink-2">Akunmu tidak memiliki izin untuk membuka Panel Admin.</p>
@@ -33,13 +33,13 @@
           <p class="mt-2 max-w-[560px] text-base text-ink-2">Pantau laporan, tinjau konten yang ditandai, dan pastikan UMKM bertransaksi dengan tenang.</p>
         </header>
         <div class="mt-8 grid gap-6 lg:grid-cols-12">
-          <section class="flex flex-col rounded-card bg-brand p-8 text-white lg:col-span-5">
+          <section class="flex flex-col rounded-[20px] bg-brand p-8 text-white lg:col-span-5">
             <p class="micro-label text-white/80">Laporan menunggu tinjauan</p>
             <p class="mt-3 text-[40px] font-semibold leading-[48px]">{{ waitingReports.length }}</p>
             <p class="mt-3 text-sm text-white/90">{{ waitingBreakdown }}</p>
             <button type="button" class="mt-auto inline-flex items-center gap-1.5 pt-8 text-sm font-semibold hover:underline" @click="openReportsTab">Buka antrean laporan<UiIcon name="arrow-right" :size="14" /></button>
           </section>
-          <section class="rounded-card border border-line bg-white p-8 lg:col-span-7">
+          <section class="rounded-[20px] border border-line bg-white p-8 lg:col-span-7">
             <div class="flex items-center justify-between"><p class="micro-label text-ink-3">Ringkasan platform</p><span class="text-sm text-ink-2">per {{ todayLabel }}</span></div>
             <dl class="mt-6 grid grid-cols-2 gap-y-6 sm:grid-cols-4 sm:divide-x sm:divide-line">
               <div v-for="(metric, index) in metrics" :key="metric.label" :class="index ? 'sm:pl-4' : ''"><dt class="micro-label text-ink-3">{{ metric.label }}</dt><dd class="mt-2 text-[28px] font-semibold leading-9 text-ink">{{ metric.value === null ? '–' : metric.value.toLocaleString('id-ID') }}</dd></div>
@@ -59,7 +59,7 @@
               <UiTabs v-model="dashboardTypeFilter" :tabs="reportTypeFilters" />
             </div>
           </div>
-          <div class="mt-6 overflow-x-auto rounded-card border border-line bg-white">
+          <div class="mt-6 overflow-x-auto rounded-[20px] border border-line bg-white">
             <table class="w-full min-w-[820px] text-left text-sm">
               <thead class="bg-surface-soft"><tr class="micro-label text-ink-3"><th class="px-6 py-3 font-medium">Konten</th><th class="px-4 py-3 font-medium">Jenis</th><th class="px-4 py-3 font-medium">Alasan laporan</th><th class="px-4 py-3 font-medium">Masuk</th><th class="px-4 py-3 font-medium">Status</th><th class="px-6 py-3" /></tr></thead>
               <tbody>
@@ -95,67 +95,70 @@
           <UiTabs v-model="laporanView" :tabs="laporanViewTabs" />
         </div>
         <div v-if="laporanView === 'konten'" class="mt-6 grid items-start gap-6 lg:grid-cols-12">
-          <aside class="overflow-hidden rounded-card border border-line bg-white lg:col-span-4">
-            <div class="flex items-center justify-between border-b border-line px-6 py-4"><p class="micro-label text-ink-3">Antrean laporan</p><span class="text-sm text-ink-2">{{ contentQueue.length }} belum diputus</span></div>
-            <button v-for="rep in contentQueue" :key="rep.id" type="button" :class="['flex w-full items-start justify-between gap-3 border-b border-line px-6 py-4 text-left last:border-b-0', selectedReport?.id === rep.id ? 'bg-mint-tint' : 'hover:bg-surface-soft']" @click="selectReport(rep)">
-              <span class="min-w-0"><span class="block truncate text-sm font-semibold text-ink">{{ rep.target_title }}</span><span class="block truncate text-sm text-ink-2">{{ typeLabel(rep.target_type) }} · {{ rep.alasan }}</span></span>
-              <span class="shrink-0 text-xs text-ink-2">{{ relative(rep.dibuat_pada) }}</span>
+          <aside class="overflow-hidden rounded-[20px] border border-line bg-white lg:col-span-5">
+            <div class="flex h-16 items-center justify-between border-b border-line px-6"><p class="micro-label text-ink-2">Antrean laporan</p><span class="text-sm text-ink-2">{{ contentQueue.length }} menunggu</span></div>
+            <button v-for="rep in contentQueue" :key="rep.id" type="button" :class="['flex min-h-[88px] w-full items-center justify-between gap-3 border-b border-line px-6 py-5 text-left last:border-b-0', selectedReport?.id === rep.id ? 'bg-mint-tint' : 'hover:bg-surface-soft']" @click="selectReport(rep)">
+              <span class="flex min-w-0 flex-col gap-1"><span class="block truncate text-sm font-semibold text-ink">{{ rep.target_title }}</span><span class="block truncate text-sm text-ink-2">{{ typeLabel(rep.target_type) }} · {{ rep.alasan }}</span></span>
+              <span class="shrink-0 text-sm text-ink-2">{{ relative(rep.dibuat_pada) }}</span>
             </button>
             <p v-if="!contentQueue.length" class="px-6 py-8 text-center text-sm text-ink-3">Antrean kosong. Semua laporan sudah ditinjau.</p>
           </aside>
 
-          <div v-if="selectedReport" class="space-y-6 lg:col-span-8">
-            <section class="rounded-card border border-line bg-white p-6">
-              <div class="flex items-center justify-between"><p class="flex items-center gap-2"><span class="micro-label text-ink-3">Laporan</span><span class="text-sm font-semibold text-ink">{{ reportCode(selectedReport) }}</span></p><StatusChip :status="selectedReport.status" /></div>
-              <dl class="mt-4 divide-y divide-line border-y border-line text-sm">
-                <div class="grid grid-cols-[140px_1fr] gap-3 py-3"><dt class="text-ink-2">Pelapor</dt><dd class="font-medium text-ink">{{ selectedReport.reporter_name }}</dd></div>
-                <div class="grid grid-cols-[140px_1fr] gap-3 py-3"><dt class="text-ink-2">Alasan</dt><dd class="font-medium text-ink">{{ selectedReport.alasan }}</dd></div>
-                <div class="grid grid-cols-[140px_1fr] gap-3 py-3"><dt class="text-ink-2">Masuk</dt><dd class="font-medium text-ink">{{ formatDate(selectedReport.dibuat_pada) }}</dd></div>
-                <div class="grid grid-cols-[140px_1fr] gap-3 py-3"><dt class="text-ink-2">Konten</dt><dd class="font-medium text-ink">{{ selectedReport.target_title }} ({{ typeLabel(selectedReport.target_type) }})<span v-if="selectedReport.target_status" class="ml-2 rounded-full border border-line px-2 py-0.5 text-xs font-medium text-ink-2">{{ contentStatusLabel(selectedReport.target_status) }}</span></dd></div>
-                <div v-if="selectedReport.owner_id" class="grid grid-cols-[140px_1fr] gap-3 py-3"><dt class="text-ink-2">{{ selectedReport.target_kind === 'deal' ? 'Pemasok' : 'Pemilik' }}</dt><dd class="font-medium text-ink">{{ selectedReport.owner_name || 'Pengguna' }}<span v-if="selectedReport.owner_status" :class="['ml-2 rounded-full px-2 py-0.5 text-xs font-medium', selectedReport.owner_status === 'aktif' ? 'border border-line text-ink-2' : 'bg-danger-bg text-danger']">Akun {{ accountStatusLabel(selectedReport.owner_status) }}</span></dd></div>
+          <div v-if="selectedReport" class="space-y-6 lg:col-span-7">
+            <section class="flex flex-col gap-6 rounded-[20px] border border-line bg-white p-6 sm:p-8">
+              <div class="flex items-center justify-between"><p class="flex items-center gap-3"><span class="micro-label text-ink-2">Laporan</span><span class="text-sm font-semibold text-ink">{{ reportCode(selectedReport) }}</span></p><StatusChip :status="selectedReport.status" /></div>
+              <dl class="divide-y divide-line border-y border-line text-sm">
+                <div class="grid grid-cols-[120px_1fr] gap-4 py-3 sm:grid-cols-[188px_1fr]"><dt class="text-ink-2">Pelapor</dt><dd class="font-medium text-ink">{{ selectedReport.reporter_name }}</dd></div>
+                <div class="grid grid-cols-[120px_1fr] gap-4 py-3 sm:grid-cols-[188px_1fr]"><dt class="text-ink-2">Alasan</dt><dd class="font-medium text-ink">{{ selectedReport.alasan }}</dd></div>
+                <div class="grid grid-cols-[120px_1fr] gap-4 py-3 sm:grid-cols-[188px_1fr]"><dt class="text-ink-2">Masuk</dt><dd class="font-medium text-ink">{{ formatDate(selectedReport.dibuat_pada) }}</dd></div>
+                <div class="grid grid-cols-[120px_1fr] gap-4 py-3 sm:grid-cols-[188px_1fr]"><dt class="text-ink-2">Konten</dt><dd class="font-medium text-ink">{{ selectedReport.target_title }} ({{ typeLabel(selectedReport.target_type) }})<span v-if="selectedReport.target_status" class="ml-2 rounded-full border border-line px-2 py-0.5 text-xs font-medium text-ink-2">{{ contentStatusLabel(selectedReport.target_status) }}</span></dd></div>
+                <div v-if="selectedReport.owner_id" class="grid grid-cols-[120px_1fr] gap-4 py-3 sm:grid-cols-[188px_1fr]"><dt class="text-ink-2">{{ selectedReport.target_kind === 'deal' ? 'Pemasok' : 'Pemilik' }}</dt><dd class="font-medium text-ink">{{ selectedReport.owner_name || 'Pengguna' }}<span v-if="selectedReport.owner_status" :class="['ml-2 rounded-full px-2 py-0.5 text-xs font-medium', selectedReport.owner_status === 'aktif' ? 'border border-line text-ink-2' : 'bg-danger-bg text-danger']">Akun {{ accountStatusLabel(selectedReport.owner_status) }}</span></dd></div>
               </dl>
-              <div v-if="selectedReport.keterangan" class="mt-4 rounded-control bg-surface-soft p-4"><p class="micro-label text-ink-3">Keterangan pelapor</p><p class="mt-1 whitespace-pre-wrap break-words text-sm text-ink">{{ selectedReport.keterangan }}</p></div>
-              <a v-if="buildTargetUrl(selectedReport)" :href="buildTargetUrl(selectedReport) || undefined" target="_blank" rel="noopener" class="mt-4 inline-flex items-center gap-1 text-sm font-medium text-brand hover:underline">{{ selectedReport.target_kind === 'profile' ? 'Buka halaman toko' : 'Buka toko pemilik' }}<UiIcon name="arrow-up-right" :size="14" /></a>
-              <p v-else class="mt-4 text-sm text-ink-3">Pemilik belum punya halaman toko publik.</p>
+              <div v-if="selectedReport.keterangan" class="flex flex-col gap-1 rounded-[12px] bg-surface-soft p-4"><p class="micro-label text-ink-2">Keterangan pelapor</p><p class="whitespace-pre-wrap break-words text-sm text-ink-2">{{ selectedReport.keterangan }}</p></div>
+              <a v-if="buildTargetUrl(selectedReport)" :href="buildTargetUrl(selectedReport) || undefined" target="_blank" rel="noopener" class="inline-flex w-fit items-center gap-1 text-sm font-medium text-brand hover:underline">{{ selectedReport.target_kind === 'profile' ? 'Buka halaman toko' : 'Buka toko pemilik' }}<UiIcon name="arrow-up-right" :size="16" /></a>
+              <p v-else class="text-sm text-ink-3">Pemilik belum punya halaman toko publik.</p>
             </section>
 
-            <section class="rounded-card border border-line bg-white p-6">
-              <div class="flex items-center justify-between"><p class="flex items-center gap-2 micro-label text-ink-3"><UiIcon name="lock" :size="14" />Bukti privat</p><span class="text-sm text-ink-2">{{ selectedReport.foto_bukti_list.length ? `${selectedReport.foto_bukti_list.length} berkas` : 'Tidak ada berkas' }}</span></div>
-              <div v-if="selectedReport.foto_bukti_list.length" class="mt-4 flex flex-wrap gap-4">
-                <div v-for="(path, index) in selectedReport.foto_bukti_list" :key="path">
-                  <button type="button" class="block h-[104px] w-[104px] overflow-hidden rounded-control border border-line bg-surface-soft text-ink-2" :aria-label="`Perbesar bukti ${index + 1}`" @click="evidencePreviews[index] ? (lightboxUrl = evidencePreviews[index]) : handleOpenEvidence(path)">
+            <section class="flex flex-col gap-6 rounded-[20px] border border-line bg-white p-6 sm:p-8">
+              <div class="flex items-center justify-between"><p class="flex items-center gap-2 micro-label text-ink-2"><UiIcon name="lock" :size="16" class="text-brand-teal" />Bukti privat</p><span class="text-sm text-ink-2">{{ selectedReport.foto_bukti_list.length ? `${selectedReport.foto_bukti_list.length} berkas` : 'Tidak ada berkas' }}</span></div>
+              <div v-if="selectedReport.foto_bukti_list.length" class="flex flex-wrap gap-6">
+                <div v-for="(path, index) in selectedReport.foto_bukti_list" :key="path" class="flex w-[160px] flex-col gap-2">
+                  <button type="button" class="block h-[120px] w-[160px] overflow-hidden rounded-[12px] border border-line bg-surface-soft text-ink-2" :aria-label="`Perbesar bukti ${index + 1}`" @click="evidencePreviews[index] ? (lightboxUrl = evidencePreviews[index]) : handleOpenEvidence(path)">
                     <img v-if="evidencePreviews[index]" :src="evidencePreviews[index]" :alt="`Bukti ${index + 1}`" class="h-full w-full object-cover" />
-                    <span v-else class="flex h-full w-full flex-col items-center justify-center gap-2"><UiIcon name="image" :size="20" /><span class="text-xs">{{ loadingPreviews ? 'Memuat…' : `bukti-${index + 1}` }}</span></span>
+                    <span v-else class="flex h-full w-full flex-col items-center justify-center gap-2"><UiIcon name="image" :size="24" /><span class="text-sm">{{ loadingPreviews ? 'Memuat…' : evidenceFileName(path, index) }}</span></span>
                   </button>
-                  <button type="button" class="mt-2 inline-flex items-center gap-1 text-sm font-medium text-brand hover:underline" :disabled="openingEvidence" @click="handleOpenEvidence(path)"><UiIcon name="eye" :size="14" />Buka di tab baru</button>
+                  <button type="button" class="inline-flex w-fit items-center gap-1 text-sm font-medium text-brand hover:underline" :disabled="openingEvidence" :title="`Buka ${evidenceFileName(path, index)} di tab baru`" @click="handleOpenEvidence(path)"><UiIcon name="eye" :size="16" />Buka</button>
                 </div>
               </div>
-              <p class="mt-4 flex items-center gap-2 rounded-control bg-mint-tint px-4 py-3 text-sm text-brand"><UiIcon name="shield" :size="16" />Bukti disimpan di bucket privat. Hanya admin yang bisa melihat, dan tautan berlaku 5 menit.</p>
+              <p class="flex items-center gap-2 rounded-[12px] bg-mint-tint px-4 py-3 text-sm text-ink-2"><UiIcon name="shield" :size="18" class="shrink-0 text-brand" />Bukti disimpan di bucket privat. Hanya admin yang bisa melihat, dan tautan berlaku 5 menit.</p>
             </section>
 
-            <section class="rounded-card border border-line bg-white p-6">
-              <p class="micro-label text-ink-3">Tindakan</p>
-              <div v-if="isDecided(selectedReport)" class="mt-4 rounded-control bg-surface-soft p-4 text-sm">
+            <section class="flex flex-col gap-6 rounded-[20px] border border-line bg-white p-6 sm:p-8">
+              <p class="micro-label text-ink-2">Tindakan</p>
+              <div v-if="isDecided(selectedReport)" class="rounded-control bg-surface-soft p-4 text-sm">
                 <p class="font-semibold text-ink">Laporan sudah diputus{{ selectedReport.ditangani_oleh_nama ? ` oleh ${selectedReport.ditangani_oleh_nama}` : '' }}{{ selectedReport.ditangani_pada ? `, ${formatDate(selectedReport.ditangani_pada)}` : '' }}.</p>
                 <p v-if="selectedReport.tindakan_admin" class="mt-1 whitespace-pre-wrap break-words text-ink-2">{{ selectedReport.tindakan_admin }}</p>
               </div>
-              <div v-else class="mt-4 space-y-3" role="radiogroup" aria-label="Tindakan moderasi">
-                <label v-for="opt in availableActions" :key="opt.value" :class="['flex cursor-pointer items-start gap-3 rounded-card border px-4 py-3', decisionAction === opt.value ? 'border-brand bg-mint-tint' : 'border-line hover:bg-surface-soft']">
-                  <input v-model="decisionAction" type="radio" name="decision" :value="opt.value" class="mt-1 h-4 w-4 accent-brand" />
+              <div v-else class="flex flex-col gap-3" role="radiogroup" aria-label="Pilihan tindakan moderasi">
+                <label v-for="opt in availableActions" :key="opt.value" :class="['flex min-h-16 cursor-pointer items-center gap-3 rounded-2xl border p-4 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-brand/40', decisionAction === opt.value ? 'border-brand bg-mint-tint' : 'border-line bg-white hover:bg-surface-soft']">
+                  <input v-model="decisionAction" type="radio" name="decision" :value="opt.value" class="sr-only" />
+                  <span aria-hidden="true" :class="['flex h-5 w-5 shrink-0 items-center justify-center rounded-full border', decisionAction === opt.value ? 'border-brand bg-brand' : 'border-line bg-white']"><span v-if="decisionAction === opt.value" class="h-2 w-2 rounded-full bg-white" /></span>
                   <span><span class="block text-sm font-semibold text-ink">{{ opt.label }}</span><span class="block text-sm text-ink-2">{{ opt.desc }}</span></span>
                 </label>
               </div>
-              <template v-if="!isDecided(selectedReport)"><label for="decision-notes" class="mt-6 flex items-center gap-2 text-sm font-medium text-ink">Catatan Internal <span class="micro-label text-ink-3">Wajib</span></label>
-              <textarea id="decision-notes" v-model="decisionNotes" rows="3" maxlength="500" :class="[inputClass, 'mt-1.5 min-h-[88px] py-3']" placeholder="Tulis alasan keputusan untuk arsip." />
-              <div class="mt-1 flex justify-between text-xs text-ink-3"><span>Hanya terlihat oleh admin. Masuk ke Log Audit.</span><span>{{ decisionNotes.length }}/500</span></div>
-              <div class="mt-6 flex justify-end gap-3">
+              <div v-if="!isDecided(selectedReport)" class="flex flex-col gap-1">
+                <label for="decision-notes" class="text-sm font-medium text-ink">Catatan Internal <span class="text-danger" aria-hidden="true">*</span><span class="sr-only">(wajib)</span></label>
+                <textarea id="decision-notes" v-model="decisionNotes" rows="3" maxlength="500" required :class="[inputClass, 'h-24 resize-y py-3']" placeholder="Tulis alasan keputusan untuk arsip." />
+                <div class="flex justify-between text-sm text-ink-2"><span>Hanya terlihat oleh admin. Masuk ke Log Audit.</span><span>{{ decisionNotes.length }}/500</span></div>
+              </div>
+              <div v-if="!isDecided(selectedReport)" class="flex justify-end gap-3 pt-1">
                 <UiButton variant="ghost" @click="resetDecision">Batal</UiButton>
-                <UiButton :loading="isSubmitting" @click="submitDecision"><template #icon><UiIcon name="check" :size="16" /></template>Terapkan Tindakan</UiButton>
-              </div></template>
+                <UiButton :loading="isSubmitting" @click="submitDecision">Terapkan Tindakan</UiButton>
+              </div>
             </section>
 
-            <section v-if="canRestoreContent(selectedReport) || canRestoreAccount(selectedReport)" class="rounded-card border border-line bg-white p-6">
-              <p class="micro-label text-ink-3">Pulihkan</p>
+            <section v-if="canRestoreContent(selectedReport) || canRestoreAccount(selectedReport)" class="rounded-[20px] border border-line bg-white p-6 sm:p-8">
+              <p class="micro-label text-ink-2">Pulihkan</p>
               <p class="mt-2 text-sm text-ink-2">Batalkan tindakan sebelumnya bila ternyata keliru. Pemulihan tercatat di Log Audit.</p>
               <label for="restore-notes" class="mt-4 flex items-center gap-2 text-sm font-medium text-ink">Alasan pemulihan <span class="micro-label text-ink-3">Wajib</span></label>
               <textarea id="restore-notes" v-model="restoreNotes" rows="2" maxlength="500" :class="[inputClass, 'mt-1.5 min-h-[64px] py-3']" placeholder="Contoh: pemilik sudah memperbaiki deskripsi barang." />
@@ -165,7 +168,7 @@
               </div>
             </section>
           </div>
-          <div v-else class="rounded-card border border-line bg-white px-6 py-16 text-center lg:col-span-8">
+          <div v-else class="rounded-[20px] border border-line bg-white px-6 py-16 text-center lg:col-span-7">
             <span class="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-mint-tint text-brand"><UiIcon name="flag" :size="22" /></span>
             <p class="mt-4 font-semibold text-ink">Pilih laporan dari antrean</p>
             <p class="mt-1 text-sm text-ink-2">Detail laporan, bukti privat, dan pilihan tindakan tampil di sini.</p>
@@ -186,13 +189,13 @@
           </div>
           <div class="relative">
             <UiButton variant="secondary" @click="exportOpen = !exportOpen"><template #icon><UiIcon name="download" :size="16" /></template>Ekspor<UiIcon name="chevron-down" :size="14" :class="exportOpen ? 'rotate-180' : ''" /></UiButton>
-            <div v-if="exportOpen" class="absolute right-0 z-10 mt-2 w-44 rounded-card border border-line bg-white p-1 shadow-overlay">
-              <button type="button" class="flex w-full rounded-control px-3 py-2 text-left text-sm text-ink hover:bg-surface-soft" @click="exportOpen = false; exportAuditCsv()">Ekspor CSV</button>
-              <button type="button" class="flex w-full rounded-control px-3 py-2 text-left text-sm text-ink hover:bg-surface-soft" @click="exportOpen = false; printAuditPdf()">Cetak / PDF</button>
+            <div v-if="exportOpen" class="absolute right-0 z-10 mt-2 w-64 rounded-card border border-line bg-white p-1 shadow-overlay">
+              <button type="button" class="flex w-full items-start gap-3 rounded-control px-3 py-2.5 text-left hover:bg-surface-soft" @click="exportOpen = false; exportAuditCsv()"><UiIcon name="file-text" :size="18" class="mt-0.5 shrink-0 text-brand" /><span><span class="block text-sm font-semibold text-ink">Ekspor CSV</span><span class="block text-xs text-ink-2">Untuk diolah di spreadsheet</span></span></button>
+              <button type="button" class="flex w-full items-start gap-3 rounded-control px-3 py-2.5 text-left hover:bg-surface-soft" @click="exportOpen = false; printAuditPdf()"><UiIcon name="file-text" :size="18" class="mt-0.5 shrink-0 text-brand" /><span><span class="block text-sm font-semibold text-ink">Ekspor PDF</span><span class="block text-xs text-ink-2">Untuk arsip atau dicetak</span></span></button>
             </div>
           </div>
         </header>
-        <div class="mt-8 grid gap-3 md:grid-cols-[minmax(0,1fr)_220px_220px]">
+        <div class="mt-8 grid gap-3 md:grid-cols-[minmax(0,1fr)_220px_220px] lg:grid-cols-[minmax(0,1fr)_276px_276px]">
           <div class="relative">
             <UiIcon name="search" :size="16" class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink-3" />
             <input v-model="auditSearch" type="search" placeholder="Cari admin, target, atau catatan" aria-label="Cari log audit" :class="[inputClass, 'pl-9']" />
@@ -200,7 +203,7 @@
           <div class="relative"><svg class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-2" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2" /><path d="M16 2v4M8 2v4M3 10h18" /></svg><select v-model="auditRange" aria-label="Rentang waktu" :class="[inputClass, 'pl-9 font-medium']"><option value="7d">7 hari terakhir</option><option value="30d">30 hari terakhir</option><option value="all">Semua waktu</option></select></div>
           <select v-model="auditActionFilter" aria-label="Jenis tindakan" :class="[inputClass, 'font-medium']"><option value="all">Semua tindakan</option><option v-for="act in uniqueAuditActions" :key="act" :value="act">{{ actionLabel(act) }}</option></select>
         </div>
-        <section class="admin-print-area mt-6 overflow-x-auto rounded-card border border-line bg-white">
+        <section class="admin-print-area mt-6 overflow-x-auto rounded-[20px] border border-line bg-white">
           <div class="hidden px-6 pt-6 print:block">
             <p class="text-lg font-semibold text-ink">Log Audit Admin TemuUsaha</p>
             <p class="text-sm text-ink-2">{{ printRangeLabel }} · dicetak {{ formatDate(new Date().toISOString()) }} oleh {{ currentUser?.nama_tampilan || 'Admin' }}</p>
@@ -215,9 +218,9 @@
               <tr v-for="log in visibleAuditLogs" :key="log.id" class="border-t border-line align-top">
                 <td class="whitespace-nowrap px-6 py-4 text-ink"><p class="font-medium">{{ dayLabel(log.waktu) }}</p><p class="text-ink-2">{{ timeLabel(log.waktu) }}</p></td>
                 <td class="px-4 py-4 text-ink">{{ log.admin_nama }}</td>
-                <td class="px-4 py-4"><span class="inline-flex h-7 items-center whitespace-nowrap rounded-full border border-line bg-surface-soft px-3 text-sm text-ink">{{ actionLabel(log.aksi) }}</span></td>
+                <td class="px-4 py-4"><span class="inline-flex h-7 items-center whitespace-nowrap rounded-full border border-line bg-surface-soft px-3 text-sm text-ink">{{ auditActionText(log) }}</span></td>
                 <td class="px-4 py-4"><p class="font-semibold text-ink">{{ log.target_nama }}</p><p class="text-ink-2">{{ typeLabel(log.target_jenis) }}</p></td>
-                <td class="max-w-[260px] truncate px-4 py-4 text-ink-2" :title="log.alasan">{{ log.alasan || '-' }}</td>
+                <td class="max-w-[260px] truncate px-4 py-4 text-ink-2" :title="auditNote(log)">{{ auditNote(log) || '-' }}</td>
                 <td class="whitespace-nowrap px-6 py-4 text-right text-ink-2" :title="log.id">{{ auditCode(log.id) }}</td>
               </tr>
               <tr v-if="!visibleAuditLogs.length"><td colspan="6" class="px-6 py-10 text-center text-ink-3">Belum ada tindakan pada rentang ini.</td></tr>
@@ -440,10 +443,10 @@ watch(
 );
 
 const ACTION_DESCRIPTIONS: Record<ModerationActionChoice, string> = {
-  abaikan: 'Konten tidak melanggar aturan. Laporan ditutup sebagai Diabaikan.',
-  peringatkan: 'Status akun pemilik menjadi Peringatan. Selama status ini, toko dan barangnya tidak tampil di katalog publik.',
-  sembunyikan: 'Hanya konten ini yang disembunyikan dari Katalog. Bisa ditampilkan lagi dari bagian Pulihkan.',
-  tangguhkan: 'Akun pemilik ditangguhkan dan semua postingannya disembunyikan sampai dipulihkan.',
+  abaikan: 'Konten tidak melanggar aturan.',
+  peringatkan: 'Status akun pemilik jadi Peringatan, tokonya tidak tampil di Katalog.',
+  sembunyikan: 'Konten tidak tampil di Katalog. Bisa ditampilkan lagi dari bagian Pulihkan.',
+  tangguhkan: 'Akun pemilik ditangguhkan, semua postingannya disembunyikan.',
   tandai_selesai: 'Masalah sudah ditangani di luar aplikasi, misalnya lewat chat dengan kedua pihak.'
 };
 
@@ -504,6 +507,12 @@ watch(reports, (rows) => {
     selectedReport.value = rows.find((r) => r.id === selectedReport.value?.id) || null;
   }
 });
+
+/** Nama berkas bukti seperti di Figma ("bukti-1.png"), dari path storage. */
+function evidenceFileName(path: string, index: number) {
+  const ext = (path.split('?')[0].split('.').pop() || 'jpg').toLowerCase();
+  return `bukti-${index + 1}.${ext.length <= 4 ? ext : 'jpg'}`;
+}
 
 async function handleOpenEvidence(path: string) {
   openingEvidence.value = true;
@@ -604,9 +613,9 @@ function exportAuditCsv() {
   const rows = filteredAuditLogs.value.map((l) => [
     sanitizeCsvCell(l.waktu),
     sanitizeCsvCell(l.admin_nama),
-    sanitizeCsvCell(actionLabel(l.aksi)),
+    sanitizeCsvCell(auditActionText(l)),
     sanitizeCsvCell(`${l.target_nama} (${l.target_type}:${l.target_id})`),
-    sanitizeCsvCell(l.alasan),
+    sanitizeCsvCell(auditNote(l)),
     sanitizeCsvCell(l.id)
   ]);
   const csv = [headers.join(','), ...rows.map((r) => r.join(','))].join('\n');
@@ -727,6 +736,23 @@ const ACTION_LABELS: Record<string, string> = {
 function actionLabel(action: string) {
   return ACTION_LABELS[action] || formatTargetType(action).replace(/^./, (c) => c.toUpperCase());
 }
+/**
+ * Putusan laporan dicatat trigger DB sebagai putusan_laporan_selesai/diabaikan dengan alasan
+ * "Sembunyikan konten: catatan". Tampilkan judul tindakannya sebagai label (seperti Figma)
+ * dan catatan tanpa awalan itu.
+ */
+type AuditLike = { aksi: string; alasan: string };
+function splitDecision(log: AuditLike): { title: string; note: string } | null {
+  if (!log.aksi.startsWith('putusan_laporan_')) return null;
+  const title = Object.values(ACTION_TITLES).find((t) => log.alasan.startsWith(`${t}:`));
+  return title ? { title, note: log.alasan.slice(title.length + 1).trim() } : null;
+}
+function auditActionText(log: AuditLike) {
+  return splitDecision(log)?.title || actionLabel(log.aksi);
+}
+function auditNote(log: AuditLike) {
+  return splitDecision(log)?.note ?? log.alasan;
+}
 function reportCode(rep: AdminReportRow) {
   return `LP-${new Date(rep.dibuat_pada).getFullYear()}-${rep.id.replace(/-/g, '').slice(0, 4).toUpperCase()}`;
 }
@@ -753,10 +779,10 @@ const StatusChip = defineComponent({
   props: { status: { type: String as PropType<AdminReportRow['status']>, required: true } },
   setup(p) {
     return () => {
-      if (p.status === 'selesai') return h('span', { class: 'inline-flex items-center gap-1 rounded-full bg-brand px-3 py-1 text-xs font-semibold text-white' }, [h(UiIcon, { name: 'check', size: 12 }), 'Selesai']);
-      if (p.status === 'diabaikan') return h('span', { class: 'inline-flex items-center gap-1 rounded-full bg-surface-soft px-3 py-1 text-xs font-medium text-ink-2' }, [h(UiIcon, { name: 'x', size: 12 }), 'Diabaikan']);
-      if (p.status === 'ditinjau') return h('span', { class: 'inline-flex items-center gap-1 rounded-full bg-mint-tint px-3 py-1 text-xs font-medium text-brand' }, [h(UiIcon, { name: 'eye', size: 12 }), 'Ditinjau']);
-      return h('span', { class: 'inline-flex items-center gap-1 rounded-full border border-line bg-white px-3 py-1 text-xs font-medium text-ink' }, [h(UiIcon, { name: 'clock', size: 12 }), 'Menunggu']);
+      if (p.status === 'selesai') return h('span', { class: 'inline-flex h-7 items-center gap-1 whitespace-nowrap rounded-full bg-brand px-3 text-sm font-semibold text-white' }, [h(UiIcon, { name: 'check', size: 16 }), 'Selesai']);
+      if (p.status === 'diabaikan') return h('span', { class: 'inline-flex h-7 items-center gap-1 whitespace-nowrap rounded-full border border-line bg-surface-soft px-3 text-sm font-medium text-ink-2' }, [h(UiIcon, { name: 'x', size: 16 }), 'Diabaikan']);
+      if (p.status === 'ditinjau') return h('span', { class: 'inline-flex h-7 items-center gap-1 whitespace-nowrap rounded-full border border-mint bg-mint-tint px-3 text-sm font-medium text-brand' }, [h(UiIcon, { name: 'eye', size: 16 }), 'Ditinjau']);
+      return h('span', { class: 'inline-flex h-7 items-center gap-1 whitespace-nowrap rounded-full border border-line bg-surface-soft px-3 text-sm font-medium text-ink-2' }, [h(UiIcon, { name: 'clock', size: 16 }), 'Menunggu']);
     };
   }
 });

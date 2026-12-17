@@ -5,7 +5,7 @@
       <!-- Logo -->
       <button type="button" class="flex shrink-0 items-center gap-2 overflow-visible" aria-label="TemuUsaha, ke beranda" @click="$emit('navigate-home')">
         <img src="/Logo TemuUsaha.png" alt="TemuUsaha" class="-my-3 h-14 w-auto object-contain sm:-my-4 sm:h-16 xl:h-20" />
-        <span v-if="variant === 'admin'" class="rounded-full bg-mint-tint px-2.5 py-0.5 text-xs font-medium text-brand">Admin</span>
+        <span v-if="variant === 'admin'" class="inline-flex h-6 items-center gap-1 rounded-full bg-mint-tint px-2 text-xs font-medium uppercase tracking-[0.04em] text-brand"><UiIcon name="shield" :size="14" />Admin</span>
       </button>
 
       <!-- Menu kapsul desktop -->
