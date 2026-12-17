@@ -22,7 +22,7 @@
         <span class="flex items-center gap-4 text-ink-2">
           <button type="button" class="inline-flex items-center gap-1.5 whitespace-nowrap font-medium text-brand hover:underline disabled:opacity-50" :disabled="isLoading" @click="reloadData"><UiIcon name="refresh" :size="14" :class="isLoading ? 'animate-spin' : ''" />{{ isLoading ? 'Memuat…' : 'Muat ulang' }}</button>
           <span v-if="lastSyncedAt" class="hidden text-xs text-ink-3 sm:inline">Diperbarui {{ timeLabel(lastSyncedAt.toISOString()) }} · otomatis tiap menit</span>
-          <span class="hidden items-center gap-1.5 whitespace-nowrap sm:flex"><UiIcon name="shield" :size="14" />Sesi admin aktif</span>
+          <span class="hidden items-center gap-1.5 whitespace-nowrap sm:flex"><UiIcon name="shield-check" :size="14" />Sesi admin aktif</span>
         </span>
       </div>
 
@@ -37,19 +37,19 @@
             <p class="micro-label text-white/80">Laporan menunggu tinjauan</p>
             <p class="mt-3 text-[40px] font-semibold leading-[48px]">{{ waitingReports.length }}</p>
             <p class="mt-3 text-sm text-white/90">{{ waitingBreakdown }}</p>
-            <button type="button" class="mt-auto inline-flex items-center gap-1.5 pt-8 text-sm font-semibold hover:underline" @click="openReportsTab">Buka antrean laporan<UiIcon name="arrow-right" :size="14" /></button>
+            <button type="button" class="mt-auto inline-flex w-fit items-center gap-2 pt-8 text-sm font-semibold hover:underline" @click="openReportsTab">Buka antrean laporan<UiIcon name="arrow-right" :size="14" /></button>
           </section>
           <section class="rounded-[20px] border border-line bg-white p-8 lg:col-span-7">
             <div class="flex items-center justify-between"><p class="micro-label text-ink-3">Ringkasan platform</p><span class="text-sm text-ink-2">per {{ todayLabel }}</span></div>
             <dl class="mt-6 grid grid-cols-2 gap-y-6 sm:grid-cols-4 sm:divide-x sm:divide-line">
               <div v-for="(metric, index) in metrics" :key="metric.label" :class="index ? 'sm:pl-4' : ''"><dt class="micro-label text-ink-3">{{ metric.label }}</dt><dd class="mt-2 text-[28px] font-semibold leading-9 text-ink">{{ metric.value === null ? '–' : metric.value.toLocaleString('id-ID') }}</dd></div>
             </dl>
-            <p class="mt-6 flex items-center gap-2 border-t border-line pt-5 text-sm text-ink-2"><UiIcon name="shield" :size="16" class="text-brand" />{{ summary.tindakan30Hari ?? '–' }} catatan Log Audit dalam 30 hari terakhir.</p>
+            <p class="mt-6 flex items-center gap-2 border-t border-line pt-5 text-sm text-ink-2"><UiIcon name="shield-check" :size="16" class="text-brand" />{{ summary.tindakan30Hari ?? '–' }} catatan Log Audit dalam 30 hari terakhir.</p>
           </section>
         </div>
 
-        <section class="mt-16">
-          <div class="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+        <section class="mt-24">
+          <div class="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
             <h2 class="text-[28px] font-semibold leading-9 text-ink">Konten yang perlu ditinjau</h2>
             <div class="flex flex-col gap-3 sm:flex-row sm:items-center">
               <div class="relative sm:w-[260px]">
@@ -61,15 +61,15 @@
           </div>
           <div class="mt-6 overflow-x-auto rounded-[20px] border border-line bg-white">
             <table class="w-full min-w-[820px] text-left text-sm">
-              <thead class="bg-surface-soft"><tr class="micro-label text-ink-3"><th class="px-6 py-3 font-medium">Konten</th><th class="px-4 py-3 font-medium">Jenis</th><th class="px-4 py-3 font-medium">Alasan laporan</th><th class="px-4 py-3 font-medium">Masuk</th><th class="px-4 py-3 font-medium">Status</th><th class="px-6 py-3" /></tr></thead>
+              <thead class="bg-surface-soft"><tr class="micro-label text-ink-2"><th class="min-w-[240px] py-3 pl-8 pr-4 font-medium">Konten</th><th class="px-4 py-3 font-medium">Jenis</th><th class="px-4 py-3 font-medium">Alasan laporan</th><th class="px-4 py-3 font-medium">Masuk</th><th class="px-4 py-3 font-medium">Status</th><th class="px-8 py-3"><span class="sr-only">Aksi</span></th></tr></thead>
               <tbody>
                 <tr v-for="rep in visibleDashboardReports" :key="rep.id" class="border-t border-line">
-                  <td class="px-6 py-4"><p class="font-semibold text-ink">{{ rep.target_title }}</p><p class="text-ink-2">{{ rowSubtitle(rep) }}</p></td>
+                  <td class="py-[18px] pl-8 pr-4"><p class="font-semibold text-ink">{{ rep.target_title }}</p><p class="text-ink-2">{{ rowSubtitle(rep) }}</p></td>
                   <td class="px-4 py-4"><span class="rounded-full border border-line px-3 py-1 text-ink">{{ typeLabel(rep.target_type) }}</span></td>
                   <td class="px-4 py-4 text-ink-2">{{ rep.alasan }}</td>
                   <td class="px-4 py-4 text-ink-2">{{ relative(rep.dibuat_pada) }}</td>
                   <td class="px-4 py-4"><StatusChip :status="rep.status" /></td>
-                  <td class="px-6 py-4 text-right"><UiButton size="sm" variant="secondary" @click="inspectReport(rep)">Tinjau<UiIcon name="arrow-up-right" :size="14" /></UiButton></td>
+                  <td class="px-8 py-4 text-right"><UiButton size="sm" variant="secondary" @click="inspectReport(rep)">Tinjau<UiIcon name="arrow-up-right" :size="14" /></UiButton></td>
                 </tr>
                 <tr v-if="!visibleDashboardReports.length"><td colspan="6" class="px-6 py-10 text-center text-ink-3">{{ isLoading ? 'Memuat laporan…' : 'Belum ada laporan yang cocok.' }}</td></tr>
               </tbody>
@@ -149,7 +149,7 @@
                   <button type="button" class="inline-flex w-fit items-center gap-1 text-sm font-medium text-brand hover:underline" :disabled="openingEvidence" :title="`Buka ${evidenceFileName(path, index)} di tab baru`" @click="handleOpenEvidence(path)"><UiIcon name="eye" :size="16" />Buka</button>
                 </div>
               </div>
-              <p class="flex items-center gap-2 rounded-[12px] bg-mint-tint px-4 py-3 text-sm text-ink-2"><UiIcon name="shield" :size="18" class="shrink-0 text-brand" />Bukti disimpan di bucket privat. Hanya admin yang bisa melihat, dan tautan berlaku 5 menit.</p>
+              <p class="flex items-center gap-2 rounded-[12px] bg-mint-tint px-4 py-3 text-sm text-ink-2"><UiIcon name="shield-check" :size="18" class="shrink-0 text-brand" />Bukti disimpan di bucket privat. Hanya admin yang bisa melihat, dan tautan berlaku 5 menit.</p>
             </section>
 
             <section class="flex flex-col gap-6 rounded-[20px] border border-line bg-white p-6 sm:p-8">
@@ -821,7 +821,7 @@ const waitingBreakdown = computed(() => {
   waitingReports.value.forEach((r) => counts.set(typeLabel(r.target_type).toLowerCase(), (counts.get(typeLabel(r.target_type).toLowerCase()) || 0) + 1));
   const parts = Array.from(counts.entries()).map(([type, n]) => `${n} ${type}`);
   const oldest = waitingReports.value.reduce((min, r) => (r.dibuat_pada < min ? r.dibuat_pada : min), waitingReports.value[0].dibuat_pada);
-  return `${parts.join(', ')}. Tertua ${relative(oldest)}.`;
+  return `${parts.join(', ')}. Tertua ${relative(oldest)}`;
 });
 
 const TYPE_LABELS: Record<string, string> = { barang: 'Barang', product: 'Barang', listing: 'Barang', toko: 'Toko', profile: 'Toko', komunitas: 'Komunitas', community: 'Komunitas', deal: 'Transaksi', permintaan_beli: 'Permintaan Beli', purchase_request: 'Permintaan Beli', group_buy: 'Pesanan Bersama', group_pickup: 'Kloter', report: 'Laporan', pengguna: 'Pengguna' };

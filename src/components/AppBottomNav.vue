@@ -48,7 +48,7 @@ const adminItems = computed(() => [
   { key: 'dasbor', label: 'Dasbor', icon: 'layout-grid', count: 0 },
   { key: 'laporan', label: 'Laporan', icon: 'flag', count: adminPendingCount.value },
   { key: 'pengguna', label: 'Pengguna', icon: 'users', count: 0 },
-  { key: 'audit', label: 'Log Audit', icon: 'file-text', count: 0 }
+  { key: 'audit', label: 'Log Audit', icon: 'scroll-text', count: 0 }
 ]);
 const navItems = computed<Array<{ key: string; label: string; icon: string; count?: number }>>(() => (isAdminRoute.value ? adminItems.value : items));
 
