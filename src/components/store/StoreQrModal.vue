@@ -17,9 +17,9 @@
             <div class="h-[192px] w-[192px]" v-html="svg" />
           </div>
           <p class="mt-4 text-[16px] font-semibold text-[#0F2A24]">{{ storeName }}</p>
-          <p class="mt-1 inline-flex items-center gap-1.5 text-[13px] text-[#4B5F59]">
+          <p class="mt-1 inline-flex max-w-full items-center gap-1.5 text-[13px] text-[#4B5F59]">
             <UiIcon name="link" :size="14" class="shrink-0" />
-            <span>{{ displayUrl(url) }}</span>
+            <span class="truncate">{{ url }}</span>
           </p>
           <p class="mt-4 text-[13px] text-[#0F2A24]">Format SVG tetap tajam di ukuran apa pun.</p>
           <AppAlert variant="success" class="mt-4 w-full text-left">
@@ -66,7 +66,7 @@ const isOpen = ref(true);
 useModalDismiss(isOpen, () => emit('close'));
 
 const url = computed(() => storeUrl(props.slug));
-const svg = computed(() => qrSvg(url.value));
+const svg = computed(() => qrSvg(url.value, 4));
 const copied = ref(false);
 async function copy() {
   try {

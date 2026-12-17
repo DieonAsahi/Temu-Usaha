@@ -1,31 +1,31 @@
 <template>
   <!-- Navbar kapsul DS v2 (4.1): sticky 16px dari atas, maks. 1200px, tinggi 64px, bulat penuh, border 1px, tanpa bayangan. -->
   <header class="sticky top-2 z-40 w-full px-3 pt-2 sm:px-6 lg:top-4 lg:pt-4">
-    <div class="mx-auto flex h-16 w-full max-w-content min-w-0 items-center justify-between gap-2 rounded-full border border-line bg-white pl-3 pr-2 sm:pl-5">
+    <div class="mx-auto flex h-16 w-full max-w-content min-w-0 items-center justify-between gap-2 rounded-full border border-line bg-white pl-3 pr-2 sm:pl-5 lg:gap-3">
       <!-- Logo -->
-      <button type="button" class="flex min-w-[160px] shrink-0 items-center gap-2.5 overflow-visible sm:min-w-[190px]" aria-label="TemuUsaha, ke beranda" @click="$emit('navigate-home')">
-        <img src="/Logo TemuUsaha.png" alt="TemuUsaha" class="-my-3 h-16 w-auto object-contain sm:-my-4 sm:h-20" />
+      <button type="button" class="flex shrink-0 items-center gap-2 overflow-visible" aria-label="TemuUsaha, ke beranda" @click="$emit('navigate-home')">
+        <img src="/Logo TemuUsaha.png" alt="TemuUsaha" class="-my-3 h-14 w-auto object-contain sm:-my-4 sm:h-16 xl:h-20" />
         <span v-if="variant === 'admin'" class="rounded-full bg-mint-tint px-2.5 py-0.5 text-xs font-medium text-brand">Admin</span>
       </button>
 
       <!-- Menu kapsul desktop -->
-      <nav class="hidden min-w-0 items-center gap-1 lg:flex" aria-label="Menu utama">
+      <nav class="hidden min-w-0 flex-1 items-center justify-center gap-0.5 overflow-hidden lg:flex xl:gap-1.5" aria-label="Menu utama">
         <button
           v-for="item in menuItems"
           :key="item.key"
           type="button"
           :aria-current="item.active ? 'page' : undefined"
           :class="[
-            'inline-flex h-10 items-center gap-2 whitespace-nowrap rounded-full px-4 text-sm transition',
+            'inline-flex h-10 items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 text-[13px] transition xl:gap-2 xl:px-3.5 xl:text-sm',
             item.active ? 'bg-mint-tint font-semibold text-brand' : 'font-medium text-ink-2 hover:bg-surface-soft hover:text-ink'
           ]"
           @click="item.onClick()"
         >
-          <UiIcon :name="item.icon" />
+          <UiIcon :name="item.icon" class="hidden xl:inline-flex" />
           <span>{{ item.label }}</span>
           <span
             v-if="item.count > 0"
-            class="ml-1.5 min-w-[20px] h-[20px] px-1.5 rounded-full bg-[#065F46] text-white text-[11px] leading-none font-semibold inline-flex items-center justify-center"
+            class="ml-1 min-w-[20px] h-[20px] px-1.5 rounded-full bg-[#065F46] text-white text-[11px] leading-none font-semibold inline-flex items-center justify-center"
           >
             {{ item.count }}
           </span>
@@ -33,7 +33,7 @@
       </nav>
 
       <!-- Aksi kanan -->
-      <div class="flex shrink-0 items-center gap-1">
+      <div class="flex shrink-0 items-center gap-1 xl:gap-1.5">
         <template v-if="variant === 'guest'">
           <button type="button" class="hidden h-10 items-center rounded-full px-4 text-sm font-semibold text-brand hover:bg-surface-soft sm:inline-flex" @click="$emit('navigate-login')">Masuk</button>
           <button type="button" class="inline-flex h-10 items-center rounded-full bg-brand px-4 text-sm font-semibold text-white hover:bg-brand-hover" @click="$emit('navigate-register')">Daftar Gratis</button>
@@ -56,11 +56,12 @@
           <button
             v-if="variant === 'login'"
             type="button"
-            class="hidden h-10 items-center gap-1.5 rounded-full bg-brand pl-3 pr-4 text-sm font-semibold text-white hover:bg-brand-hover md:inline-flex"
+            class="hidden h-10 items-center gap-1.5 whitespace-nowrap rounded-full bg-brand px-3 text-[13px] font-semibold text-white hover:bg-brand-hover md:inline-flex xl:pl-3 xl:pr-4 xl:text-sm"
             @click="$emit('open-upload')"
           >
             <UiIcon name="plus" :size="18" />
-            Pajang Barang
+            <span class="xl:hidden">Pajang</span>
+            <span class="hidden xl:inline">Pajang Barang</span>
           </button>
 
           <!-- Avatar + menu akun -->
@@ -190,10 +191,10 @@ const { currentUser, isAuthenticated, isAdmin, unreadNotificationsCount, logout 
 const { adminTab, adminPendingCount } = useAdminNav();
 const isMenuOpen = ref(false);
 
-/** Tiga varian navbar DS v2: Tamu, Login, Admin. Toko publik memakai varian Tamu. */
+/** Tiga varian navbar DS v2: Tamu, Login, Admin. */
 const variant = computed<'guest' | 'login' | 'admin'>(() => {
   if (props.isCurrentAdminRoute && isAdmin.value) return 'admin';
-  if (!isAuthenticated.value || props.currentPath.startsWith('/toko/')) return 'guest';
+  if (!isAuthenticated.value) return 'guest';
   return 'login';
 });
 

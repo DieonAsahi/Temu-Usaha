@@ -198,6 +198,7 @@ const emit = defineEmits<{
   (e: 'view-store', slug: string): void;
   (e: 'report-profile', payload: { id: string; name: string }): void;
   (e: 'unread-change', count: number): void;
+  (e: 'read-sync'): void;
 }>();
 
 const { directRooms, groups, members, groupBuys, groupBuyItems, loadMyDirectRooms, loadCommunities, openCommunityRoom } = useTemuFeatures();
@@ -315,16 +316,34 @@ const communitySummary = computed(() => communityBuy.value
   ? buySummary(communityBuy.value, groupBuyItems.value.filter((item) => item.group_buy_id === communityBuy.value!.id))
   : null);
 
+function markRoomAsRead(roomId: string) {
+  if (!props.user || !roomId) return;
+  if (unreadByRoom.value[roomId]) {
+    unreadByRoom.value = { ...unreadByRoom.value, [roomId]: 0 };
+  }
+  try {
+    const key = `temuusaha_chat_read_${props.user.id}`;
+    const raw = localStorage.getItem(key);
+    const map: Record<string, string> = raw ? JSON.parse(raw) : {};
+    map[roomId] = new Date().toISOString();
+    localStorage.setItem(key, JSON.stringify(map));
+  } catch {
+    // Abaikan error penyimpanan lokal
+  }
+  emit('read-sync');
+}
+
 async function select(entry: InboxEntry) {
   selectedKey.value = entry.key;
   roomError.value = '';
-  if (entry.room?.id && unreadByRoom.value[entry.room.id]) {
-    unreadByRoom.value = { ...unreadByRoom.value, [entry.room.id]: 0 };
+  if (entry.room?.id) {
+    markRoomAsRead(entry.room.id);
   }
   if (entry.kind === 'community' && entry.communityId && !communityRooms.value[entry.communityId] && props.user) {
     try {
       const room = await openCommunityRoom(entry.communityId, props.user);
       communityRooms.value = { ...communityRooms.value, [entry.communityId]: room };
+      if (room?.id) markRoomAsRead(room.id);
     } catch (cause) {
       roomError.value = cause instanceof Error ? cause.message : 'Obrolan komunitas belum dapat dibuka.';
     }

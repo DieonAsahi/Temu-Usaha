@@ -127,14 +127,38 @@
       <section v-else-if="currentTab === 'cari'" class="pt-4 lg:pt-12">
         <!-- Header + toolbar pencarian -->
         <header>
-          <div class="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
-            <div class="min-w-0">
-              <h1 class="text-[28px] font-semibold leading-9 text-ink lg:text-[40px] lg:leading-[48px]">Temukan bahan dan toko di sekitarmu</h1>
-              <p class="mt-2 max-w-[560px] text-base text-ink-2">
-                {{ isAuthenticated
-                  ? 'Cari bahan baku, kemasan, dan produk UMKM, atau pasang Permintaan Beli agar penjual yang menghubungimu.'
-                  : 'Cari bahan baku, kemasan, dan produk UMKM terpercaya di sekitarmu.' }}
-              </p>
+          <div class="min-w-0">
+            <h1 class="text-[28px] font-semibold leading-9 text-ink lg:text-[40px] lg:leading-[48px]">Temukan bahan dan toko di sekitarmu</h1>
+            <p class="mt-2 max-w-[560px] text-base text-ink-2">
+              {{ isAuthenticated
+                ? 'Cari bahan baku, kemasan, dan produk UMKM, atau pasang Permintaan Beli agar penjual yang menghubungimu.'
+                : 'Cari bahan baku, kemasan, dan produk UMKM terpercaya di sekitarmu.' }}
+            </p>
+          </div>
+          <div class="mt-6 flex flex-col gap-3 sm:flex-row sm:items-center">
+            <div class="relative min-w-0 flex-1">
+              <svg class="pointer-events-none absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-ink-3" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.5" aria-hidden="true">
+                <circle cx="11" cy="11" r="7" /><path stroke-linecap="round" d="m20 20-4-4" />
+              </svg>
+              <input
+                v-model="searchQuery"
+                type="search"
+                aria-label="Cari barang atau toko"
+                placeholder="Cari tepung, kardus, atau toko"
+                class="block h-11 w-full rounded-control border border-line bg-white pl-10 pr-10 text-sm text-ink placeholder:text-ink-3 focus:border-teal focus:outline-none focus:ring-2 focus:ring-teal [&::-webkit-search-cancel-button]:hidden"
+                @keydown.enter="commitSearchSignal"
+              />
+              <button
+                v-if="searchQuery"
+                type="button"
+                aria-label="Hapus kata kunci"
+                class="absolute right-2 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full text-ink-3 hover:text-ink"
+                @click="searchQuery = ''"
+              >
+                <svg class="h-[18px] w-[18px]" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.5" aria-hidden="true">
+                  <circle cx="12" cy="12" r="9" /><path stroke-linecap="round" d="m9 9 6 6M15 9l-6 6" />
+                </svg>
+              </button>
             </div>
             <UiTabs
               class="shrink-0"
@@ -144,30 +168,6 @@
                 : [{ value: 'semua', label: 'Semua' }, { value: 'barang', label: 'Barang' }, { value: 'toko', label: 'Toko UMKM' }]"
               @update:model-value="(value) => setCatalogViewMode(value as 'semua' | 'barang' | 'toko' | 'permintaan')"
             />
-          </div>
-          <div class="relative mt-6 max-w-[760px]">
-            <svg class="pointer-events-none absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-ink-3" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.5" aria-hidden="true">
-              <circle cx="11" cy="11" r="7" /><path stroke-linecap="round" d="m20 20-4-4" />
-            </svg>
-            <input
-              v-model="searchQuery"
-              type="search"
-              aria-label="Cari barang atau toko"
-              placeholder="Cari tepung, kardus, atau toko"
-              class="block h-11 w-full rounded-control border border-line bg-white pl-10 pr-10 text-sm text-ink placeholder:text-ink-3 focus:border-teal focus:outline-none focus:ring-2 focus:ring-teal [&::-webkit-search-cancel-button]:hidden"
-              @keydown.enter="commitSearchSignal"
-            />
-            <button
-              v-if="searchQuery"
-              type="button"
-              aria-label="Hapus kata kunci"
-              class="absolute right-2 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full text-ink-3 hover:text-ink"
-              @click="searchQuery = ''"
-            >
-              <svg class="h-[18px] w-[18px]" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.5" aria-hidden="true">
-                <circle cx="12" cy="12" r="9" /><path stroke-linecap="round" d="m9 9 6 6M15 9l-6 6" />
-              </svg>
-            </button>
           </div>
         </header>
 
@@ -388,6 +388,7 @@
         <ChatInboxView
           :user="currentUser"
           @unread-change="(count) => { unreadChatCount = count; }"
+          @read-sync="refreshNavBadges"
           :profiles="publicProfiles"
           :products="showcaseProducts"
           :listings="allListings"
@@ -760,8 +761,11 @@ async function refreshNavBadges() {
       );
 
       for (const m of msgs || []) {
+        if (m.sender_id === user.id) continue;
         const lastRead = readMap[m.room_id];
-        if (!lastRead || m.created_at > lastRead) {
+        const msgTime = Date.parse(m.created_at);
+        const readTime = lastRead ? Date.parse(lastRead) : 0;
+        if (!lastRead || Number.isNaN(readTime) || msgTime > readTime) {
           if (communityRoomSet.has(m.room_id)) {
             communityUnread += 1;
           } else {
@@ -785,8 +789,16 @@ async function refreshNavBadges() {
       pendingMembers = count || 0;
     }
 
+    let invitedMembers = 0;
+    const { count: invitedCount } = await supabase
+      .from('community_members')
+      .select('id', { count: 'exact', head: true })
+      .eq('user_id', user.id)
+      .eq('status', 'invited');
+    invitedMembers = invitedCount || 0;
+
     unreadChatCount.value = unreadTotal;
-    communityBadgeCount.value = pendingMembers + communityUnread;
+    communityBadgeCount.value = pendingMembers + invitedMembers + communityUnread;
   } catch {
     // Abaikan error jaringan sementara saat menghitung lencana
   }

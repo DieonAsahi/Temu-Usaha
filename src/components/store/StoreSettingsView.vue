@@ -169,18 +169,24 @@
         </section>
 
         <!-- QR & tautan -->
-        <section v-if="user.slug_toko" class="rounded-card border border-line bg-white p-6">
+        <section class="rounded-card border border-line bg-white p-6">
           <p class="micro-label text-ink-3">QR Code &amp; tautan</p>
-          <div class="mt-4 flex flex-col gap-4 sm:flex-row sm:items-center">
-            <button type="button" class="h-24 w-24 shrink-0 rounded-control border border-line bg-white p-1.5" aria-label="Perbesar QR Code" @click="qrOpen = true" v-html="qrPreview" />
+          <div v-if="user.slug_toko" class="mt-4 flex flex-col gap-4 sm:flex-row sm:items-center">
+            <button type="button" class="h-24 w-24 shrink-0 rounded-control border border-line bg-white p-1" aria-label="Perbesar QR Code" @click="qrOpen = true" v-html="qrPreview" />
             <div class="min-w-0 flex-1 space-y-3">
-              <p class="flex min-h-[40px] items-center gap-2 truncate rounded-control border border-line bg-surface-soft px-3 text-sm text-ink-2"><UiIcon name="link" :size="14" class="shrink-0" />{{ displayUrl(publicUrl) }}</p>
+              <p class="flex min-h-[40px] items-center gap-2 rounded-control border border-line bg-surface-soft px-3 text-sm text-ink-2">
+                <UiIcon name="link" :size="14" class="shrink-0" />
+                <span class="truncate">{{ publicUrl }}</span>
+              </p>
               <div class="flex flex-wrap gap-2">
                 <UiButton size="sm" variant="secondary" @click="copyLink"><template #icon><UiIcon :name="copied ? 'check' : 'copy'" :size="14" /></template>{{ copied ? 'Tersalin' : 'Salin Tautan' }}</UiButton>
                 <UiButton size="sm" variant="secondary" @click="downloadQrSvg(publicUrl, `qr-${user.slug_toko}.svg`)"><template #icon><UiIcon name="download" :size="14" /></template>Unduh QR (SVG)</UiButton>
               </div>
             </div>
           </div>
+          <p v-else class="mt-3 text-sm text-ink-2">
+            Simpan perubahan toko untuk mengaktifkan QR Code &amp; tautan publik tokomu.
+          </p>
         </section>
 
         <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -419,7 +425,7 @@ const contrastRatioText = computed(() => {
   return `${ratio.toFixed(1).replace('.', ',')}:1`;
 });
 const publicUrl = computed(() => storeUrl(currentUser.value?.slug_toko || form.slug_toko));
-const qrPreview = computed(() => (currentUser.value?.slug_toko ? qrSvg(publicUrl.value, 1) : ''));
+const qrPreview = computed(() => (currentUser.value?.slug_toko ? qrSvg(publicUrl.value, 4) : ''));
 const myProducts = computed(() => showcaseProducts.value.filter((p) => p.owner_id === currentUser.value?.id));
 const shownProducts = computed(() => (showAll.value ? myProducts.value : myProducts.value.slice(0, 4)));
 

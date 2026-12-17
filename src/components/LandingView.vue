@@ -169,17 +169,26 @@
     </section>
 
     <!-- 5. CTA penutup -->
-    <section v-reveal="0" class="mt-24 grid items-center gap-8 overflow-hidden rounded-card bg-brand px-8 py-10 text-white lg:grid-cols-12 lg:px-12 lg:py-12">
-      <div class="lg:col-span-6">
+    <section v-reveal="0" class="relative mt-24 grid items-end gap-8 overflow-hidden rounded-card bg-brand px-8 pt-10 pb-0 text-white lg:grid-cols-12 lg:px-12 lg:pt-12 lg:pb-0">
+      <!-- Dekorasi dua garis busur lingkaran tipis halus di kanan atas -->
+      <svg class="pointer-events-none absolute -top-10 -right-10 h-64 w-64 text-white/12 lg:h-80 lg:w-80" viewBox="0 0 320 320" fill="none" aria-hidden="true">
+        <circle cx="240" cy="80" r="130" stroke="rgba(255,255,255,0.12)" stroke-width="1.5" />
+        <circle cx="240" cy="80" r="185" stroke="rgba(255,255,255,0.10)" stroke-width="1.5" />
+      </svg>
+
+      <div class="relative z-10 pb-8 lg:col-span-6 lg:pb-12">
         <h2 class="text-[28px] font-semibold leading-9 sm:text-[40px] sm:leading-[48px]">Siap belanja bahan lebih hemat?</h2>
         <p class="mt-3 text-sm text-mint-tint">Gabung gratis, tanpa komisi transaksi.</p>
         <div class="mt-6 flex flex-wrap gap-3">
-          <button type="button" class="inline-flex h-11 items-center rounded-full bg-white px-6 text-sm font-semibold text-brand transition hover:bg-mint-tint" @click="$emit('register')">Daftar Gratis</button>
-          <button type="button" class="inline-flex h-11 items-center rounded-full border border-white/30 px-6 text-sm font-semibold text-white transition hover:bg-white/10" @click="$emit('login')">Masuk</button>
+          <button type="button" class="inline-flex h-[44px] items-center rounded-[10px] bg-white px-7 text-sm font-semibold text-[#065F46] transition hover:bg-mint-tint" @click="$emit('register')">Daftar Gratis</button>
+          <button type="button" class="inline-flex h-[44px] items-center rounded-[10px] border border-white/35 px-7 text-sm font-semibold text-white transition hover:bg-white/10" @click="$emit('login')">Masuk</button>
         </div>
       </div>
-      <div class="flex justify-center lg:col-span-6 lg:justify-end">
-        <img src="/Kolaborasi_Ceria_di_Pasar_UMKM.png" alt="Kolaborasi UMKM TemuUsaha" class="landing-float max-h-[260px] w-auto object-contain" />
+
+      <div class="relative z-10 flex items-end justify-center self-end pb-0 lg:col-span-6 lg:justify-end">
+        <!-- Bentuk oval/lengkungan lembut putih-kebiruan di belakang karakter -->
+        <div class="pointer-events-none absolute bottom-0 left-1/2 h-[210px] w-[300px] -translate-x-1/2 rounded-t-[150px] bg-[#E3F1EC]/90 lg:left-auto lg:right-4 lg:translate-x-0 lg:h-[235px] lg:w-[340px]" aria-hidden="true"></div>
+        <img src="/Kolaborasi_Ceria_di_Pasar_UMKM.png" alt="Kolaborasi UMKM TemuUsaha" class="landing-float relative z-10 block max-h-[260px] w-auto align-bottom object-contain" />
       </div>
     </section>
 
