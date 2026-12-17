@@ -60,8 +60,9 @@
         </div>
 
         <div>
-          <p class="text-[13px] font-medium text-[#0F2A24]">Bukti Foto <span class="text-[#B91C1C]">*</span></p>
+          <p class="text-[13px] font-medium text-[#0F2A24]">Bukti Foto <span class="text-[#B91C1C]">*</span> <span class="font-normal text-[#4B5F59]">({{ photos.length }}/{{ MAX_PHOTOS }})</span></p>
           <button
+            v-if="photos.length < MAX_PHOTOS"
             type="button"
             :class="[
               'mt-2 flex w-full items-center gap-3.5 rounded-[12px] border border-dashed bg-[#F7FAF9] px-4 py-3.5 text-left transition-colors hover:bg-[#EEF6F3]',
@@ -71,18 +72,18 @@
           >
             <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-[10px] bg-[#E3F1EC] text-[#065F46]"><UiIcon name="image" :size="18" /></span>
             <span>
-              <span class="block text-[13px] font-semibold text-[#0F2A24]">{{ isProcessing ? 'Memproses foto…' : 'Unggah foto bukti' }}</span>
-              <span class="block text-[12px] text-[#4B5F59]">JPG/PNG/WebP maks. 5 MB · metadata lokasi EXIF dihapus otomatis.</span>
+              <span class="block text-[13px] font-semibold text-[#0F2A24]">{{ isProcessing ? 'Memproses foto…' : photos.length ? 'Tambah foto bukti' : 'Unggah foto bukti' }}</span>
+              <span class="block text-[12px] text-[#4B5F59]">Maks. {{ MAX_PHOTOS }} foto JPG/PNG/WebP, masing-masing 5 MB · metadata lokasi EXIF dihapus otomatis.</span>
             </span>
           </button>
-          <input ref="fileInput" type="file" accept="image/jpeg,image/png,image/webp" class="hidden" @change="pickFile" />
-          <div v-if="fotoBukti" class="mt-2 flex items-center gap-3 rounded-[10px] border border-[#D7E0DD] bg-white px-3.5 py-2.5">
-            <img :src="fotoBukti" alt="Pratinjau bukti" class="h-10 w-10 shrink-0 rounded-[8px] object-cover" />
+          <input ref="fileInput" type="file" accept="image/jpeg,image/png,image/webp" multiple class="hidden" @change="pickFile" />
+          <div v-for="(photo, index) in photos" :key="photo.id" class="mt-2 flex items-center gap-3 rounded-[10px] border border-[#D7E0DD] bg-white px-3.5 py-2.5">
+            <img :src="photo.data" :alt="`Pratinjau bukti ${index + 1}`" class="h-10 w-10 shrink-0 rounded-[8px] object-cover" />
             <span class="min-w-0 flex-1">
-              <span class="block truncate text-[13px] font-medium text-[#0F2A24]">{{ fileName }}</span>
-              <span class="block text-[11px] text-[#4B5F59]">{{ fileSize }}</span>
+              <span class="block truncate text-[13px] font-medium text-[#0F2A24]">{{ photo.name }}</span>
+              <span class="block text-[11px] text-[#4B5F59]">{{ photo.size }}</span>
             </span>
-            <button type="button" :aria-label="`Hapus ${fileName}`" class="flex h-8 w-8 items-center justify-center rounded-[8px] text-[#4B5F59] hover:bg-[#FEF2F2] hover:text-[#B91C1C]" @click="fotoBukti = ''"><UiIcon name="trash" :size="16" /></button>
+            <button type="button" :aria-label="`Hapus ${photo.name}`" class="flex h-8 w-8 items-center justify-center rounded-[8px] text-[#4B5F59] hover:bg-[#FEF2F2] hover:text-[#B91C1C]" @click="removePhoto(photo.id)"><UiIcon name="trash" :size="16" /></button>
           </div>
           <p v-if="errors.foto" class="mt-1.5 text-[12px] text-[#B91C1C]">{{ errors.foto }}</p>
         </div>
@@ -131,9 +132,9 @@ useModalDismiss(isOpen, () => emit('close'));
 const { submitReport } = useWasteApp();
 const alasan = ref('');
 const catatan = ref('');
-const fotoBukti = ref('');
-const fileName = ref('');
-const fileSize = ref('');
+const MAX_PHOTOS = 3;
+const photos = ref<Array<{ id: number; data: string; name: string; size: string }>>([]);
+let photoSeq = 0;
 const isSubmitting = ref(false);
 const isProcessing = ref(false);
 const fileInput = ref<HTMLInputElement | null>(null);
@@ -147,21 +148,31 @@ const targetSubtitleText = computed(() => [TYPE_LABEL[targetType.value] || 'Kont
 
 async function pickFile(event: Event) {
   const input = event.target as HTMLInputElement;
-  const file = input.files?.[0];
+  const files = Array.from(input.files || []);
   input.value = '';
-  if (!file) return;
-  if (file.size > 5 * 1024 * 1024) { errors.foto = 'Ukuran foto maksimal 5 MB.'; return; }
+  if (!files.length) return;
+  const room = MAX_PHOTOS - photos.value.length;
+  if (files.length > room) errors.foto = `Maksimal ${MAX_PHOTOS} foto. Foto lebihnya tidak ditambahkan.`;
   isProcessing.value = true;
   try {
-    fotoBukti.value = await stripAndResize(file);
-    fileName.value = file.name;
-    fileSize.value = file.size > 1024 * 1024 ? `${(file.size / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(file.size / 1024))} KB`;
-    errors.foto = '';
-  } catch {
-    errors.foto = 'Foto belum dapat diproses. Coba berkas lain.';
+    for (const file of files.slice(0, Math.max(0, room))) {
+      if (file.size > 5 * 1024 * 1024) { errors.foto = `${file.name} lebih dari 5 MB.`; continue; }
+      try {
+        const data = await stripAndResize(file);
+        const size = file.size > 1024 * 1024 ? `${(file.size / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(file.size / 1024))} KB`;
+        photos.value.push({ id: ++photoSeq, data, name: file.name, size });
+        if (files.length <= room) errors.foto = '';
+      } catch {
+        errors.foto = 'Foto belum dapat diproses. Coba berkas lain.';
+      }
+    }
   } finally {
     isProcessing.value = false;
   }
+}
+
+function removePhoto(id: number) {
+  photos.value = photos.value.filter((p) => p.id !== id);
 }
 
 /** Gambar ulang lewat canvas: metadata EXIF (termasuk lokasi) ikut terbuang. */
@@ -190,7 +201,7 @@ function stripAndResize(file: File): Promise<string> {
 
 async function handleSubmit() {
   errors.alasan = alasan.value ? '' : 'Pilih satu alasan laporan.';
-  errors.foto = fotoBukti.value ? '' : 'Lampirkan satu foto bukti.';
+  errors.foto = photos.value.length ? '' : 'Lampirkan minimal satu foto bukti.';
   if (errors.alasan || errors.foto) return;
   isSubmitting.value = true;
   try {
@@ -202,7 +213,8 @@ async function handleSubmit() {
       terlapor_nama: props.terlaporNama || props.listing?.nama_tampilan || '',
       alasan: alasan.value,
       catatan: catatan.value,
-      foto_bukti: fotoBukti.value
+      foto_bukti: photos.value[0].data,
+      foto_bukti_tambahan: photos.value.slice(1).map((p) => p.data)
     });
     if (res.success) emit('close');
   } finally {

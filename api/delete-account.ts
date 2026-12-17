@@ -50,6 +50,23 @@ export default async function handler(req: Request): Promise<Response> {
   }
 
   try {
+    // 0. Akun admin tidak dihapus dari aplikasi: Log Audit (admin_actions) mengunci admin_id
+    //    dengan ON DELETE RESTRICT agar jejak moderasi tidak hilang.
+    const { data: ownProfile, error: profileErr } = await adminClient
+      .from('profiles')
+      .select('peran_sistem')
+      .eq('id', user.id)
+      .maybeSingle();
+    if (profileErr) {
+      return json({ error: 'Gagal memeriksa jenis akun.' }, 500);
+    }
+    if (ownProfile?.peran_sistem === 'admin') {
+      return json(
+        { error: 'Akun admin tidak bisa dihapus dari aplikasi karena terikat dengan Log Audit. Hubungi pengelola platform untuk mencabut akses admin.' },
+        403
+      );
+    }
+
     // 1. Cek komunitas yang dipimpin user
     const { data: ledCommunities, error: commErr } = await adminClient
       .from('community_groups')
@@ -100,9 +117,9 @@ export default async function handler(req: Request): Promise<Response> {
     }
 
     // 2.5. Bersihkan relasi FK tanpa ON DELETE CASCADE / SET NULL
-    await adminClient.from('listings').update({ aduan_oleh: null }).eq('aduan_oleh', user.id);
-    await adminClient.from('chat_rooms').update({ last_proposed_by: null }).eq('last_proposed_by', user.id);
-    await adminClient.from('admin_audit_logs').delete().eq('admin_id', user.id);
+    // Kolom aduan_oleh dan last_proposed_by ada di tabel deals.
+    await adminClient.from('deals').update({ aduan_oleh: null }).eq('aduan_oleh', user.id);
+    await adminClient.from('deals').update({ last_proposed_by: null }).eq('last_proposed_by', user.id);
 
     // 3. Best-effort cleanup storage files milik user
     for (const bucket of ['avatars', 'listings', 'store-banners', 'products']) {

@@ -26,6 +26,7 @@
         </template>
         <UiButton v-else-if="isLeader && tab === 'anggota'" @click="inviteOpen = true"><template #icon><UiIcon name="user-plus" :size="16" /></template>Undang Anggota</UiButton>
         <UiButton v-else-if="!isLeader" variant="secondary" :loading="busy === 'leave'" @click="leave"><template #icon><UiIcon name="log-out" :size="16" /></template>Keluar dari Komunitas</UiButton>
+        <UiButton v-if="!isLeader" variant="ghost" @click="reportOpen = true"><template #icon><UiIcon name="flag" :size="16" /></template>Laporkan</UiButton>
       </div>
     </div>
 
@@ -212,6 +213,25 @@
 
     <!-- Modal undang -->
     <Teleport to="body">
+      <div v-if="reportOpen" class="fixed inset-0 z-[60] flex items-center justify-center bg-ink/40 p-4" @click.self="reportOpen = false">
+        <section role="dialog" aria-modal="true" aria-labelledby="report-community-title" class="w-full max-w-[480px] rounded-modal border border-line bg-white p-6 shadow-overlay">
+          <div class="flex items-start justify-between gap-3">
+            <div>
+              <h2 id="report-community-title" class="text-xl font-semibold text-ink">Laporkan komunitas</h2>
+              <p class="mt-1 text-sm text-ink-2">{{ community.name }}</p>
+            </div>
+            <button type="button" aria-label="Tutup" class="flex h-10 w-10 items-center justify-center rounded-full text-ink-2 hover:bg-surface-soft" @click="reportOpen = false"><UiIcon name="x" :size="18" /></button>
+          </div>
+          <label for="report-community-reason" class="mt-4 block text-sm font-medium text-ink">Apa masalahnya? <span class="text-danger" aria-hidden="true">*</span></label>
+          <textarea id="report-community-reason" v-model="reportReason" rows="4" maxlength="1000" :class="[inputClass, 'mt-1.5 h-28 resize-y py-3']" placeholder="Contoh: komunitas dipakai untuk promosi berulang atau penipuan." />
+          <div class="mt-1 flex justify-between text-sm text-ink-2"><span>Hanya kamu dan admin yang bisa membaca laporan ini.</span><span>{{ reportReason.trim().length }}/1000</span></div>
+          <p v-if="reportError" class="mt-3 rounded-control bg-danger-bg px-4 py-3 text-sm text-danger" role="alert">{{ reportError }}</p>
+          <div class="mt-6 flex justify-end gap-3">
+            <UiButton variant="ghost" @click="reportOpen = false">Batal</UiButton>
+            <UiButton :disabled="reportReason.trim().length < 5" :loading="busy === 'report'" @click="sendReport">Kirim Laporan</UiButton>
+          </div>
+        </section>
+      </div>
       <div v-if="inviteOpen" class="fixed inset-0 z-[60] flex items-center justify-center bg-ink/40 p-4" @click.self="closeInviteModal" @keydown.escape="closeInviteModal">
         <section role="dialog" aria-modal="true" aria-labelledby="invite-title" class="w-full max-w-[480px] rounded-modal border border-line bg-white p-6 shadow-overlay">
           <div class="flex items-start justify-between gap-3">
@@ -282,6 +302,7 @@ import type { ChatRoom, CommunityGroup, CommunityGroupBuy, CommunityMemberStatus
 import { supabase } from '../../lib/supabase';
 import { useTemuFeatures } from '../../composables/useTemuFeatures';
 import { showToast } from '../../composables/useToast';
+import { submitNetworkReport } from '../../composables/useP1Features';
 import { formatRupiah } from '../../lib/format';
 import { STATUS_LABEL, buyStatus, buySummary, formatQty, memberShares } from '../../lib/groupBuy';
 import ChatPanel from '../chat/ChatPanel.vue';
@@ -318,6 +339,26 @@ const roomError = ref('');
 const communityRoom = ref<ChatRoom | null>(null);
 const memberQuery = ref('');
 const inviteOpen = ref(false);
+const reportOpen = ref(false);
+const reportReason = ref('');
+const reportError = ref('');
+
+async function sendReport() {
+  const reason = reportReason.value.trim();
+  if (reason.length < 5) return;
+  busy.value = 'report';
+  reportError.value = '';
+  try {
+    await submitNetworkReport('community', props.community.id, reason);
+    showToast('Laporan dikirim ke admin.', 'success');
+    reportOpen.value = false;
+    reportReason.value = '';
+  } catch (err) {
+    reportError.value = err instanceof Error ? err.message : 'Laporan gagal dikirim.';
+  } finally {
+    busy.value = '';
+  }
+}
 const inviteeId = ref('');
 const inviteQuery = ref('');
 const dropdownOpen = ref(false);
