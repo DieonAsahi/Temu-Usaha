@@ -1,14 +1,14 @@
 <template>
   <!-- Pesan sesuai Figma DESAIN FIKS 8:5920 (jual beli) dan 8:6207 (obrolan komunitas) -->
-  <div class="mx-auto max-w-content pb-12 pt-4 lg:pt-6">
+  <div class="mx-auto max-w-content pb-12 pt-4 max-md:min-w-0 max-md:w-full max-md:max-w-full lg:pt-6">
     <div v-if="!user" class="rounded-card border border-line bg-white px-6 py-12 text-center">
       <p class="text-base font-semibold text-ink">Masuk untuk melihat pesan</p>
       <p class="mt-1 text-sm text-ink-2">Tanya jawab dengan penjual dan komunitas tetap berada di TemuUsaha.</p>
     </div>
-    <div v-else class="grid min-h-[640px] overflow-hidden rounded-card border border-line bg-white max-md:h-[calc(100dvh-10rem)] max-md:min-h-0 lg:h-[calc(100vh-150px)] lg:max-h-[780px] lg:grid-cols-[300px_minmax(0,1fr)_300px]">
+    <div v-else class="grid min-h-[640px] overflow-hidden rounded-card border border-line bg-white max-md:h-[calc(100dvh-11rem)] max-md:min-h-[340px] max-md:w-full max-md:max-w-full max-md:min-w-0 lg:h-[calc(100vh-150px)] lg:max-h-[780px] lg:grid-cols-[300px_minmax(0,1fr)_300px]">
       <!-- Daftar obrolan -->
-      <aside :class="['flex min-h-0 flex-col border-line lg:border-r', selected ? 'hidden lg:flex' : 'flex']">
-        <div class="space-y-4 px-6 pb-4 pt-6">
+      <aside :class="['flex min-h-0 flex-col border-line max-md:min-w-0 max-md:w-full max-md:max-w-full lg:border-r', selected ? 'hidden lg:flex' : 'flex']">
+        <div class="space-y-4 px-6 pb-4 pt-6 max-md:px-4">
           <h1 class="text-xl font-semibold text-ink">Pesan</h1>
           <div class="relative">
             <UiIcon name="search" :size="16" class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink-3" />
@@ -17,9 +17,9 @@
           <UiTabs v-model="filter" :tabs="filterTabs" fill />
         </div>
         <p v-if="error" class="mx-6 mb-3 rounded-control bg-danger-bg px-3 py-2 text-xs text-danger" role="alert">{{ error }}</p>
-        <ul class="min-h-0 flex-1 overflow-y-auto border-t border-line">
+        <ul class="min-h-0 flex-1 overflow-y-auto border-t border-line max-md:overscroll-contain">
           <li v-for="entry in filteredEntries" :key="entry.key">
-            <button type="button" :class="['flex w-full items-start gap-3 border-b border-line px-6 py-3 text-left transition', selectedKey === entry.key ? 'bg-mint-tint' : 'hover:bg-surface-soft']" @click="select(entry)">
+            <button type="button" :class="['flex w-full items-start gap-3 border-b border-line px-6 py-3 text-left transition max-md:px-4', selectedKey === entry.key ? 'bg-mint-tint' : 'hover:bg-surface-soft']" @click="select(entry)">
               <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-line bg-white text-xs font-semibold text-brand">
                 <UiIcon v-if="entry.kind === 'community'" name="users" :size="16" /><template v-else>{{ initials(entry.title) }}</template>
               </span>
@@ -65,7 +65,7 @@
       </aside>
 
       <!-- Room aktif -->
-      <section :class="['min-h-0 flex-col', selected ? 'flex' : 'hidden lg:flex']">
+      <section :class="['min-h-0 flex-col max-md:min-w-0 max-md:w-full max-md:max-w-full', selected ? 'flex' : 'hidden lg:flex']">
         <button v-if="selected" type="button" class="flex items-center gap-1.5 border-b border-line px-4 py-2 text-sm font-medium text-brand lg:hidden" @click="selectedKey = ''"><UiIcon name="arrow-left" :size="14" />Semua pesan</button>
         <ChatPanel
           v-if="selected && activeRoom"
@@ -86,7 +86,7 @@
           @report="selected.partnerId && $emit('report-profile', { id: selected.partnerId, name: selected.title })"
         />
         <p v-else-if="selected" class="m-auto text-sm text-ink-3">{{ roomError || 'Membuka obrolan…' }}</p>
-        <div v-else class="m-auto max-w-xs px-6 text-center">
+        <div v-else class="m-auto max-w-xs px-6 text-center max-md:w-full max-md:max-w-full max-md:px-4">
           <span class="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-mint-tint text-brand"><UiIcon name="message-square" :size="22" /></span>
           <p class="mt-4 font-semibold text-ink">Pilih obrolan</p>
           <p class="mt-1 text-sm text-ink-2">Pesan jual beli dan obrolan komunitas tampil di sini.</p>

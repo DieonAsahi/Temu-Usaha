@@ -7,14 +7,14 @@
         :key="item.key"
         type="button"
         :aria-current="isActive(item.key) ? 'page' : undefined"
-        class="flex min-h-[52px] min-w-0 flex-col items-center justify-center gap-0.5 px-1 text-xs transition"
+        class="flex min-h-[52px] min-w-0 flex-col items-center justify-center gap-0.5 px-1 text-xs transition max-md:px-0.5"
         @click="handleTabClick(item.key)"
       >
         <span :class="['relative flex h-7 w-12 items-center justify-center rounded-full', isActive(item.key) ? 'bg-mint-tint text-brand' : 'text-ink-3']">
           <UiIcon :name="item.icon" />
           <UiCountBadge v-if="item.count" :count="item.count" class="absolute -right-1 -top-1" />
         </span>
-        <span :class="['w-full truncate leading-tight', isActive(item.key) ? 'font-semibold text-brand' : 'font-medium text-ink-2']">{{ item.label }}</span>
+        <span :class="['w-full truncate leading-tight max-md:text-[10px] max-md:leading-tight', isActive(item.key) ? 'font-semibold text-brand' : 'font-medium text-ink-2']">{{ item.label }}</span>
       </button>
     </div>
   </nav>

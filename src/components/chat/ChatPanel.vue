@@ -1,15 +1,15 @@
 <template>
   <!-- Panel obrolan inline sesuai Figma Pesan (8:5920, 8:6207) dan Detail Komunitas tab Obrolan (21:5329).
        Hanya teks; pesan sendiri rata kanan berlatar mint, pesan orang lain kartu putih dengan nama pengirim. -->
-  <section class="flex min-h-0 flex-col overflow-hidden bg-white" :aria-label="title || 'Ruang chat'">
-    <header v-if="title" class="flex shrink-0 items-center gap-3 border-b border-line px-6 py-4">
+  <section class="flex min-h-0 flex-col overflow-hidden bg-white max-md:min-w-0 max-md:w-full max-md:max-w-full" :aria-label="title || 'Ruang chat'">
+    <header v-if="title" class="flex shrink-0 items-center gap-3 border-b border-line px-6 py-4 max-md:px-3">
       <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-line bg-surface-soft text-sm font-semibold text-brand">
         <UiIcon v-if="avatarIcon" :name="avatarIcon" :size="18" />
         <template v-else>{{ initialsOf(title) }}</template>
       </span>
       <div class="min-w-0 flex-1">
         <div class="flex items-center gap-2">
-          <h2 class="truncate text-xl font-semibold text-ink">{{ title }}</h2>
+          <h2 class="truncate text-xl font-semibold text-ink max-md:text-base">{{ title }}</h2>
           <span v-if="badge" class="shrink-0 rounded-full bg-mint-tint px-2 py-0.5 text-xs font-medium text-brand">{{ badge }}</span>
         </div>
         <p v-if="subtitle" class="truncate text-sm text-ink-2">{{ subtitle }}</p>
@@ -19,13 +19,13 @@
       </button>
     </header>
 
-    <div v-if="pinnedMessage" class="flex h-12 shrink-0 items-center gap-2 border-b border-line bg-mint-tint px-6 text-sm text-brand">
+    <div v-if="pinnedMessage" class="flex h-12 shrink-0 items-center gap-2 border-b border-line bg-mint-tint px-6 text-sm text-brand max-md:px-3">
       <UiIcon name="pin" :size="16" class="shrink-0" />
       <p class="min-w-0 truncate">Tersemat: {{ pinnedMessage.message || 'Kartu kontak WhatsApp' }}</p>
       <button v-if="canPin" type="button" class="ml-auto shrink-0 text-xs font-medium underline" @click="togglePin(pinnedMessage)">Lepas</button>
     </div>
 
-    <div ref="messageList" class="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain bg-surface-soft px-6 py-5">
+    <div ref="messageList" class="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain bg-surface-soft px-6 py-5 max-md:px-3">
       <p v-if="loadError" class="rounded-control bg-danger-bg p-3 text-sm text-danger">{{ loadError }}</p>
       <p v-else-if="isLoading" class="py-10 text-center text-sm text-ink-3">Memuat pesan…</p>
       <p v-else-if="!chatMessages.length" class="py-10 text-center text-sm text-ink-3">Belum ada pesan. Mulai percakapan dengan sopan dan jelas.</p>
@@ -35,7 +35,7 @@
           <p v-if="!isMine(item) && showSender" class="mb-1 text-sm font-semibold text-ink">{{ senderName(item) }}</p>
           <div
             :class="[
-              'group relative max-w-[78%] rounded-card px-4 py-3 text-sm',
+              'group relative max-w-[78%] rounded-card px-4 py-3 text-sm max-md:max-w-[85%]',
               isMine(item) ? 'bg-mint-tint text-ink' : 'border border-line bg-white text-ink'
             ]"
           >

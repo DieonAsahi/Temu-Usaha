@@ -1,16 +1,16 @@
 <template>
   <!-- Modal Catat Transaksi (Figma "Modal Catat Transaksi" + field Blueprint v2.4 bagian 4.3 Buku Kas & HPP). -->
   <Teleport to="body">
-  <div class="fixed inset-0 z-50 flex items-end justify-center bg-[#0F2A24]/40 sm:items-center sm:p-6" @click.self="$emit('close')">
+  <div class="fixed inset-0 z-50 flex items-end justify-center bg-[#0F2A24]/40 max-md:items-center max-md:p-3 sm:items-center sm:p-6" @click.self="$emit('close')">
     <form
       novalidate
       role="dialog"
       aria-modal="true"
       aria-labelledby="cashbook-modal-title"
-      class="flex max-h-[88dvh] w-full max-w-[560px] flex-col overflow-hidden rounded-t-modal border border-line bg-white shadow-overlay sm:rounded-modal"
+      class="flex max-h-[88dvh] w-full max-w-[560px] flex-col overflow-hidden rounded-t-modal border border-line bg-white shadow-overlay max-md:max-h-[90dvh] max-md:w-[calc(100vw-1.5rem)] max-md:max-w-full max-md:rounded-modal sm:rounded-modal"
       @submit.prevent="submit"
     >
-      <header class="flex items-start justify-between gap-4 border-b border-[#D7E0DD] px-6 py-5">
+      <header class="flex items-start justify-between gap-4 border-b border-[#D7E0DD] px-6 py-5 max-md:px-4 max-md:py-4">
         <div>
           <h2 id="cashbook-modal-title" class="text-xl font-semibold leading-7 text-[#0F2A24]">{{ initial ? 'Ubah Catatan' : 'Catat Transaksi' }}</h2>
           <p class="mt-1 text-sm text-[#4B5F59]">Tambah catatan pemasukan atau pengeluaran.</p>
@@ -20,7 +20,7 @@
         </button>
       </header>
 
-      <div class="flex-1 space-y-5 overflow-y-auto px-6 py-5">
+      <div class="flex-1 space-y-5 overflow-y-auto px-6 py-5 max-md:px-4 max-md:py-4">
         <div class="mb-5 grid grid-cols-2 rounded-full border border-[#D7E0DD] bg-[#F7FAF9] p-1">
           <button
             type="button"

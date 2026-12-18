@@ -37,7 +37,7 @@
           </div>
         </div>
 
-        <section class="rounded-card border border-line bg-white p-6" aria-labelledby="pd-desc">
+        <section class="rounded-card border border-line bg-white p-6 max-md:p-4" aria-labelledby="pd-desc">
           <p id="pd-desc" class="micro-label text-ink-3">Deskripsi</p>
           <p class="mt-3 whitespace-pre-line text-base text-ink-2">{{ product.deskripsi || 'Penjual belum menulis deskripsi.' }}</p>
           <dl class="mt-6 overflow-hidden rounded-control border border-line text-sm">
@@ -51,9 +51,9 @@
 
       <!-- Kanan: panel harga & aksi -->
       <aside class="lg:col-span-5">
-        <div class="rounded-card border border-line bg-white p-6 lg:sticky lg:top-28">
+        <div class="rounded-card border border-line bg-white p-6 max-md:p-4 lg:sticky lg:top-28">
           <UiChip>{{ categoryLabel }}</UiChip>
-          <h1 class="mt-3 text-[32px] font-semibold leading-10 text-ink">{{ product.judul_produk }}</h1>
+          <h1 class="mt-3 text-[32px] font-semibold leading-10 text-ink max-md:text-xl max-md:leading-snug">{{ product.judul_produk }}</h1>
 
           <div class="mt-5 rounded-control bg-surface-soft p-4">
             <template v-if="product.group_price">
@@ -63,7 +63,7 @@
               </div>
               <div class="mt-3 flex flex-wrap items-baseline justify-between gap-4">
                 <span class="text-sm text-[#4B5F59]">Harga grosir</span>
-                <span class="text-[28px] font-semibold leading-[36px] text-[#065F46]">{{ formatRupiah(product.group_price) }}/{{ product.satuan_jual }}</span>
+                <span class="text-[28px] font-semibold leading-[36px] text-[#065F46] max-md:text-2xl max-md:leading-8">{{ formatRupiah(product.group_price) }}/{{ product.satuan_jual }}</span>
               </div>
               <div v-if="!isSoldOut && savings > 0" class="mt-2 flex justify-end">
                 <span class="rounded-full bg-spark px-3 py-1 text-xs font-semibold text-ink">Hemat {{ formatRupiah(savings) }}/{{ product.satuan_jual }}</span>
@@ -76,7 +76,7 @@
             <template v-else>
               <div class="flex flex-wrap items-end justify-between gap-2">
                 <span class="text-sm font-medium text-ink">Harga satuan</span>
-                <span class="text-[32px] font-semibold leading-10 text-ink">{{ formatRupiah(product.harga) }}/{{ product.satuan_jual }}</span>
+                <span class="text-[32px] font-semibold leading-10 text-ink max-md:text-2xl max-md:leading-8">{{ formatRupiah(product.harga) }}/{{ product.satuan_jual }}</span>
               </div>
               <p class="mt-3 text-sm text-ink-3">Harga grosir belum tersedia untuk barang ini.</p>
             </template>

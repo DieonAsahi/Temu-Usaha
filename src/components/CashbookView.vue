@@ -3,7 +3,7 @@
     Buku Kas & HPP sesuai Figma (8:8952 data, 8:9577 kosong, Modal Catat Transaksi)
     dengan logika Blueprint v2.4: catat 1-klik harga efektif, HPP multi-bahan, simulasi margin sejati, Pricing Advisor 4 zona.
   -->
-  <div class="min-w-0 space-y-12 pb-16 pt-4 lg:pt-12">
+  <div class="min-w-0 space-y-12 pb-16 pt-4 max-md:w-full max-md:max-w-full lg:pt-12">
     <!-- Header 8/4 -->
     <header class="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
       <div>
@@ -99,8 +99,8 @@
 
     <template v-else-if="user && !isLoading && entries.length > 0">
       <!-- Ringkasan keuangan dan HPP -->
-      <section class="grid gap-6 lg:grid-cols-12" aria-label="Ringkasan keuangan dan HPP">
-        <article class="flex flex-col rounded-card bg-brand p-8 text-white lg:col-span-5">
+      <section class="grid gap-6 max-md:min-w-0 max-md:w-full max-md:max-w-full lg:grid-cols-12" aria-label="Ringkasan keuangan dan HPP">
+        <article class="flex flex-col rounded-card bg-brand p-8 text-white max-md:min-w-0 max-md:w-full max-md:max-w-full max-md:p-5 lg:col-span-5">
           <p class="micro-label text-mint">HPP per unit · batch terakhir</p>
           <p class="mt-3 text-[40px] font-semibold leading-[48px]">{{ batchInfo ? formatRupiah(batchInfo.hpp) : 'Rp0' }}</p>
           <p class="mt-2 text-sm text-mint-tint">
@@ -112,19 +112,19 @@
             <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.5" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M5 12h14m-6-6 6 6-6 6" /></svg>
           </button>
         </article>
-        <div class="grid gap-6 lg:col-span-7">
-          <article class="rounded-card border border-line bg-white p-8">
+        <div class="grid gap-6 max-md:min-w-0 max-md:w-full max-md:max-w-full lg:col-span-7">
+          <article class="rounded-card border border-line bg-white p-8 max-md:min-w-0 max-md:w-full max-md:max-w-full max-md:p-5">
             <p class="micro-label text-ink-3">Laba bersih</p>
             <p :class="['mt-3 text-[40px] font-semibold leading-[48px]', totals.net < 0 ? 'text-danger' : 'text-ink']">{{ formatRupiah(totals.net) }}</p>
             <p class="mt-2 text-sm text-ink-2">Pemasukan dikurangi pengeluaran, {{ monthLabel(selectedMonth) }}</p>
           </article>
-          <div class="grid gap-6 sm:grid-cols-2">
-            <article class="rounded-card border border-line bg-white p-6">
+          <div class="grid gap-6 max-md:min-w-0 max-md:w-full max-md:max-w-full sm:grid-cols-2">
+            <article class="rounded-card border border-line bg-white p-6 max-md:min-w-0 max-md:w-full max-md:max-w-full max-md:p-5">
               <p class="micro-label text-ink-3">Pemasukan</p>
               <p class="mt-2 text-[28px] font-semibold leading-9 text-ink">{{ formatRupiah(totals.income) }}</p>
               <p class="mt-1 text-sm text-ink-2">{{ totals.incomeCount }} catatan penjualan</p>
             </article>
-            <article class="rounded-card border border-line bg-white p-6">
+            <article class="rounded-card border border-line bg-white p-6 max-md:min-w-0 max-md:w-full max-md:max-w-full max-md:p-5">
               <p class="micro-label text-ink-3">Pengeluaran</p>
               <p class="mt-2 text-[28px] font-semibold leading-9 text-ink">{{ formatRupiah(totals.expenses) }}</p>
               <p class="mt-1 text-sm text-ink-2">Belanja bahan dan operasional</p>
@@ -137,8 +137,8 @@
       <section aria-labelledby="akuntansi-title">
         <p class="micro-label text-ink-3">Akuntansi bahan</p>
         <h2 id="akuntansi-title" class="mt-1 text-[28px] font-semibold leading-9 text-ink">Belanja bahan dan pemakaian batch dipisah</h2>
-        <div class="mt-6 grid gap-6 lg:grid-cols-12">
-          <article class="flex flex-col rounded-card border border-line bg-white p-8 lg:col-span-5">
+        <div class="mt-6 grid gap-6 max-md:min-w-0 max-md:w-full max-md:max-w-full lg:grid-cols-12">
+          <article class="flex flex-col rounded-card border border-line bg-white p-8 max-md:min-w-0 max-md:w-full max-md:max-w-full max-md:p-5 lg:col-span-5">
             <p class="micro-label text-ink-3">Belanja bahan / persediaan</p>
             <p class="mt-3 text-[40px] font-semibold leading-[48px] text-ink">{{ formatRupiah(totals.materialPurchases) }}</p>
             <p class="mt-2 text-sm text-ink-2">Total belanja bahan bulan ini</p>
@@ -156,7 +156,7 @@
             </div>
           </article>
 
-          <article class="rounded-card border border-line bg-white p-8 lg:col-span-7">
+          <article class="rounded-card border border-line bg-white p-8 max-md:min-w-0 max-md:w-full max-md:max-w-full max-md:p-5 lg:col-span-7">
             <div class="flex items-start justify-between gap-4">
               <div class="min-w-0">
                 <p class="micro-label text-ink-3">Pemakaian batch terakhir</p>
@@ -190,8 +190,8 @@
       <section id="simulasi" aria-labelledby="simulasi-title">
         <p class="micro-label text-ink-3">Simulasi</p>
         <h2 id="simulasi-title" class="mt-1 text-[28px] font-semibold leading-9 text-ink">Tentukan harga jual dari HPP</h2>
-        <div class="mt-6 grid gap-6 lg:grid-cols-12">
-          <article class="rounded-card border border-line bg-white p-8 lg:col-span-4">
+        <div class="mt-6 grid gap-6 max-md:min-w-0 max-md:w-full max-md:max-w-full lg:grid-cols-12">
+          <article class="rounded-card border border-line bg-white p-8 max-md:min-w-0 max-md:w-full max-md:max-w-full max-md:p-5 lg:col-span-4">
             <p class="micro-label text-ink-3">Target untung</p>
             <div class="mt-3">
               <UiTabs
@@ -225,11 +225,11 @@
             </p>
           </article>
 
-          <article class="rounded-card border border-line bg-white p-8 lg:col-span-8">
+          <article class="rounded-card border border-line bg-white p-8 max-md:min-w-0 max-md:w-full max-md:max-w-full max-md:p-5 lg:col-span-8">
             <p class="micro-label text-ink-3">Harga jual disarankan</p>
             <p class="mt-3 text-[40px] font-semibold leading-[48px] text-brand">{{ activePrice === null ? '—' : formatRupiah(activePrice) }}</p>
             <p class="mt-2 text-sm text-ink-2">per unit, margin sejati {{ activeMarginLabel }}. Rumus: HPP ÷ (1 − margin). Dibulatkan ke atas ke Rp100.</p>
-            <div class="mt-6 overflow-x-auto rounded-control border border-line">
+            <div class="mt-6 overflow-x-auto rounded-control border border-line max-md:w-full max-md:max-w-full max-md:overflow-x-auto">
               <table class="w-full min-w-[520px] text-left text-sm">
                 <thead class="bg-surface-soft text-ink-2">
                   <tr>
@@ -283,8 +283,8 @@
           </div>
         </div>
 
-        <div class="mt-6 overflow-hidden rounded-card border border-line bg-white">
-          <div class="overflow-x-auto">
+        <div class="mt-6 overflow-hidden rounded-card border border-line bg-white max-md:min-w-0 max-md:w-full max-md:max-w-full">
+          <div class="overflow-x-auto max-md:w-full max-md:max-w-full max-md:overflow-x-auto">
             <table class="w-full min-w-[760px] text-left text-sm">
               <thead class="bg-surface-soft text-ink-2">
                 <tr>
