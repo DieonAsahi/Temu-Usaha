@@ -410,6 +410,7 @@
           :initial-message="inboxInitialMessage"
           @open-buy="(communityId, buyId) => openCommunityFromInbox(communityId, 'paket', buyId)"
           @open-product="openProductDetail"
+          @open-listing="openListingDetail"
           @open-community="openCommunityFromInbox"
           @view-store="(slug) => navigateTo(`/toko/${slug}`)"
           @report-profile="openProfileReport"

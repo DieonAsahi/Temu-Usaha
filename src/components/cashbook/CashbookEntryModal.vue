@@ -217,6 +217,7 @@ export interface CashbookEntryPayload {
   amount: number;
   units_produced: number;
   qty_purchased: number | null;
+  purchase_unit: string | null;
   unit_effective_cost: number | null;
   entry_date: string;
   recipe: StoredRecipe | null;
@@ -306,6 +307,7 @@ function submit() {
       amount: Math.round(total),
       units_produced: Number(form.units_produced),
       qty_purchased: null,
+      purchase_unit: null,
       unit_effective_cost: null,
       entry_date: form.entry_date || today,
       recipe: { items: validItems.map((item) => ({ ...item, qty: Number(item.qty), unitCost: Number(item.unitCost) })), packagingOps: batch.value.packagingOps }
@@ -326,6 +328,7 @@ function submit() {
     amount: Number(form.amount),
     units_produced: 0,
     qty_purchased: isMaterial.value ? Number(form.qty_purchased) : null,
+    purchase_unit: isMaterial.value ? unitLabel.value.trim() : null,
     unit_effective_cost: isMaterial.value ? effectiveCost.value : null,
     entry_date: form.entry_date || today,
     recipe: null

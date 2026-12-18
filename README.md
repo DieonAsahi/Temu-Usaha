@@ -217,7 +217,7 @@ Pemeriksaan dijalankan pada sesi penyusunan README ini:
 |---|---|
 | `npx vue-tsc --noEmit` | Berhasil, tanpa diagnostik |
 | `npm run build` | Berhasil |
-| `npm run test:local` | Berhasil — 217 PASS, 0 FAIL |
+| `npm run test:local` | Berhasil — 224 PASS, 0 FAIL |
 
 Verifikasi lokal dan build tidak menggantikan pengujian integrasi pada proyek Supabase/Vercel yang akan digunakan untuk rilis.
 

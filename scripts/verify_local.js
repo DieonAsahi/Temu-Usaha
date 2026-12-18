@@ -2320,7 +2320,9 @@ async function runLocalVerification() {
 
     await asUser(userB);
     const ownProduct=(await db.query("insert into public.showcase_products(owner_id,judul_produk,kategori_kreatif,harga,available_stock,satuan_jual,min_order,foto_produk,status) values($1,'P1 kue','Kuliner',3000,20,'pcs',1,'https://example.test/kue.jpg','aktif') returning id",[userB])).rows[0].id;
-    const manual=(await db.query("insert into public.cashbook_entries(user_id,entry_type,cost_scope,title,amount,qty_purchased,purchase_unit) values($1,'pengeluaran','belanja_bahan','P1 gula',5000,2,'kg') returning id",[userB])).rows[0].id;
+    const manualPurchase=(await db.query("insert into public.cashbook_entries(user_id,entry_type,cost_scope,title,amount,units_produced,qty_purchased,purchase_unit) values($1,'pengeluaran','belanja_bahan','P1 gula 2 kg',5000,0,2,'kg') returning *",[userB])).rows[0];
+    must(Number(manualPurchase.qty_purchased)===2&&manualPurchase.purchase_unit==='kg'&&Number(manualPurchase.units_produced)===0&&Number(manualPurchase.unit_effective_cost)===2500,'Simpan Belanja Bahan Qty 2 kg mencatat kuantitas, satuan, dan biaya efektif persediaan.');
+    const manual=manualPurchase.id;
     const key=()=>crypto.randomUUID();
     const materialRows=[{material_name:'Tepung',used_unit:'kg',used_qty:0.5,unit_cost:1,cashbook_entry_id:purchase.id},{material_name:'Gula',used_unit:'kg',used_qty:1,unit_cost:1,cashbook_entry_id:manual}];
     const batch=async(rows,k=key())=>(await db.query("select (public.create_production_batch($1,4,1000,1000,750,current_date,$2::jsonb,$3)).*",[ownProduct,JSON.stringify(rows),k])).rows[0];

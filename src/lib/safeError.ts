@@ -15,6 +15,7 @@ export function mapSafeErrorMessage(error: unknown, fallback = 'Permintaan belum
   if (message.includes('jumlah pesanan harus lebih dari nol')) return 'Jumlah (Qty) minimal 1.';
   if (message.includes('harga satuan')) return 'Harga satuan tidak valid.';
   if (message.includes('ongkir')) return 'Ongkir tidak boleh negatif.';
+  if (message.includes('isi kuantitas dan satuan pembelian bahan dengan benar')) return 'Isi kuantitas dan satuan pembelian bahan dengan benar.';
   if (message.includes('sumber pasokan tidak valid')) return 'Sumber pasokan pada ruang chat ini belum terhubung ke produk/listing aktif.';
   if (message.includes('pemasok belum menyetujui permintaan') || message.includes('tunggu persetujuan pemasok')) {
     return 'Menunggu persetujuan penjual / pemasok terlebih dahulu.';

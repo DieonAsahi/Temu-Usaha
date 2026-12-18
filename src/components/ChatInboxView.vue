@@ -67,6 +67,47 @@
       <!-- Room aktif -->
       <section :class="['min-h-0 flex-col max-md:min-w-0 max-md:w-full max-md:max-w-full', selected ? 'flex' : 'hidden lg:flex']">
         <button v-if="selected" type="button" class="flex items-center gap-1.5 border-b border-line px-4 py-2 text-sm font-medium text-brand lg:hidden" @click="selectedKey = ''"><UiIcon name="arrow-left" :size="14" />Semua pesan</button>
+        <div v-if="selected?.kind === 'direct' && (contextProduct || contextListing)" class="flex md:hidden shrink-0 flex-col gap-2 border-b border-line bg-white px-3 py-2">
+          <div class="flex min-w-0 items-center gap-2">
+            <img
+              v-if="contextProduct?.foto_produk || contextListing?.foto_urls?.[0]"
+              :src="contextProduct?.foto_produk || contextListing?.foto_urls?.[0]"
+              :alt="contextProduct?.judul_produk || contextListing?.judul || 'Barang yang dibahas'"
+              class="h-10 w-10 shrink-0 rounded-control object-cover"
+            />
+            <span v-else class="flex h-10 w-10 shrink-0 items-center justify-center rounded-control bg-surface-soft text-brand"><UiIcon name="package" :size="18" /></span>
+            <div class="min-w-0 flex-1">
+              <p class="truncate text-sm font-semibold text-ink">{{ contextProduct?.judul_produk || contextListing?.judul }}</p>
+              <p class="truncate text-xs text-ink-2">
+                <template v-if="contextProduct">
+                  {{ formatRupiah(contextProduct.group_price || contextProduct.effective_price || contextProduct.harga) }}/{{ contextProduct.satuan_jual }}
+                  <span v-if="contextProduct.group_price" class="text-brand">· harga patungan</span>
+                </template>
+                <template v-else-if="contextListing">
+                  {{ contextListing.jenis_harga === 'uang' ? `${formatRupiah(contextListing.nominal_harga)}/${contextListing.satuan}` : contextListing.jenis_harga === 'gratis' ? 'Gratis' : 'Barter' }}
+                </template>
+              </p>
+            </div>
+            <button
+              v-if="contextProduct"
+              type="button"
+              class="shrink-0 rounded-control border border-line px-2.5 py-2 text-xs font-semibold text-brand"
+              @click="$emit('open-product', contextProduct)"
+            >Lihat Barang</button>
+            <button
+              v-else-if="contextListing"
+              type="button"
+              class="shrink-0 rounded-control border border-line px-2.5 py-2 text-xs font-semibold text-brand"
+              @click="$emit('open-listing', contextListing)"
+            >Lihat Barang</button>
+          </div>
+          <button
+            v-if="pendingSellerBuy"
+            type="button"
+            class="self-start rounded-control bg-brand px-2.5 py-2 text-xs font-semibold text-white"
+            @click="$emit('open-buy', pendingSellerBuy.community_id, pendingSellerBuy.id)"
+          >Tinjau persetujuan Beli Bareng</button>
+        </div>
         <ChatPanel
           v-if="selected && activeRoom"
           :key="activeRoom.id"
@@ -203,6 +244,7 @@ const props = defineProps<{
 const emit = defineEmits<{
   (e: 'open-catalog'): void;
   (e: 'open-product', product: ShowcaseProduct): void;
+  (e: 'open-listing', listing: WasteListing): void;
   (e: 'open-community', communityId: string): void;
   (e: 'open-buy', communityId: string, buyId: string): void;
   (e: 'view-store', slug: string): void;
