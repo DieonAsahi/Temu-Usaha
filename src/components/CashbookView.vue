@@ -512,9 +512,16 @@ const pendingDelete = ref<CashbookEntry | null>(null);
 const pendingDraft = computed(() => {
   const draft = pendingCashbookDraft.value;
   if (!draft) return null;
-  const alreadyRecorded = cashbookEntries.value.some((entry) =>
-    entry.title === draft.title && Number(entry.amount) === Number(draft.amount)
-  );
+  const draftProductName = draft.title.replace(/^belanja\s+/i, '').trim().toLowerCase();
+  const draftGroupBuyId = (draft as { group_buy_id?: string | null; groupBuyId?: string | null }).group_buy_id
+    ?? (draft as { groupBuyId?: string | null }).groupBuyId;
+  const alreadyRecorded = cashbookEntries.value.some((entry) => {
+    const entryGroupBuyId = (entry as { group_buy_id?: string | null }).group_buy_id;
+    if (draftGroupBuyId && entryGroupBuyId && entryGroupBuyId === draftGroupBuyId) return true;
+    const sameAmount = Math.abs(Number(entry.amount)) === Math.abs(Number(draft.amount));
+    if (!sameAmount || entry.entry_type !== 'pengeluaran') return false;
+    return entry.title === draft.title || (draftProductName.length > 0 && entry.title.toLowerCase().includes(draftProductName));
+  });
   return alreadyRecorded ? null : draft;
 });
 const isAnyModalOpen = computed(() => modalOpen.value || pendingDelete.value !== null);
