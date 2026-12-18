@@ -5,7 +5,7 @@
       <p class="text-base font-semibold text-ink">Masuk untuk melihat pesan</p>
       <p class="mt-1 text-sm text-ink-2">Tanya jawab dengan penjual dan komunitas tetap berada di TemuUsaha.</p>
     </div>
-    <div v-else class="grid min-h-[640px] overflow-hidden rounded-card border border-line bg-white lg:h-[calc(100vh-150px)] lg:max-h-[780px] lg:grid-cols-[300px_minmax(0,1fr)_300px]">
+    <div v-else class="grid min-h-[640px] overflow-hidden rounded-card border border-line bg-white max-md:h-[calc(100dvh-10rem)] max-md:min-h-0 lg:h-[calc(100vh-150px)] lg:max-h-[780px] lg:grid-cols-[300px_minmax(0,1fr)_300px]">
       <!-- Daftar obrolan -->
       <aside :class="['flex min-h-0 flex-col border-line lg:border-r', selected ? 'hidden lg:flex' : 'flex']">
         <div class="space-y-4 px-6 pb-4 pt-6">

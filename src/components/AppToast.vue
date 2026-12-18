@@ -1,5 +1,5 @@
 <template>
-  <div class="fixed bottom-20 right-4 z-[90] flex w-[calc(100vw-2rem)] max-w-[360px] flex-col gap-2.5 md:bottom-5" aria-live="polite">
+  <div class="fixed bottom-20 right-4 z-[90] flex w-[calc(100vw-2rem)] max-w-[360px] flex-col gap-2.5 max-md:bottom-[calc(5.25rem+env(safe-area-inset-bottom))] md:bottom-5" aria-live="polite">
     <div
       v-for="message in messages"
       :key="message.id"

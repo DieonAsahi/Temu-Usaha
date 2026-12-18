@@ -170,7 +170,7 @@
                 <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-line bg-surface-soft text-xs font-semibold text-brand">{{ initialsOf(personName(member.user_id)) }}</span>
                 <div class="min-w-0"><p class="font-semibold text-ink">{{ personName(member.user_id) }}</p><p class="text-sm text-ink-2">{{ storeLine(member.user_id) }} · {{ relative(member.created_at) }}</p></div>
               </div>
-              <div class="mt-3 flex justify-end gap-2">
+              <div class="mt-3 flex justify-end gap-2 max-md:flex-wrap">
                 <button type="button" class="inline-flex h-9 items-center gap-1.5 rounded-control px-3 text-sm font-medium text-danger hover:bg-danger-bg" @click="review(member.id, 'rejected')"><UiIcon name="x" :size="14" />Tolak</button>
                 <UiButton size="sm" variant="secondary" @click="review(member.id, 'approved')"><template #icon><UiIcon name="check" :size="14" /></template>Terima</UiButton>
               </div>

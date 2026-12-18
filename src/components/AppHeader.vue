@@ -1,10 +1,10 @@
 <template>
   <!-- Navbar kapsul DS v2 (4.1): sticky 16px dari atas, maks. 1200px, tinggi 64px, bulat penuh, border 1px, tanpa bayangan. -->
-  <header class="sticky top-2 z-40 w-full px-3 pt-2 sm:px-6 lg:top-4 lg:pt-4">
+  <header class="sticky top-2 z-40 w-full px-3 pt-2 max-md:pt-[max(0.5rem,env(safe-area-inset-top))] sm:px-6 lg:top-4 lg:pt-4">
     <div class="mx-auto flex h-16 w-full max-w-content min-w-0 items-center justify-between gap-2 rounded-full border border-line bg-white pl-3 pr-2 sm:pl-5 lg:gap-3">
       <!-- Logo -->
       <button type="button" class="flex shrink-0 items-center gap-2 overflow-visible" aria-label="TemuUsaha, ke beranda" @click="$emit('navigate-home')">
-        <img src="/Logo TemuUsaha.png" alt="TemuUsaha" class="-my-3 h-14 w-auto object-contain sm:-my-4 sm:h-16 xl:h-20" />
+        <img src="/Logo TemuUsaha.png" alt="TemuUsaha" class="-my-3 h-14 w-auto object-contain max-md:my-0 max-md:h-12 max-md:max-w-none max-md:shrink-0 sm:-my-4 sm:h-16 xl:h-20" />
         <span v-if="variant === 'admin'" class="inline-flex h-6 items-center gap-1 rounded-full bg-mint-tint px-2 text-xs font-medium uppercase tracking-[0.04em] text-brand"><UiIcon name="shield" :size="14" />Admin</span>
       </button>
 
@@ -37,6 +37,25 @@
         <template v-if="variant === 'guest'">
           <button type="button" class="hidden h-10 items-center rounded-full px-4 text-sm font-semibold text-brand hover:bg-surface-soft sm:inline-flex" @click="$emit('navigate-login')">Masuk</button>
           <button type="button" class="inline-flex h-10 items-center rounded-full bg-brand px-4 text-sm font-semibold text-white hover:bg-brand-hover" @click="$emit('navigate-register')">Daftar Gratis</button>
+          <div class="relative hidden max-md:inline-flex" @keydown.escape="isGuestMenuOpen = false">
+            <button
+              type="button"
+              aria-label="Buka menu"
+              :aria-expanded="isGuestMenuOpen"
+              class="inline-flex h-10 w-10 items-center justify-center rounded-full text-ink-2 hover:bg-surface-soft"
+              @click="isGuestMenuOpen = !isGuestMenuOpen"
+            >
+              <UiIcon :name="isGuestMenuOpen ? 'x' : 'menu'" :size="20" />
+            </button>
+            <div v-if="isGuestMenuOpen" class="fixed inset-0 z-40" aria-hidden="true" @click="isGuestMenuOpen = false" />
+            <div v-if="isGuestMenuOpen" class="absolute right-0 top-12 z-50 w-56 rounded-card border border-line bg-white p-2 shadow-overlay">
+              <button type="button" class="flex w-full items-center rounded-control px-3 py-2 text-left text-sm font-medium text-ink hover:bg-surface-soft" @click="isGuestMenuOpen = false; $emit('navigate-home')">Fitur</button>
+              <button type="button" class="flex w-full items-center rounded-control px-3 py-2 text-left text-sm font-medium text-ink hover:bg-surface-soft" @click="isGuestMenuOpen = false; $emit('navigate-home')">Cara Kerja</button>
+              <button type="button" class="flex w-full items-center rounded-control px-3 py-2 text-left text-sm font-medium text-ink hover:bg-surface-soft" @click="isGuestMenuOpen = false; $emit('navigate-catalog')">Katalog</button>
+              <button type="button" class="flex w-full items-center rounded-control px-3 py-2 text-left text-sm font-semibold text-brand hover:bg-surface-soft" @click="isGuestMenuOpen = false; $emit('navigate-login')">Masuk</button>
+              <button type="button" class="mt-1 flex w-full items-center justify-center rounded-control bg-brand px-3 py-2 text-sm font-semibold text-white hover:bg-brand-hover" @click="isGuestMenuOpen = false; $emit('navigate-register')">Daftar Gratis</button>
+            </div>
+          </div>
         </template>
 
         <template v-else>
@@ -190,6 +209,7 @@ const emit = defineEmits([
 const { currentUser, isAuthenticated, isAdmin, unreadNotificationsCount, logout } = useWasteApp();
 const { adminTab, adminPendingCount } = useAdminNav();
 const isMenuOpen = ref(false);
+const isGuestMenuOpen = ref(false);
 
 /** Tiga varian navbar DS v2: Tamu, Login, Admin. */
 const variant = computed<'guest' | 'login' | 'admin'>(() => {
