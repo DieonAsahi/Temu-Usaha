@@ -1,8 +1,8 @@
 <template>
   <!-- Rule-Based Profit & Pricing Advisor, 4 zona (Blueprint v2.4 bagian 3.5, FR-15). -->
-  <section aria-labelledby="advisor-title">
-    <div class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-      <div>
+  <section class="min-w-0 max-w-full" aria-labelledby="advisor-title">
+    <div class="flex min-w-0 max-w-full flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+      <div class="min-w-0 max-w-full">
         <p class="micro-label text-ink-3">Pricing Advisor</p>
         <h2 id="advisor-title" class="mt-1 text-[28px] font-semibold leading-9 text-ink">Pantau untung per produk</h2>
         <p class="mt-1 max-w-[640px] text-sm text-ink-2">Rekap penjualan harian dibandingkan dengan HPP. Usulan harga dihitung otomatis berdasarkan aturan, tanpa AI.</p>
@@ -11,8 +11,8 @@
     </div>
 
     <!-- Form penjualan harian -->
-    <form v-if="showForm" novalidate class="mt-6 rounded-card border border-line bg-white p-6 max-md:min-w-0 max-md:w-full max-md:max-w-full max-md:p-4" @submit.prevent="submitSale">
-      <div class="grid gap-4 max-md:grid-cols-1 max-md:min-w-0 max-md:w-full max-md:max-w-full md:grid-cols-2 lg:grid-cols-5">
+    <form v-if="showForm" novalidate class="mt-6 w-full min-w-0 max-w-full rounded-card border border-line bg-white p-6 max-md:p-4" @submit.prevent="submitSale">
+      <div class="grid min-w-0 max-w-full gap-4 max-md:grid-cols-1 md:grid-cols-2 lg:grid-cols-5">
         <UiField label="Produk" for-id="sale-product" required :error="saleErrors.product" class="lg:col-span-2">
           <select id="sale-product" v-model="sale.productId" :class="[inputClass, 'read-only:bg-white']" @change="onProductChange">
             <option value="">Produk lain (ketik nama)</option>
@@ -30,7 +30,7 @@
           <input id="sale-hpp" v-model.number="sale.hpp" type="number" min="0" step="any" :class="inputClass" />
         </UiField>
       </div>
-      <div class="mt-4 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+      <div class="mt-4 flex min-w-0 max-w-full flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <UiField label="Tanggal" for-id="sale-date" required class="sm:w-[200px]">
           <input id="sale-date" v-model="sale.date" type="date" :class="inputClass" />
         </UiField>
@@ -40,14 +40,14 @@
 
     <p v-if="error" class="mt-4 rounded-control bg-danger-bg px-3 py-2 text-sm text-danger" role="alert">{{ error }}</p>
 
-    <div v-if="rows.length === 0" class="mt-6 rounded-card border border-line bg-white px-6 py-10 text-center">
+    <div v-if="rows.length === 0" class="mt-6 min-w-0 max-w-full rounded-card border border-line bg-white px-6 py-10 text-center">
       <p class="text-base font-semibold text-ink">Belum ada penjualan tercatat</p>
       <p class="mx-auto mt-1 max-w-[420px] text-sm text-ink-2">Catat penjualan harian supaya sistem bisa menilai margin tiap produk dan memberi usulan harga.</p>
     </div>
 
-    <ul v-else class="mt-6 grid gap-4 max-md:grid-cols-1 max-md:min-w-0 max-md:w-full max-md:max-w-full lg:grid-cols-2">
-      <li v-for="row in rows" :key="row.key" class="flex flex-col rounded-card border border-line bg-white p-6 max-md:min-w-0 max-md:w-full max-md:max-w-full max-md:p-4">
-        <div class="flex items-start justify-between gap-3">
+    <ul v-else class="mt-6 grid min-w-0 max-w-full gap-4 max-md:grid-cols-1 lg:grid-cols-2">
+      <li v-for="row in rows" :key="row.key" class="flex min-w-0 max-w-full flex-col rounded-card border border-line bg-white p-6 max-md:p-4">
+        <div class="flex min-w-0 max-w-full flex-wrap items-start justify-between gap-3">
           <div class="min-w-0">
             <h3 class="truncate text-xl font-semibold leading-7 text-ink">{{ row.name }}</h3>
             <p class="text-sm text-ink-2">{{ row.qty }} terjual · harga {{ formatRupiah(row.price) }} · HPP {{ formatRupiah(row.hpp) }}</p>
@@ -56,12 +56,12 @@
             {{ ZONE_META[row.advice.zone].label }}
           </span>
         </div>
-        <dl class="mt-4 grid grid-cols-2 gap-3 max-md:min-w-0">
-          <div class="rounded-control bg-surface-soft p-3">
+        <dl class="mt-4 grid min-w-0 max-w-full grid-cols-2 gap-3">
+          <div class="min-w-0 max-w-full rounded-control bg-surface-soft p-3">
             <dt class="micro-label text-ink-3">Margin</dt>
             <dd :class="['mt-1 text-xl font-semibold', row.advice.margin <= 0 ? 'text-danger' : 'text-ink']">{{ row.advice.margin.toFixed(1).replace('.', ',') }}%</dd>
           </div>
-          <div class="rounded-control bg-surface-soft p-3">
+          <div class="min-w-0 max-w-full rounded-control bg-surface-soft p-3">
             <dt class="micro-label text-ink-3">Laba bersih</dt>
             <dd :class="['mt-1 text-xl font-semibold', row.profit < 0 ? 'text-danger' : 'text-ink']">{{ formatRupiah(row.profit) }}</dd>
           </div>
@@ -72,7 +72,7 @@
         </p>
 
         <div v-if="row.decided" class="mt-4 text-sm text-ink-3">{{ row.decided }}</div>
-        <div v-else-if="row.advice.zone !== 'stabil'" class="mt-auto flex flex-wrap gap-2 pt-4">
+        <div v-else-if="row.advice.zone !== 'stabil'" class="mt-auto flex min-w-0 max-w-full flex-wrap gap-2 pt-4">
           <template v-if="adjusting === row.key">
             <input v-model.number="adjustPrice" type="number" min="0" :class="[inputClass, 'w-36']" aria-label="Harga baru" />
             <UiButton size="sm" :loading="busy" @click="decide(row, 'approve', adjustPrice)">Simpan harga</UiButton>

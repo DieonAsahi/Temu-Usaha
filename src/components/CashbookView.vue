@@ -3,14 +3,14 @@
     Buku Kas & HPP sesuai Figma (8:8952 data, 8:9577 kosong, Modal Catat Transaksi)
     dengan logika Blueprint v2.4: catat 1-klik harga efektif, HPP multi-bahan, simulasi margin sejati, Pricing Advisor 4 zona.
   -->
-  <div class="min-w-0 space-y-12 pb-16 pt-4 max-md:w-full max-md:max-w-full max-md:overflow-x-hidden lg:pt-12">
+  <div class="w-full max-w-full min-w-0 overflow-x-hidden space-y-12 pb-16 pt-4 lg:pt-12">
     <!-- Header 8/4 -->
-    <header class="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
-      <div>
+    <header class="flex min-w-0 max-w-full flex-col gap-4 md:flex-row md:items-start md:justify-between">
+      <div class="min-w-0 max-w-full">
         <h1 class="text-[28px] font-semibold leading-9 tracking-[-0.02em] text-[#0F2A24] lg:text-[40px] lg:leading-[48px]">Ketahui untung usahamu dengan jelas</h1>
         <p class="mt-2 max-w-[540px] text-[16px] leading-[26px] text-[#4B5F59]">Catat belanja bahan dan pemakaian produksi, lihat HPP per unit, lalu tentukan harga jual yang aman.</p>
       </div>
-      <div class="flex shrink-0 flex-wrap gap-3">
+      <div class="flex min-w-0 max-w-full shrink-0 flex-wrap gap-3">
         <label class="relative block">
           <span class="sr-only">Periode</span>
           <UiIcon name="calendar" :size="16" class="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-[#4B5F59]" />
@@ -38,10 +38,10 @@
     <p v-if="error" class="rounded-control bg-danger-bg px-4 py-3 text-sm text-danger" role="alert">{{ error }}</p>
 
     <!-- Banner 1-klik dari paket beli bareng -->
-    <section v-if="pendingDraft" class="-mt-6 flex flex-wrap items-center justify-between gap-3 rounded-[14px] border border-[#8BCDB6] bg-[#E3F1EC] px-5 py-3.5">
-      <div class="flex items-center gap-3">
+    <section v-if="pendingDraft" class="-mt-6 flex min-w-0 max-w-full flex-wrap items-center justify-between gap-3 rounded-[14px] border border-[#8BCDB6] bg-[#E3F1EC] px-5 py-3.5">
+      <div class="flex min-w-0 max-w-full items-center gap-3">
         <UiIcon name="info" :size="18" class="shrink-0 text-[#065F46]" />
-        <p class="text-sm text-[#0F2A24]">
+        <p class="min-w-0 break-words text-sm text-[#0F2A24]">
           <span class="font-semibold">Paket beli bareng belum dicatat.</span>
           {{ pendingDraft.title }} · {{ formatRupiah(pendingDraft.amount) }}
           <template v-if="pendingDraft.qty_purchased"> · harga efektif {{ formatRupiah(pendingDraft.amount / pendingDraft.qty_purchased) }}/{{ pendingDraft.unit_label || 'satuan' }}</template>
@@ -57,8 +57,8 @@
     </section>
 
     <!-- Loading skeleton -->
-    <section v-if="user && isLoading" class="space-y-6" aria-label="Memuat Buku Kas">
-      <div class="grid gap-6 max-md:grid-cols-1 lg:grid-cols-12">
+    <section v-if="user && isLoading" class="min-w-0 max-w-full space-y-6" aria-label="Memuat Buku Kas">
+      <div class="grid min-w-0 max-w-full gap-6 max-md:grid-cols-1 lg:grid-cols-12">
         <div class="h-56 animate-pulse rounded-[16px] bg-white/80 lg:col-span-5" />
         <div class="h-56 animate-pulse rounded-[16px] bg-white/80 lg:col-span-7" />
       </div>
@@ -66,7 +66,7 @@
 
     <!-- State kosong -->
     <template v-else-if="user && !isLoading && entries.length === 0">
-      <section class="rounded-[16px] border border-[#D7E0DD] bg-white px-6 py-16 text-center">
+      <section class="min-w-0 max-w-full rounded-[16px] border border-[#D7E0DD] bg-white px-6 py-16 text-center">
         <span class="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-[#F7FAF9] text-[#42A08A]">
           <UiIcon name="book-open" :size="24" />
         </span>
@@ -99,7 +99,7 @@
 
     <template v-else-if="user && !isLoading && entries.length > 0">
       <!-- Ringkasan keuangan dan HPP -->
-      <section class="grid gap-6 max-md:grid-cols-1 max-md:min-w-0 max-md:w-full max-md:max-w-full lg:grid-cols-12" aria-label="Ringkasan keuangan dan HPP">
+      <section class="grid min-w-0 max-w-full gap-6 max-md:grid-cols-1 max-md:w-full lg:grid-cols-12" aria-label="Ringkasan keuangan dan HPP">
         <article class="flex flex-col rounded-card bg-brand p-8 text-white max-md:min-w-0 max-md:w-full max-md:max-w-full max-md:p-5 lg:col-span-5">
           <p class="micro-label text-mint">HPP per unit · batch terakhir</p>
           <p class="mt-3 text-[40px] font-semibold leading-[48px]">{{ batchInfo ? formatRupiah(batchInfo.hpp) : 'Rp0' }}</p>
@@ -134,10 +134,10 @@
       </section>
 
       <!-- Akuntansi bahan -->
-      <section aria-labelledby="akuntansi-title">
+      <section class="min-w-0 max-w-full" aria-labelledby="akuntansi-title">
         <p class="micro-label text-ink-3">Akuntansi bahan</p>
         <h2 id="akuntansi-title" class="mt-1 text-[28px] font-semibold leading-9 text-ink">Belanja bahan dan pemakaian batch dipisah</h2>
-        <div class="mt-6 grid gap-6 max-md:grid-cols-1 max-md:min-w-0 max-md:w-full max-md:max-w-full lg:grid-cols-12">
+        <div class="mt-6 grid min-w-0 max-w-full gap-6 max-md:grid-cols-1 max-md:w-full lg:grid-cols-12">
           <article class="flex flex-col rounded-card border border-line bg-white p-8 max-md:min-w-0 max-md:w-full max-md:max-w-full max-md:p-5 lg:col-span-5">
             <p class="micro-label text-ink-3">Belanja bahan / persediaan</p>
             <p class="mt-3 text-[40px] font-semibold leading-[48px] text-ink">{{ formatRupiah(totals.materialPurchases) }}</p>
@@ -157,14 +157,14 @@
           </article>
 
           <article class="rounded-card border border-line bg-white p-8 max-md:min-w-0 max-md:w-full max-md:max-w-full max-md:p-5 lg:col-span-7">
-            <div class="flex items-start justify-between gap-4">
+            <div class="flex min-w-0 items-start justify-between gap-4 max-md:flex-wrap">
               <div class="min-w-0">
                 <p class="micro-label text-ink-3">Pemakaian batch terakhir</p>
                 <h3 class="mt-1 truncate text-xl font-semibold leading-7 text-ink">{{ batchInfo ? batchInfo.entry.title : 'Belum ada batch' }}</h3>
               </div>
               <UiButton size="sm" variant="secondary" @click="openCreate({ entry_type: 'pengeluaran', cost_scope: 'pemakaian_batch', title: '', amount: 0, entry_date: today })">Hitung Batch</UiButton>
             </div>
-            <dl class="mt-6 grid gap-4 max-md:grid-cols-1 max-md:min-w-0 sm:grid-cols-3">
+            <dl class="mt-6 grid min-w-0 max-w-full gap-4 max-md:grid-cols-1 sm:grid-cols-3">
               <div class="rounded-control bg-surface-soft p-4">
                 <dt class="micro-label text-ink-3">Bahan terpakai</dt>
                 <dd class="mt-2 text-[28px] font-semibold leading-9 text-ink">{{ formatRupiah(batchInfo?.cost ?? 0) }}</dd>
@@ -187,10 +187,10 @@
       </section>
 
       <!-- Simulasi harga jual (margin sejati) -->
-      <section id="simulasi" aria-labelledby="simulasi-title">
+      <section id="simulasi" class="min-w-0 max-w-full" aria-labelledby="simulasi-title">
         <p class="micro-label text-ink-3">Simulasi</p>
         <h2 id="simulasi-title" class="mt-1 text-[28px] font-semibold leading-9 text-ink">Tentukan harga jual dari HPP</h2>
-        <div class="mt-6 grid gap-6 max-md:grid-cols-1 max-md:min-w-0 max-md:w-full max-md:max-w-full lg:grid-cols-12">
+        <div class="mt-6 grid min-w-0 max-w-full gap-6 max-md:grid-cols-1 max-md:w-full lg:grid-cols-12">
           <article class="rounded-card border border-line bg-white p-8 max-md:min-w-0 max-md:w-full max-md:max-w-full max-md:p-5 lg:col-span-4">
             <p class="micro-label text-ink-3">Target untung</p>
             <div class="mt-3">
@@ -229,7 +229,7 @@
             <p class="micro-label text-ink-3">Harga jual disarankan</p>
             <p class="mt-3 text-[40px] font-semibold leading-[48px] text-brand">{{ activePrice === null ? '—' : formatRupiah(activePrice) }}</p>
             <p class="mt-2 text-sm text-ink-2">per unit, margin sejati {{ activeMarginLabel }}. Rumus: HPP ÷ (1 − margin). Dibulatkan ke atas ke Rp100.</p>
-            <div class="mt-6 overflow-x-auto rounded-control border border-line max-md:w-full max-md:max-w-full max-md:overflow-x-auto">
+            <div class="mt-6 w-full min-w-0 max-w-full overflow-x-auto rounded-control border border-line">
               <table class="w-full min-w-[520px] text-left text-sm">
                 <thead class="bg-surface-soft text-ink-2">
                   <tr>
@@ -255,6 +255,7 @@
 
       <!-- Pricing Advisor -->
       <PricingAdvisorPanel
+        class="min-w-0 max-w-full"
         :user="user"
         :products="myProducts"
         :logs="monthSales"
@@ -264,14 +265,14 @@
       />
 
       <!-- Riwayat kas -->
-      <section aria-labelledby="riwayat-title">
+      <section class="min-w-0 max-w-full" aria-labelledby="riwayat-title">
         <div class="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
           <div>
             <p class="micro-label text-ink-3">Riwayat</p>
             <h2 id="riwayat-title" class="mt-1 text-[28px] font-semibold leading-9 text-[#0F2A24]">Catatan kas {{ monthLabel(selectedMonth) }}</h2>
           </div>
-          <div class="flex flex-col gap-3 sm:flex-row sm:items-center">
-            <div class="relative sm:w-[260px]">
+          <div class="flex min-w-0 max-w-full flex-col gap-3 sm:flex-row sm:items-center">
+            <div class="relative w-full min-w-0 max-w-full sm:w-[260px]">
               <svg class="pointer-events-none absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-ink-3" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.5" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path stroke-linecap="round" d="m20 20-4-4" /></svg>
               <input v-model="historyQuery" type="search" aria-label="Cari catatan" placeholder="Cari catatan" :class="[inputClass, 'pl-10']" />
             </div>
@@ -283,8 +284,8 @@
           </div>
         </div>
 
-        <div class="mt-6 overflow-hidden rounded-card border border-line bg-white max-md:min-w-0 max-md:w-full max-md:max-w-full">
-          <div class="overflow-x-auto max-md:w-full max-md:max-w-full max-md:overflow-x-auto">
+        <div class="mt-6 w-full min-w-0 max-w-full overflow-hidden rounded-card border border-line bg-white">
+          <div class="w-full min-w-0 max-w-full overflow-x-auto">
             <table class="w-full min-w-[760px] text-left text-sm">
               <thead class="bg-surface-soft text-ink-2">
                 <tr>
