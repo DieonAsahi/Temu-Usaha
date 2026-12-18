@@ -1,6 +1,6 @@
 <template>
   <!-- Bottom nav mobile (blueprint 6.3), memakai token DS v2: putih, border 1px, tanpa bayangan, tab aktif Mint Tint. -->
-  <nav class="fixed bottom-0 left-0 right-0 z-40 w-full max-w-[100vw] overflow-hidden border-t border-line bg-white px-1 pb-[max(4px,env(safe-area-inset-bottom))] pt-1 lg:hidden" aria-label="Menu utama">
+  <nav class="fixed bottom-0 inset-x-0 z-50 w-full max-w-[100vw] overflow-hidden border-t border-line bg-white px-1 pb-[max(4px,env(safe-area-inset-bottom))] pt-1 lg:hidden" style="transform: translateZ(0);" aria-label="Menu utama">
     <div class="mx-auto flex w-full max-w-full items-center text-center">
       <button
         v-for="item in navItems"
