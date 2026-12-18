@@ -509,29 +509,22 @@ const latestOfferFallback = computed(() => {
 });
 
 async function acceptDirectOfferFromFallback() {
-  if (!props.user || !activeRoom.value || !latestOfferFallback.value) return;
+  if (!props.user || !activeRoom.value) return;
   dealBusy.value = true;
   dealError.value = '';
   try {
-    let deal = await loadDirectDealForRoom(activeRoom.value.id);
-    if (!deal) {
-      deal = await proposeOrCounterDirectDeal({
-        roomId: activeRoom.value.id,
-        qty: latestOfferFallback.value.qty,
-        unitPrice: latestOfferFallback.value.unitPrice,
-        shippingCost: latestOfferFallback.value.shippingCost,
-        deliveryMethod: 'cod',
-      });
+    const deal = await loadDirectDealForRoom(activeRoom.value.id);
+    if (!deal?.id) {
+      dealError.value = 'Data penawaran belum ditemukan di server. Muat ulang halaman lalu coba lagi.';
+      return;
     }
-    if (deal?.id) {
-      const agreed = await agreeDirectDeal(deal.id);
-      activeDirectDeal.value = agreed;
-      await sendChatMessage(
-        props.user,
-        activeRoom.value,
-        `✅ Tawaran disetujui. Total ${formatRupiah(agreed.total_amount)} siap dibayar oleh pembeli.`
-      );
-    }
+    const agreed = await agreeDirectDeal(deal.id);
+    activeDirectDeal.value = agreed;
+    await sendChatMessage(
+      props.user,
+      activeRoom.value,
+      `✅ Tawaran disetujui. Total ${formatRupiah(agreed.total_amount)} siap dibayar oleh pembeli.`
+    );
   } catch (err) {
     dealError.value = err instanceof Error ? err.message : 'Gagal menyetujui tawaran.';
   } finally {
