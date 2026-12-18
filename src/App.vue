@@ -16,6 +16,7 @@
       @open-upload="handleOpenQuickPost"
       @open-settings="openStoreSettings"
       @open-help="isHelpOpen = true"
+      @open-notifications="openNotifications"
       @navigate-login="navigateTo('/login')"
       @navigate-register="navigateTo('/register')"
       @navigate-catalog="handleGoCatalog"
@@ -407,6 +408,7 @@
           :listings="allListings"
           :focus-room="inboxFocusRoom"
           :initial-message="inboxInitialMessage"
+          @open-buy="(communityId, buyId) => openCommunityFromInbox(communityId, 'paket', buyId)"
           @open-product="openProductDetail"
           @open-community="openCommunityFromInbox"
           @view-store="(slug) => navigateTo(`/toko/${slug}`)"
@@ -442,6 +444,7 @@
       <!-- 6. TAB: AKTIVITAS (DEALS BERJALAN & NOTIFIKASI REALTIME) -->
       <section v-else-if="currentTab === 'aktivitas'">
         <ActivityView
+          :notification-request="activityNotificationRequest"
           @open-confirm="openConfirmDealModal"
           @open-buy="(communityId, buyId) => openCommunityFromInbox(communityId, 'paket', buyId)"
           @open-community="(communityId, tab) => openCommunityFromInbox(communityId, tab)"
@@ -735,6 +738,7 @@ if (typeof window !== 'undefined') {
 
 const unreadChatCount = ref(0);
 const communityBadgeCount = ref(0);
+const activityNotificationRequest = ref(0);
 
 async function refreshNavBadges() {
   const user = currentUser.value;
@@ -772,7 +776,7 @@ async function refreshNavBadges() {
         .in('room_id', roomIds)
         .neq('sender_id', user.id)
         .order('created_at', { ascending: false })
-        .limit(200);
+        .limit(500);
 
       const communityRoomSet = new Set(
         (rooms || []).filter((r: { community_id?: string | null }) => Boolean(r.community_id)).map((r: { id: string }) => r.id)
@@ -1410,6 +1414,11 @@ function handleTabClick(tab: string) {
   }
 }
 
+function openNotifications() {
+  activityNotificationRequest.value += 1;
+  handleTabClick('aktivitas');
+}
+
 function handleGoAdmin() {
   navigateTo('/admin', currentUser.value);
 }
@@ -1584,7 +1593,7 @@ const communityFocus = ref<{ communityId: string; buyId?: string; tab?: 'obrolan
 
 function openCommunityFromInbox(communityId: string, tab?: 'obrolan' | 'paket' | 'anggota', buyId?: string) {
   detailProductRef.value = null;
-  if (currentPath.value.startsWith('/toko/')) navigateTo('/');
+  if (currentPath.value !== '/komunitas') navigateTo('/komunitas', currentUser.value);
   currentTab.value = 'patungan';
   communityFocus.value = { communityId, tab, buyId, nonce: Date.now() };
   if (typeof window !== 'undefined') window.scrollTo({ top: 0 });

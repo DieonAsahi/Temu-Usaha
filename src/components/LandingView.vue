@@ -65,8 +65,8 @@
       <p class="micro-label text-ink-3">Fitur</p>
       <h2 id="fitur-title" class="mt-2 max-w-[640px] text-[28px] font-semibold leading-9 text-ink sm:text-[40px] sm:leading-[48px]">Satu tempat untuk belanja, hitung, dan berjualan</h2>
 
-      <div class="mt-10 grid gap-6 lg:grid-cols-12">
-        <article v-reveal="240" class="rounded-card border border-line bg-white p-8 transition-all duration-300 hover:-translate-y-1 hover:shadow-md lg:col-span-7">
+      <div class="mt-10 grid gap-6 max-md:min-w-0 max-md:w-full max-md:max-w-full lg:grid-cols-12">
+        <article v-reveal="240" class="rounded-card border border-line bg-white p-8 transition-all duration-300 hover:-translate-y-1 hover:shadow-md max-md:min-w-0 max-md:w-full max-md:max-w-full max-md:p-5 lg:col-span-7">
           <span class="flex h-10 w-10 items-center justify-center rounded-full bg-mint-tint text-brand"><UiIcon name="users" :size="20" /></span>
           <h3 class="mt-5 text-xl font-semibold leading-7 text-ink">Belanja Bareng</h3>
           <p class="mt-2 text-sm text-ink-2">Gabung komunitas, isi porsimu, dan bagi ongkir secara adil. Harga grosir jadi terjangkau untuk usaha kecil.</p>
@@ -79,7 +79,7 @@
           </div>
         </article>
 
-        <article v-reveal="80" class="flex flex-col rounded-card bg-brand p-8 text-white transition-all duration-300 hover:-translate-y-1 hover:shadow-md lg:col-span-5">
+        <article v-reveal="80" class="flex flex-col rounded-card bg-brand p-8 text-white transition-all duration-300 hover:-translate-y-1 hover:shadow-md max-md:min-w-0 max-md:w-full max-md:max-w-full max-md:p-5 lg:col-span-5">
           <p class="micro-label text-mint">HPP bahan per unit</p>
           <p class="mt-3 text-[40px] font-semibold leading-[48px]">Rp1.100</p>
           <p class="mt-2 text-sm text-mint-tint">Rp33.000 untuk 30 porsi. Saran harga jual margin 30%: Rp1.600</p>
@@ -89,12 +89,12 @@
           </div>
         </article>
 
-        <article v-reveal="160" class="flex flex-col rounded-card border border-line bg-white p-8 transition-all duration-300 hover:-translate-y-1 hover:shadow-md lg:col-span-5">
+        <article v-reveal="160" class="flex flex-col rounded-card border border-line bg-white p-8 transition-all duration-300 hover:-translate-y-1 hover:shadow-md max-md:min-w-0 max-md:w-full max-md:max-w-full max-md:p-5 lg:col-span-5">
           <span class="flex h-10 w-10 items-center justify-center rounded-full bg-mint-tint text-brand"><UiIcon name="layout-grid" :size="20" /></span>
           <h3 class="mt-5 text-xl font-semibold leading-7 text-ink">Katalog UMKM</h3>
           <p class="mt-2 text-sm text-ink-2">Cari bahan baku, kemasan, dan produk di sekitarmu.</p>
           <div class="mt-5">
-            <div class="flex h-10 items-center gap-2 rounded-control border border-line bg-surface-soft px-3 text-sm text-ink-3">
+            <div class="flex h-10 items-center gap-2 rounded-control border border-line bg-surface-soft px-3 text-sm text-ink-3 max-md:w-full max-md:min-w-0">
               <svg class="h-4 w-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.5" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path stroke-linecap="round" d="m20 20-4-4" /></svg>
               <span class="truncate">Cari tepung, kardus, atau toko</span>
             </div>
@@ -102,20 +102,20 @@
               <span v-for="chip in ['Bahan Baku', 'Kemasan', 'Kuliner', 'Kerajinan']" :key="chip" class="rounded-full bg-mint-tint px-2.5 py-0.5 text-xs font-medium text-brand">{{ chip }}</span>
             </div>
           </div>
-          <div class="mt-auto grid grid-cols-4 gap-2.5 pt-5">
-            <img src="/5%2C%20Row%202_%205/Tepung%20terigu.png" alt="Tepung terigu" class="aspect-square w-full rounded-xl border border-[#D7E0DD]/60 object-cover" loading="lazy" />
-            <img src="/5%2C%20Row%202_%205/Gula%20pasir.png" alt="Gula pasir" class="aspect-square w-full rounded-xl border border-[#D7E0DD]/60 object-cover" loading="lazy" />
-            <img src="/5%2C%20Row%202_%205/Biji%20kopi.png" alt="Biji kopi" class="aspect-square w-full rounded-xl border border-[#D7E0DD]/60 object-cover" loading="lazy" />
-            <img src="/5%2C%20Row%202_%205/Biji%20kopi-1.png" alt="Karung biji kopi" class="aspect-square w-full rounded-xl border border-[#D7E0DD]/60 object-cover" loading="lazy" />
+          <div class="mt-auto grid grid-cols-4 gap-2.5 pt-5 max-md:grid max-md:grid-cols-4 max-md:gap-2">
+            <img src="/5%2C%20Row%202_%205/Tepung%20terigu.png" alt="Tepung terigu" class="aspect-square w-full rounded-xl border border-[#D7E0DD]/60 object-cover max-md:h-auto max-md:w-full max-md:aspect-square max-md:min-w-0" loading="lazy" />
+            <img src="/5%2C%20Row%202_%205/Gula%20pasir.png" alt="Gula pasir" class="aspect-square w-full rounded-xl border border-[#D7E0DD]/60 object-cover max-md:h-auto max-md:w-full max-md:aspect-square max-md:min-w-0" loading="lazy" />
+            <img src="/5%2C%20Row%202_%205/Biji%20kopi.png" alt="Biji kopi" class="aspect-square w-full rounded-xl border border-[#D7E0DD]/60 object-cover max-md:h-auto max-md:w-full max-md:aspect-square max-md:min-w-0" loading="lazy" />
+            <img src="/5%2C%20Row%202_%205/Biji%20kopi-1.png" alt="Karung biji kopi" class="aspect-square w-full rounded-xl border border-[#D7E0DD]/60 object-cover max-md:h-auto max-md:w-full max-md:aspect-square max-md:min-w-0" loading="lazy" />
           </div>
         </article>
 
-        <article v-reveal="240" class="rounded-card border border-line bg-white p-8 transition-all duration-300 hover:-translate-y-1 hover:shadow-md lg:col-span-7">
+        <article v-reveal="240" class="rounded-card border border-line bg-white p-8 transition-all duration-300 hover:-translate-y-1 hover:shadow-md max-md:min-w-0 max-md:w-full max-md:max-w-full max-md:p-5 lg:col-span-7">
           <span class="flex h-10 w-10 items-center justify-center rounded-full bg-mint-tint text-brand"><UiIcon name="store" :size="20" /></span>
           <h3 class="mt-5 text-xl font-semibold leading-7 text-ink">Toko Publik Gratis</h3>
           <p class="mt-2 text-sm text-ink-2">Halaman toko dengan tautan sendiri dan kode QR. Pembeli bisa menemukanmu lewat Google.</p>
           <div class="mt-6 rounded-control border border-line bg-surface-soft p-3">
-            <div class="flex h-9 items-center rounded-control border border-line bg-white px-3 text-sm text-ink-2">temuusaha.id/toko/kopi-bu-sari</div>
+            <div class="flex h-9 items-center rounded-control border border-line bg-white px-3 text-sm text-ink-2 max-md:min-w-0 max-md:truncate max-md:text-xs">temuusaha.id/toko/kopi-bu-sari</div>
             <div class="mt-3 flex items-center gap-3 rounded-control bg-white p-3">
               <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-mint-tint text-brand"><UiIcon name="store" :size="18" /></span>
               <div class="min-w-0 flex-1">
@@ -179,7 +179,7 @@
       <div class="relative z-10 pb-8 lg:col-span-6 lg:pb-12">
         <h2 class="text-[28px] font-semibold leading-9 sm:text-[40px] sm:leading-[48px]">Siap belanja bahan lebih hemat?</h2>
         <p class="mt-3 text-sm text-mint-tint">Gabung gratis, tanpa komisi transaksi.</p>
-        <div class="mt-6 flex flex-wrap gap-3">
+        <div class="mt-6 flex flex-wrap gap-3 max-md:mb-6 max-md:grid max-md:w-full max-md:grid-cols-2 max-md:gap-2.5">
           <button type="button" class="inline-flex h-[44px] items-center rounded-[10px] bg-white px-7 text-sm font-semibold text-[#065F46] transition hover:bg-mint-tint" @click="$emit('register')">Daftar Gratis</button>
           <button type="button" class="inline-flex h-[44px] items-center rounded-[10px] border border-white/35 px-7 text-sm font-semibold text-white transition hover:bg-white/10" @click="$emit('login')">Masuk</button>
         </div>
@@ -197,8 +197,8 @@
       <div class="grid gap-10 md:grid-cols-12">
         <div class="md:col-span-6">
           <div class="flex items-center gap-2.5">
-            <img src="/Logo TemuUsaha.png" alt="Logo TemuUsaha" class="h-10 w-auto shrink-0 object-contain" />
-            <p class="text-xl font-bold tracking-tight">
+            <img src="/Logo TemuUsaha.png" alt="Logo TemuUsaha" class="h-10 w-auto shrink-0 object-contain max-md:-my-3 max-md:h-16" />
+            <p class="text-xl font-bold tracking-tight max-md:hidden">
               <span class="text-[#111827]">Temu</span><span class="text-[#065F46]">Usaha</span>
             </p>
           </div>

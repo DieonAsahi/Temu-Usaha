@@ -174,6 +174,16 @@
     <div class="mx-auto grid w-full max-w-[1440px] items-center gap-10 px-5 pb-10 pt-20 lg:grid-cols-[minmax(0,1fr)_440px] lg:gap-16 lg:px-[60px] lg:pb-10 lg:pt-24 xl:gap-[134px]">
       <!-- Kiri: tagline, ilustrasi, kartu mengambang -->
       <section class="relative lg:min-h-[820px]">
+        <div class="mb-4 hidden items-center justify-between gap-3 max-md:flex">
+          <img src="/Logo TemuUsaha.png" alt="TemuUsaha" class="-my-3 h-14 w-auto shrink-0 object-contain" />
+          <img
+            v-if="showIllustration"
+            :src="mode === 'register' ? '/Register.png' : '/Login.png'"
+            :alt="mode === 'register' ? 'Ilustrasi pendaftaran UMKM TemuUsaha' : 'Ilustrasi pelaku UMKM berbelanja bersama di pasar'"
+            class="max-h-24 w-auto shrink-0 object-contain"
+            @error="showIllustration = false"
+          />
+        </div>
         <h1 class="max-w-[620px] text-[36px] font-semibold leading-[44px] tracking-[-0.02em] text-ink sm:text-[56px] sm:leading-[64px] lg:mt-[104px]">
           <template v-if="mode === 'register'">Usaha kecil,<br /><span class="text-brand">untung</span><br />makin besar.</template>
           <template v-else>Lanjutkan belanja<br /><span class="text-brand">bareng.</span></template>

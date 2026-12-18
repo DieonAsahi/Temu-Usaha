@@ -89,6 +89,7 @@ import { computed, nextTick, onMounted, onUnmounted, reactive, ref, watch } from
 import type { ChatMessage, ChatRoom, UserProfile } from '../../types';
 import { useTemuFeatures } from '../../composables/useTemuFeatures';
 import { normalizeWhatsAppNumber } from '../../lib/whatsapp';
+import { mapSafeErrorMessage } from '../../lib/safeError';
 import { showToast } from '../../composables/useToast';
 import UiIcon from '../ui/UiIcon.vue';
 import { inputClass } from '../ui/inputClass';
@@ -171,7 +172,7 @@ async function load() {
   try {
     await loadRoomMessages(props.room.id);
   } catch (cause) {
-    loadError.value = cause instanceof Error ? cause.message : 'Pesan gagal dimuat.';
+    loadError.value = mapSafeErrorMessage(cause, 'Pesan gagal dimuat.');
   } finally {
     isLoading.value = false;
   }
@@ -184,7 +185,7 @@ async function submitMessage() {
     await sendChatMessage(props.user, props.room, draft.value);
     draft.value = '';
   } catch (cause) {
-    error.value = cause instanceof Error ? cause.message : 'Pesan gagal dikirim.';
+    error.value = mapSafeErrorMessage(cause, 'Pesan gagal dikirim.');
   } finally {
     isSending.value = false;
   }
@@ -197,7 +198,7 @@ async function shareContact() {
     await sendChatMessage(props.user, props.room, '', true);
     showToast('Nomor WhatsApp dibagikan ke ruang chat.', 'success');
   } catch (cause) {
-    error.value = cause instanceof Error ? cause.message : 'Nomor gagal dibagikan.';
+    error.value = mapSafeErrorMessage(cause, 'Nomor gagal dibagikan.');
   } finally {
     isSending.value = false;
   }
@@ -208,7 +209,7 @@ async function togglePin(message: ChatMessage) {
   try {
     await pinCommunityMessage(props.room, message.id, !message.is_pinned);
   } catch (cause) {
-    error.value = cause instanceof Error ? cause.message : 'Sematan pesan gagal diperbarui.';
+    error.value = mapSafeErrorMessage(cause, 'Sematan pesan gagal diperbarui.');
   }
 }
 

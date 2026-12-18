@@ -4,7 +4,7 @@
     <div class="mx-auto flex h-16 w-full max-w-content min-w-0 items-center justify-between gap-2 rounded-full border border-line bg-white pl-3 pr-2 sm:pl-5 lg:gap-3">
       <!-- Logo -->
       <button type="button" class="flex shrink-0 items-center gap-2 overflow-visible" aria-label="TemuUsaha, ke beranda" @click="$emit('navigate-home')">
-        <img src="/Logo TemuUsaha.png" alt="TemuUsaha" class="-my-3 h-14 w-auto object-contain max-md:my-0 max-md:h-12 max-md:max-w-none max-md:shrink-0 sm:-my-4 sm:h-16 xl:h-20" />
+        <img src="/Logo TemuUsaha.png" alt="TemuUsaha" class="-my-3 h-14 w-auto object-contain max-md:-my-4 max-md:h-20 max-md:max-w-none max-md:shrink-0 sm:-my-4 sm:h-16 xl:h-20" />
         <span v-if="variant === 'admin'" class="inline-flex h-6 items-center gap-1 rounded-full bg-mint-tint px-2 text-xs font-medium uppercase tracking-[0.04em] text-brand"><UiIcon name="shield" :size="14" />Admin</span>
       </button>
 
@@ -36,13 +36,13 @@
       <div class="flex shrink-0 items-center gap-1 xl:gap-1.5">
         <template v-if="variant === 'guest'">
           <button type="button" class="hidden h-10 items-center rounded-full px-4 text-sm font-semibold text-brand hover:bg-surface-soft sm:inline-flex" @click="$emit('navigate-login')">Masuk</button>
-          <button type="button" class="inline-flex h-10 items-center rounded-full bg-brand px-4 text-sm font-semibold text-white hover:bg-brand-hover" @click="$emit('navigate-register')">Daftar Gratis</button>
-          <div class="relative hidden max-md:inline-flex" @keydown.escape="isGuestMenuOpen = false">
+          <button type="button" class="inline-flex h-10 items-center rounded-full bg-brand px-4 text-sm font-semibold text-white hover:bg-brand-hover max-md:h-9 max-md:px-3 max-md:py-1.5 max-md:text-xs max-md:whitespace-nowrap max-md:shrink-0" @click="$emit('navigate-register')">Daftar Gratis</button>
+          <div class="relative inline-flex shrink-0 md:hidden" @keydown.escape="isGuestMenuOpen = false">
             <button
               type="button"
               aria-label="Buka menu"
               :aria-expanded="isGuestMenuOpen"
-              class="inline-flex h-10 w-10 items-center justify-center rounded-full text-ink-2 hover:bg-surface-soft"
+              class="inline-flex h-10 w-10 items-center justify-center rounded-full text-emerald-950 hover:bg-surface-soft"
               @click="isGuestMenuOpen = !isGuestMenuOpen"
             >
               <UiIcon :name="isGuestMenuOpen ? 'x' : 'menu'" :size="20" />
@@ -64,10 +64,10 @@
             type="button"
             aria-label="Notifikasi dan aktivitas"
             :class="['relative inline-flex h-10 w-10 items-center justify-center rounded-full transition', currentTab === 'aktivitas' ? 'bg-mint-tint text-brand' : 'text-ink-2 hover:bg-surface-soft']"
-            @click="handleTabClick('aktivitas')"
+            @click="$emit('open-notifications')"
           >
             <UiIcon name="bell" />
-            <span class="absolute -right-0.5 -top-0.5"><UiCountBadge :count="unreadNotificationsCount" ring /></span>
+            <span class="pointer-events-none absolute -right-1.5 -top-1.5"><UiCountBadge :count="unreadNotificationsCount" ring /></span>
           </button>
           <button type="button" aria-label="Bantuan dan aturan platform" class="inline-flex h-10 w-10 items-center justify-center rounded-full text-ink-2 hover:bg-surface-soft" @click="$emit('open-help')">
             <UiIcon name="help-circle" />
@@ -201,6 +201,7 @@ const emit = defineEmits([
   'open-upload',
   'open-settings',
   'open-help',
+  'open-notifications',
   'navigate-login',
   'navigate-register',
   'navigate-catalog'

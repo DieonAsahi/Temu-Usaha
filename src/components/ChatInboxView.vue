@@ -116,6 +116,14 @@
             </article>
             <UiButton class="mt-4" block variant="secondary" @click="$emit('open-product', contextProduct)">Lihat Barang<UiIcon name="arrow-up-right" :size="14" /></UiButton>
           </template>
+          <UiButton
+            v-if="pendingSellerBuy"
+            class="mt-4"
+            block
+            @click="$emit('open-buy', pendingSellerBuy.community_id, pendingSellerBuy.id)"
+          >
+            Tinjau persetujuan Beli Bareng
+          </UiButton>
           <div :class="contextProduct ? 'mt-6 border-t border-line pt-6' : ''">
             <p class="micro-label text-ink-3">{{ partnerIsSeller ? 'Penjual' : 'Lawan bicara' }}</p>
             <div class="mt-3 flex items-center gap-3">
@@ -160,6 +168,7 @@ import { isSupabaseConfigured, supabase } from '../lib/supabase';
 import type { ChatRoom, ShowcaseProduct, UserProfile, WasteListing } from '../types';
 import { useTemuFeatures } from '../composables/useTemuFeatures';
 import { formatRupiah } from '../lib/format';
+import { mapSafeErrorMessage } from '../lib/safeError';
 import { STATUS_LABEL, buyStatus, buySummary, formatQty } from '../lib/groupBuy';
 import ChatPanel from './chat/ChatPanel.vue';
 import UiButton from './ui/UiButton.vue';
@@ -195,6 +204,7 @@ const emit = defineEmits<{
   (e: 'open-catalog'): void;
   (e: 'open-product', product: ShowcaseProduct): void;
   (e: 'open-community', communityId: string): void;
+  (e: 'open-buy', communityId: string, buyId: string): void;
   (e: 'view-store', slug: string): void;
   (e: 'report-profile', payload: { id: string; name: string }): void;
   (e: 'unread-change', count: number): void;
@@ -303,9 +313,26 @@ const selected = computed(() => entries.value.find((entry) => entry.key === sele
 const activeRoom = computed(() => selected.value?.room || null);
 
 const contextProduct = computed(() => props.products.find((item) => item.id === selected.value?.room?.product_id) || null);
+const contextListing = computed(() => props.listings.find((item) => item.id === selected.value?.room?.listing_id) || null);
 const productSaving = computed(() => contextProduct.value?.group_price ? contextProduct.value.harga - contextProduct.value.group_price : 0);
 const partnerProfile = computed(() => profileOf(selected.value?.partnerId));
-const partnerIsSeller = computed(() => Boolean(contextProduct.value && contextProduct.value.owner_id === selected.value?.partnerId));
+const partnerIsSeller = computed(() =>
+  Boolean(contextProduct.value && contextProduct.value.owner_id === selected.value?.partnerId)
+  || Boolean(contextListing.value && contextListing.value.user_id === selected.value?.partnerId)
+);
+const pendingSellerBuy = computed(() => {
+  const partnerId = selected.value?.partnerId;
+  const productId = selected.value?.room?.product_id;
+  const listingId = selected.value?.room?.listing_id;
+  if (!props.user || !partnerId || (!productId && !listingId)) return null;
+  return groupBuys.value.find((buy) =>
+    buy.status === 'open'
+    && buy.seller_id === props.user?.id
+    && buy.seller_accepted !== true
+    && (productId ? buy.product_id === productId : buy.listing_id === listingId)
+    && (buy.created_by === partnerId || buy.sharer_id === partnerId)
+  ) || null;
+});
 const communityBuy = computed(() => {
   const id = selected.value?.communityId;
   if (!id) return null;
@@ -318,9 +345,7 @@ const communitySummary = computed(() => communityBuy.value
 
 function markRoomAsRead(roomId: string) {
   if (!props.user || !roomId) return;
-  if (unreadByRoom.value[roomId]) {
-    unreadByRoom.value = { ...unreadByRoom.value, [roomId]: 0 };
-  }
+  unreadByRoom.value = { ...unreadByRoom.value, [roomId]: 0 };
   try {
     const key = `temuusaha_chat_read_${props.user.id}`;
     const raw = localStorage.getItem(key);
@@ -347,7 +372,7 @@ async function select(entry: InboxEntry) {
       communityRooms.value = { ...communityRooms.value, [entry.communityId]: room };
       if (room?.id) markRoomAsRead(room.id);
     } catch (cause) {
-      roomError.value = cause instanceof Error ? cause.message : 'Obrolan komunitas belum dapat dibuka.';
+      roomError.value = mapSafeErrorMessage(cause, 'Obrolan komunitas belum dapat dibuka.');
     }
   }
 }
@@ -361,6 +386,7 @@ function applyFocus(room?: ChatRoom | null) {
   } else {
     selectedKey.value = `d-${room.id}`;
   }
+  markRoomAsRead(room.id);
   focusKey.value = selectedKey.value;
   filter.value = 'semua';
 }
@@ -391,21 +417,35 @@ async function loadLatestMessages() {
     ...Object.values(communityRooms.value).map((r) => r.id)
   ].filter(Boolean);
   if (!roomIds.length) return;
-  const { data } = await supabase
+  const { data, error: loadError } = await supabase
     .from('chat_messages')
     .select('room_id, message, created_at, sender_id')
     .in('room_id', roomIds)
     .order('created_at', { ascending: false })
     .limit(500);
+  if (loadError) throw new Error(mapSafeErrorMessage(loadError, 'Daftar pesan belum dapat dimuat.'));
   if (!data) return;
   const map: Record<string, { message: string; created_at: string; sender_id?: string }> = {};
+  const unread: Record<string, number> = {};
+  let readMap: Record<string, string> = {};
+  try {
+    const raw = localStorage.getItem(`temuusaha_chat_read_${props.user.id}`);
+    if (raw) readMap = JSON.parse(raw);
+  } catch {
+    readMap = {};
+  }
   for (const row of data as Array<{ room_id: string; message: string; created_at: string; sender_id?: string }>) {
     const existing = map[row.room_id];
     if (!existing || Date.parse(row.created_at) > Date.parse(existing.created_at)) {
       map[row.room_id] = { message: row.message, created_at: row.created_at, sender_id: row.sender_id };
     }
+    const readTime = readMap[row.room_id] ? Date.parse(readMap[row.room_id]) : 0;
+    if (row.sender_id !== props.user.id && (!readMap[row.room_id] || Number.isNaN(readTime) || Date.parse(row.created_at) > readTime)) {
+      unread[row.room_id] = (unread[row.room_id] || 0) + 1;
+    }
   }
   latestByRoom.value = map;
+  unreadByRoom.value = unread;
 }
 
 async function refresh() {
@@ -414,10 +454,15 @@ async function refresh() {
   error.value = '';
   const results = await Promise.allSettled([loadMyDirectRooms(props.user), loadCommunities(props.user)]);
   const failed = results.find((result) => result.status === 'rejected') as PromiseRejectedResult | undefined;
-  if (failed) error.value = failed.reason instanceof Error ? failed.reason.message : 'Pesan gagal dimuat.';
-  await loadCommunityRooms();
-  await loadLatestMessages();
-  isLoading.value = false;
+  if (failed) error.value = mapSafeErrorMessage(failed.reason, 'Pesan gagal dimuat.');
+  try {
+    await loadCommunityRooms();
+    await loadLatestMessages();
+  } catch (cause) {
+    error.value = mapSafeErrorMessage(cause, 'Pesan gagal dimuat.');
+  } finally {
+    isLoading.value = false;
+  }
   applyFocus(props.focusRoom);
 }
 

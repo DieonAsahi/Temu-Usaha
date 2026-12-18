@@ -16,6 +16,9 @@ export function mapSafeErrorMessage(error: unknown, fallback = 'Permintaan belum
   if (message.includes('harga satuan')) return 'Harga satuan tidak valid.';
   if (message.includes('ongkir')) return 'Ongkir tidak boleh negatif.';
   if (message.includes('sumber pasokan tidak valid')) return 'Sumber pasokan pada ruang chat ini belum terhubung ke produk/listing aktif.';
+  if (message.includes('pemasok belum menyetujui permintaan') || message.includes('tunggu persetujuan pemasok')) {
+    return 'Menunggu persetujuan penjual / pemasok terlebih dahulu.';
+  }
   if (message.includes('pgrst202') || message.includes('could not find the function') || message.includes('schema cache') || message.includes('pgrst')) {
     return 'Layanan sedang disinkronkan. Muat ulang halaman lalu coba lagi.';
   }

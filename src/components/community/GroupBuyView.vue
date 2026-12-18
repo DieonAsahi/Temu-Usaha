@@ -185,7 +185,8 @@
           </div>
           <div v-if="user?.id === buy.seller_id && status === 'open'" class="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-line pt-4">
             <span class="text-xs font-medium text-ink-2">Persetujuan Penjual / Pemasok:</span>
-            <div class="flex gap-2">
+            <p v-if="buy.seller_accepted === true" class="text-sm font-semibold text-brand">Permintaan sudah disetujui.</p>
+            <div v-else class="flex flex-wrap gap-2">
               <UiButton variant="secondary" :loading="busy === 'reject'" @click="sellerRespond(false)">Tolak Pengajuan</UiButton>
               <UiButton :loading="busy === 'accept'" @click="sellerRespond(true)">Setujui Pengajuan</UiButton>
             </div>
@@ -283,7 +284,10 @@
               {{ myShare.saving >= 0 ? 'Hemat' : 'Lebih mahal' }} {{ formatRupiah(Math.abs(myShare.saving)) }} dari eceran ({{ formatRupiah(myShare.retail) }})
             </p>
             <template v-if="status === 'open'">
-              <UiButton v-if="myShare.commitState !== 'setuju'" class="mt-5" block :loading="busy === 'commit'" @click="commit">
+              <p v-if="buy.seller_id && !buy.seller_accepted" class="mt-3 rounded-control border border-warning/30 bg-warning-bg px-3 py-2 text-xs text-ink">
+                Menunggu persetujuan penjual / pemasok sebelum anggota dapat menekan Setuju &amp; Siap Bayar.
+              </p>
+              <UiButton v-if="myShare.commitState !== 'setuju'" class="mt-5" block :disabled="Boolean(buy.seller_id && !buy.seller_accepted)" :loading="busy === 'commit'" @click="commit">
                 <template #icon><UiIcon name="check-circle" :size="16" /></template>{{ myShare.commitState === 'konfirmasi-ulang' ? 'Konfirmasi Ulang' : 'Setuju & Siap Bayar' }}
               </UiButton>
               <p v-else class="mt-5 flex items-center gap-1.5 text-sm text-brand"><UiIcon name="check-circle" :size="16" />Kamu menyetujui pada {{ formatDateTime(myShare.item.committed_at) }}.</p>
@@ -328,6 +332,7 @@ import { computed, reactive, ref, watch } from 'vue';
 import type { ChatRoom, CommunityGroup, CommunityGroupBuy, ShowcaseProduct, UserProfile } from '../../types';
 import { useTemuFeatures } from '../../composables/useTemuFeatures';
 import { showToast } from '../../composables/useToast';
+import { mapSafeErrorMessage } from '../../lib/safeError';
 import { formatRupiah } from '../../lib/format';
 import { SPLIT_LABEL, buyStatus, buySummary, formatQty, memberShares, type MemberShare } from '../../lib/groupBuy';
 import ChatPanel from '../chat/ChatPanel.vue';
@@ -453,7 +458,7 @@ async function run(key: string, action: () => Promise<unknown>, success?: string
     await action();
     if (success) showToast(success, 'success');
   } catch (cause) {
-    error.value = cause instanceof Error ? cause.message : 'Perubahan belum dapat disimpan.';
+    error.value = mapSafeErrorMessage(cause, 'Perubahan belum dapat disimpan.');
   } finally {
     busy.value = '';
   }

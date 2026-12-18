@@ -215,7 +215,8 @@ async function runLocalVerification() {
     '20261213_02_p1_network_costing.sql',
     '20261213_03_p2_storefront_apriori.sql',
     '20261214_01_direct_chat_deal_negotiation.sql',
-    '20261218_03_community_fixes.sql'
+    '20261218_03_community_fixes.sql',
+    '20261218_06_group_buy_seller_notifications.sql'
   ]) {
     try {
       const migrationPath = path.join(rootDir, 'supabase', 'migrations', migrationName);
@@ -2274,6 +2275,13 @@ async function runLocalVerification() {
     async function agree(id,user){await asUser(user);const b=await getPlan(id),i=(await getItems(id)).find(x=>x.user_id===user);return db.query("select public.commit_group_buy_item($1,$2,$3,true)",[id,b.quote_revision,i.quoted_total]);}
     const initial=await getPlan(planId);
     must(initial.seller_id===userA&&initial.seller_accepted===false&&Number(initial.unit_price)===10000,'Pembeli dapat mengajukan barang pemasok luar; identitas dan harga dipastikan server, persetujuan awal tidak dapat dipalsukan.');
+    await asSystem();
+    const sellerNotif=(await db.query("select user_id,tipe,link_target from public.notifications where link_target=$1",[ `/patungan?communityId=${group}&buyId=${planId}` ])).rows[0];
+    must(sellerNotif?.user_id===userA&&sellerNotif?.tipe==='persetujuan_beli_bareng','Permintaan paket langsung mengirim notifikasi yang hanya ditujukan ke akun penjual.');
+    await asUser(userA);
+    must((await db.query("select id from public.notifications where link_target=$1",[sellerNotif.link_target])).rows.length===1,'Penjual dapat membaca notifikasi persetujuannya melalui RLS user_id.');
+    await asUser(userB);
+    must((await db.query("select id from public.notifications where link_target=$1",[sellerNotif.link_target])).rows.length===0,'Notifikasi permintaan penjual tidak terbaca oleh pembeli lain.');
     await db.query("select public.set_group_buy_quantity($1,1)",[planId]);
     await deny(()=>agree(planId,userB),'Komitmen ditolak sebelum pemasok menerima undangan.');
     await deny(()=>db.query("select public.respond_group_buy($1,true)",[planId]),'Pembeli tidak bisa menyetujui atas nama pemasok.');
@@ -2284,6 +2292,10 @@ async function runLocalVerification() {
     await deny(()=>db.query("select public.set_group_buy_quantity($1,1)",[planId]),'Pemasok eksternal bukan anggota tidak dapat menambah alokasi pembeli.');
     await db.query("select public.set_group_buy_offer($1,null,null,8000)",[planId]);
     await db.query("select public.respond_group_buy($1,true)",[planId]);
+    must((await getPlan(planId)).seller_accepted===true,'RPC penjual mengubah seller_accepted menjadi true.');
+    await agree(planId,userB);
+    must((await getItems(planId)).find(item=>item.user_id===userB).is_committed,'Anggota berhasil menekan Setuju & Siap Bayar setelah persetujuan penjual.');
+    await asUser(userA);
     const negotiation=(await db.query("insert into public.chat_rooms(type,community_id,group_buy_id,sharer_id,is_archived) values('order_negotiation',$1,$2,$3,false) returning id",[group,planId,userB])).rows[0].id;
     await db.query("insert into public.chat_messages(room_id,sender_id,message) values($1,$2,'Harga Rp8000 disetujui')",[negotiation,userA]);
     await asUser(uidC);

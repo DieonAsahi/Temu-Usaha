@@ -46,7 +46,9 @@ export type JenisNotifikasi =
   | 'listing_hampir_kedaluwarsa'
   | 'listing_kedaluwarsa'
   | 'stok_habis'
-  | 'pengikut_baru';
+  | 'pengikut_baru'
+  | 'undangan_komunitas'
+  | 'persetujuan_beli_bareng';
 
 // 1. PROFILES (Satu jenis akun untuk mencari & mengunggah)
 export interface UserProfile {

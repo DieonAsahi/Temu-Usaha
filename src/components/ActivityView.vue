@@ -256,6 +256,7 @@ import UiChip from './ui/UiChip.vue';
 import UiIcon from './ui/UiIcon.vue';
 import UiTabs from './ui/UiTabs.vue';
 
+const props = defineProps<{ notificationRequest?: number }>();
 const emit = defineEmits<{
   (e: 'open-confirm', deal: any): void;
   (e: 'open-buy', communityId: string, buyId: string): void;
@@ -268,6 +269,9 @@ const { currentUser, profiles: publicProfiles, myActiveDeals, myCompletedDeals, 
 const { groups, members, groupBuys, groupBuyItems, loadCommunities, leaveCommunity } = useTemuFeatures();
 
 const section = ref<'berjalan' | 'notifikasi' | 'laporan' | 'selesai'>('berjalan');
+watch(() => props.notificationRequest, (request) => {
+  if (request) section.value = 'notifikasi';
+}, { immediate: true });
 const notifFilter = ref('semua');
 const notifKind = ref('semua');
 const notifLimit = ref(8);
@@ -381,6 +385,12 @@ function openNotif(notif: AppNotification) {
   const t = String(notif.tipe || '');
   if (t === 'laporan_diputuskan') section.value = 'laporan';
   else if (t === 'keputusan_aduan') section.value = 'selesai';
+  else if (t === 'persetujuan_beli_bareng' && notif.link_target) {
+    const target = new URL(notif.link_target, window.location.origin);
+    const communityId = target.searchParams.get('communityId');
+    const buyId = target.searchParams.get('buyId');
+    if (communityId && buyId) emit('open-buy', communityId, buyId);
+  }
 }
 
 const me = computed(() => currentUser.value?.id || '');
@@ -455,7 +465,7 @@ const KIND_META: Record<Kind, { label: string; icon: string }> = {
 };
 function kindOf(notif: AppNotification): Kind {
   const t = String(notif.tipe || notif.jenis || '');
-  if (/paket|group_buy|patungan/.test(t)) return 'paket';
+  if (/paket|group_buy|patungan|persetujuan_beli_bareng/.test(t)) return 'paket';
   if (/komunitas|community|anggota|pengikut/.test(t)) return 'komunitas';
   if (/chat|pesan/.test(t)) return 'pesan';
   if (/deal|konfirmasi|selesai|listing|aduan/.test(t)) return 'transaksi';

@@ -352,14 +352,18 @@ export function useTemuFeatures() {
   async function loadRoomMessages(roomId: string) {
     activeRoomId = roomId;
     chatMessages.value = [];
-    if (realtimeChannel && supabase) void supabase.removeChannel(realtimeChannel);
+    const oldChannel = realtimeChannel;
     realtimeChannel = null;
+    if (oldChannel && supabase) {
+      await supabase.removeChannel(oldChannel);
+    }
     if (!isSupabaseConfigured || !supabase) throw new Error('Supabase belum dikonfigurasi untuk chat.');
     const { data, error } = await supabase.from('chat_messages').select('*')
       .eq('room_id', roomId).order('created_at', { ascending: true });
     if (error) throw new Error(mapSafeErrorMessage(error, 'Pesan belum dapat dimuat.'));
+    if (activeRoomId !== roomId) return;
     chatMessages.value = data || [];
-    realtimeChannel = supabase.channel(`chat-room-${roomId}`)
+    realtimeChannel = supabase.channel(`chat-room-${roomId}-${Date.now()}`)
       .on('postgres_changes', {
         event: 'INSERT', schema: 'public', table: 'chat_messages', filter: `room_id=eq.${roomId}`
       }, (payload) => {
@@ -424,9 +428,10 @@ export function useTemuFeatures() {
   }
 
   function closeRoomSubscription() {
-    if (realtimeChannel && supabase) void supabase.removeChannel(realtimeChannel);
+    const oldChannel = realtimeChannel;
     realtimeChannel = null;
     activeRoomId = '';
+    if (oldChannel && supabase) void supabase.removeChannel(oldChannel);
   }
 
   function setPendingCashbookDraft(draft: {
@@ -506,7 +511,7 @@ export function useTemuFeatures() {
   async function openPurchaseRequestChat(actor: UserProfile, request: PurchaseRequest): Promise<ChatRoom> {
     if (actor.id===request.buyer_id || !supabase) throw new Error('Permintaan sendiri tidak dapat dihubungi.');
     const {data,error}=await supabase.rpc('open_purchase_request_chat',{p_request_id:request.id});
-    if(error) throw new Error(error.code==='P0001'?error.message:mapSafeErrorMessage(error,'Percakapan gagal dibuka.'));
+    if(error) throw new Error(mapSafeErrorMessage(error,'Percakapan gagal dibuka.'));
     return data as ChatRoom;
   }
 
