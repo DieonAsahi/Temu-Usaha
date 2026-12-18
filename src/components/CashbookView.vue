@@ -38,7 +38,7 @@
     <p v-if="error" class="rounded-control bg-danger-bg px-4 py-3 text-sm text-danger" role="alert">{{ error }}</p>
 
     <!-- Banner 1-klik dari paket beli bareng -->
-    <section v-if="pendingDraft" class="-mt-6 flex min-w-0 max-w-full flex-wrap items-center justify-between gap-3 rounded-[14px] border border-[#8BCDB6] bg-[#E3F1EC] px-5 py-3.5">
+    <section v-if="pendingDraft" class="-mt-6 flex w-full max-w-full min-w-0 overflow-x-auto flex-wrap items-center justify-between gap-3 rounded-[14px] border border-[#8BCDB6] bg-[#E3F1EC] px-5 py-3.5">
       <div class="flex min-w-0 max-w-full items-center gap-3">
         <UiIcon name="info" :size="18" class="shrink-0 text-[#065F46]" />
         <p class="min-w-0 break-words text-sm text-[#0F2A24]">
@@ -57,7 +57,7 @@
     </section>
 
     <!-- Loading skeleton -->
-    <section v-if="user && isLoading" class="min-w-0 max-w-full space-y-6" aria-label="Memuat Buku Kas">
+    <section v-if="user && isLoading" class="w-full max-w-full min-w-0 overflow-x-auto space-y-6" aria-label="Memuat Buku Kas">
       <div class="grid min-w-0 max-w-full gap-6 max-md:grid-cols-1 lg:grid-cols-12">
         <div class="h-56 animate-pulse rounded-[16px] bg-white/80 lg:col-span-5" />
         <div class="h-56 animate-pulse rounded-[16px] bg-white/80 lg:col-span-7" />
@@ -66,7 +66,7 @@
 
     <!-- State kosong -->
     <template v-else-if="user && !isLoading && entries.length === 0">
-      <section class="min-w-0 max-w-full rounded-[16px] border border-[#D7E0DD] bg-white px-6 py-16 text-center">
+      <section class="w-full max-w-full min-w-0 overflow-x-auto rounded-[16px] border border-[#D7E0DD] bg-white px-6 py-16 text-center">
         <span class="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-[#F7FAF9] text-[#42A08A]">
           <UiIcon name="book-open" :size="24" />
         </span>
@@ -99,7 +99,7 @@
 
     <template v-else-if="user && !isLoading && entries.length > 0">
       <!-- Ringkasan keuangan dan HPP -->
-      <section class="grid min-w-0 max-w-full gap-6 max-md:grid-cols-1 max-md:w-full lg:grid-cols-12" aria-label="Ringkasan keuangan dan HPP">
+      <section class="grid w-full max-w-full min-w-0 overflow-x-auto gap-6 max-md:grid-cols-1 max-md:w-full lg:grid-cols-12" aria-label="Ringkasan keuangan dan HPP">
         <article class="flex flex-col rounded-card bg-brand p-8 text-white max-md:min-w-0 max-md:w-full max-md:max-w-full max-md:p-5 lg:col-span-5">
           <p class="micro-label text-mint">HPP per unit · batch terakhir</p>
           <p class="mt-3 text-[40px] font-semibold leading-[48px]">{{ batchInfo ? formatRupiah(batchInfo.hpp) : 'Rp0' }}</p>
@@ -134,7 +134,7 @@
       </section>
 
       <!-- Akuntansi bahan -->
-      <section class="min-w-0 max-w-full" aria-labelledby="akuntansi-title">
+      <section class="w-full max-w-full min-w-0 overflow-x-auto" aria-labelledby="akuntansi-title">
         <p class="micro-label text-ink-3">Akuntansi bahan</p>
         <h2 id="akuntansi-title" class="mt-1 text-[28px] font-semibold leading-9 text-ink">Belanja bahan dan pemakaian batch dipisah</h2>
         <div class="mt-6 grid min-w-0 max-w-full gap-6 max-md:grid-cols-1 max-md:w-full lg:grid-cols-12">
@@ -187,7 +187,7 @@
       </section>
 
       <!-- Simulasi harga jual (margin sejati) -->
-      <section id="simulasi" class="min-w-0 max-w-full" aria-labelledby="simulasi-title">
+      <section id="simulasi" class="w-full max-w-full min-w-0 overflow-x-auto" aria-labelledby="simulasi-title">
         <p class="micro-label text-ink-3">Simulasi</p>
         <h2 id="simulasi-title" class="mt-1 text-[28px] font-semibold leading-9 text-ink">Tentukan harga jual dari HPP</h2>
         <div class="mt-6 grid min-w-0 max-w-full gap-6 max-md:grid-cols-1 max-md:w-full lg:grid-cols-12">
@@ -265,7 +265,7 @@
       />
 
       <!-- Riwayat kas -->
-      <section class="min-w-0 max-w-full" aria-labelledby="riwayat-title">
+      <section class="w-full max-w-full min-w-0 overflow-x-auto" aria-labelledby="riwayat-title">
         <div class="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
           <div>
             <p class="micro-label text-ink-3">Riwayat</p>
