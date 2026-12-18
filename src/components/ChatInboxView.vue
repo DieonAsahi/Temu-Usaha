@@ -325,7 +325,7 @@ const emit = defineEmits<{
   (e: 'read-sync'): void;
 }>();
 
-const { directRooms, groups, members, groupBuys, groupBuyItems, loadMyDirectRooms, loadCommunities, openCommunityRoom, loadDirectDealForRoom, proposeOrCounterDirectDeal, agreeDirectDeal, sendChatMessage } = useTemuFeatures();
+const { directRooms, groups, members, groupBuys, groupBuyItems, chatMessages, loadMyDirectRooms, loadCommunities, openCommunityRoom, loadDirectDealForRoom, proposeOrCounterDirectDeal, agreeDirectDeal, sendChatMessage } = useTemuFeatures();
 const error = ref('');
 const roomError = ref('');
 const isLoading = ref(false);
@@ -446,10 +446,12 @@ const dealError = ref('');
 const activeDirectDeal = ref<Awaited<ReturnType<typeof loadDirectDealForRoom>>>(null);
 
 watch(
-  () => activeRoom.value?.id,
-  async (roomId) => {
-    activeDirectDeal.value = null;
-    if (!roomId || selected.value?.kind !== 'direct' || selected.value.room?.type === 'order_negotiation') return;
+  [() => activeRoom.value?.id, () => chatMessages.value.length],
+  async ([roomId]) => {
+    if (!roomId || selected.value?.kind !== 'direct' || selected.value.room?.type === 'order_negotiation') {
+      activeDirectDeal.value = null;
+      return;
+    }
     try {
       activeDirectDeal.value = await loadDirectDealForRoom(roomId);
     } catch {
