@@ -101,12 +101,20 @@
               @click="$emit('open-listing', contextListing)"
             >Lihat Barang</button>
           </div>
-          <button
-            v-if="pendingSellerBuy"
-            type="button"
-            class="self-start rounded-control bg-brand px-2.5 py-2 text-xs font-semibold text-white"
-            @click="$emit('open-buy', pendingSellerBuy.community_id, pendingSellerBuy.id)"
-          >Tinjau persetujuan Beli Bareng</button>
+          <div v-if="pendingSellerBuy || negotiationRoomEntry" class="flex flex-wrap gap-2">
+            <button
+              v-if="pendingSellerBuy"
+              type="button"
+              class="self-start rounded-control bg-brand px-2.5 py-2 text-xs font-semibold text-white"
+              @click="$emit('open-buy', pendingSellerBuy.community_id, pendingSellerBuy.id)"
+            >Tinjau persetujuan Beli Bareng</button>
+            <button
+              v-if="negotiationRoomEntry?.room && selected?.room?.id !== negotiationRoomEntry.room.id"
+              type="button"
+              class="self-start rounded-control border border-brand bg-white px-2.5 py-2 text-xs font-semibold text-brand"
+              @click="select(negotiationRoomEntry)"
+            >Buka Negosiasi</button>
+          </div>
         </div>
         <ChatPanel
           v-if="selected && activeRoom"
@@ -164,6 +172,15 @@
             @click="$emit('open-buy', pendingSellerBuy.community_id, pendingSellerBuy.id)"
           >
             Tinjau persetujuan Beli Bareng
+          </UiButton>
+          <UiButton
+            v-if="negotiationRoomEntry?.room && selected?.room?.id !== negotiationRoomEntry.room.id"
+            class="mt-2"
+            block
+            variant="secondary"
+            @click="select(negotiationRoomEntry)"
+          >
+            Buka Negosiasi
           </UiButton>
           <div :class="contextProduct ? 'mt-6 border-t border-line pt-6' : ''">
             <p class="micro-label text-ink-3">{{ partnerIsSeller ? 'Penjual' : 'Lawan bicara' }}</p>
@@ -312,7 +329,8 @@ const directEntries = computed<InboxEntry[]>(() => directRooms.value.map((room) 
   const product = props.products.find((item) => item.id === room.product_id);
   const listing = props.listings.find((item) => item.id === room.listing_id);
   const title = partner?.nama_toko_profesi || partner?.nama_tampilan || 'Pengguna TemuUsaha';
-  const about = product?.judul_produk || listing?.judul || 'Percakapan langsung';
+  const baseAbout = product?.judul_produk || listing?.judul || 'Percakapan langsung';
+  const about = room.type === 'order_negotiation' ? `Negosiasi Beli Bareng · ${baseAbout}` : baseAbout;
   const isSeller = Boolean(product && product.owner_id === partnerId) || Boolean(listing && listing.user_id === partnerId);
   const latest = effectiveLatestByRoom.value[room.id];
   const lastAt = latest?.created_at || (room as { updated_at?: string }).updated_at || room.created_at;
@@ -362,6 +380,15 @@ const partnerIsSeller = computed(() =>
   Boolean(contextProduct.value && contextProduct.value.owner_id === selected.value?.partnerId)
   || Boolean(contextListing.value && contextListing.value.user_id === selected.value?.partnerId)
 );
+const negotiationRoomEntry = computed(() => {
+  const productId = selected.value?.room?.product_id;
+  const listingId = selected.value?.room?.listing_id;
+  if (!props.user || (!productId && !listingId)) return null;
+  return directEntries.value.find((entry) =>
+    entry.room?.type === 'order_negotiation'
+    && (productId ? entry.room.product_id === productId : entry.room.listing_id === listingId)
+  ) || null;
+});
 const pendingSellerBuy = computed(() => {
   const productId = selected.value?.room?.product_id;
   const listingId = selected.value?.room?.listing_id;
