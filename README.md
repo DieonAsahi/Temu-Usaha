@@ -39,6 +39,7 @@ Jejaring pasokan lokal dan etalase digital untuk UMKM.
 - [Fitur Utama](#fitur-utama)
 - [Akun Demo untuk Juri](#akun-demo-untuk-juri)
 - [Arsitektur dan Tech Stack](#arsitektur-dan-tech-stack)
+- [Algoritma dan Logika Inti](#algoritma-dan-logika-inti)
 - [Keamanan dan Perlindungan Data](#keamanan-dan-perlindungan-data)
 - [Struktur Repositori](#struktur-repositori)
 - [Menjalankan Secara Lokal](#menjalankan-secara-lokal)
@@ -110,6 +111,21 @@ flowchart LR
 ```
 
 Konfigurasi Vercel mengarahkan `/toko/:slug` dan `/katalog` ke fungsi SEO, serta mengarahkan halaman aplikasi ke `index.html` sesuai aturan rewrite.
+
+## Algoritma dan Logika Inti
+
+TemuUsaha tidak menggunakan AI/LLM generatif maupun machine learning berbasis pelatihan. Rekomendasi dan perhitungan bisnis di aplikasi menggunakan aturan deterministik yang diimplementasikan pada kode frontend dan fungsi database.
+
+| Area | Implementasi |
+|---|---|
+| Rekomendasi Pasangan (Apriori) | *Association rule mining* untuk pasangan 2-itemset (L1→L2) menghitung *support*, *confidence*, dan *lift* pada basket pembelian per pengguna per hari; ambang default `minSupport = 0.05` dan `minConfidence = 0.25`. RPC global menggunakan pembelian terkonfirmasi dalam 180 hari terakhir, mensyaratkan sedikitnya 3 pembeli berbeda untuk setiap pasangan, dan hanya mengembalikan aturan dengan `lift >= 1`. (`src/lib/apriori.ts`, `supabase/migrations/20261213_03_p2_storefront_apriori.sql`) |
+| Ranking Katalog Personal | Sinyal `purchase`, `search`, `inquiry`, `intent`, dan `view` diberi bobot dan faktor *recency decay* `1 / (1 + ageDays * 0.04)`, dengan batas `0,45–1,0`. Ranking menggabungkan skor afinitas dan pasangan Apriori, pencocokan token `baseMaterial` dengan teks listing, lalu mempertimbangkan tier, jarak, dan kebaruan. (`src/lib/apriori.ts`, `src/composables/useCatalogSignals.ts`, `src/App.vue`) |
+| Pencarian Lokasi & Radius (PostGIS) | Titik `geography` digunakan bersama `ST_Distance` untuk menghitung jarak dan mengurutkan hasil, serta `ST_DWithin` untuk menerapkan filter radius. (`supabase/migrations/20261204_01_user_catalog_signals.sql`) |
+| Pembagian Ongkir Beli Bareng | Server menghitung pembagian ongkir dengan skema rata, proporsional jumlah, atau proporsional nilai belanja. Harga grosir berlaku saat total kuantitas mencapai minimum; sisa pembulatan rupiah dibagikan dengan metode *largest remainder* dan pemecah seri yang stabil. (`supabase/migrations/20261213_01_p0_group_buy_integrity.sql`) |
+| HPP & Pricing Advisor | Biaya unit pembelian = total bayar ÷ kuantitas; biaya batch = jumlah biaya bahan + biaya kemasan/operasional; HPP/unit = biaya batch ÷ unit produksi. Harga untuk margin sejati dihitung `HPP / (1 - margin)` dan dibulatkan ke atas ke Rp100. Pricing Advisor menerapkan aturan `if/else` untuk zona rugi, tipis, stabil, dan sehat. Komponen batch juga menghitung harga dari *markup* `HPP * (1 + markup%)`. (`src/lib/cashbook.ts`, `src/components/BatchCostingView.vue`) |
+| Integritas Stok & Dampak | Fungsi database mengunci baris dengan `FOR UPDATE` saat memvalidasi kuota atau stok terhadap alokasi, dan menolak jumlah yang melampaui ketersediaan. Metrik Dampak mencakup berat teralihkan dari transaksi selesai, serta penghematan bahan, perbandingan ongkir, dan pembeli berulang berdasarkan pesanan yang selesai dan terverifikasi. (`supabase/migrations/20261130_02_functional_workflows.sql`, `supabase/migrations/20261213_02_p1_network_costing.sql`) |
+
+Perhitungan ongkir, alokasi stok/kuota, dan batas transaksi divalidasi server-side/database sebagai sumber kebenaran akhir.
 
 ## Keamanan dan Perlindungan Data
 
