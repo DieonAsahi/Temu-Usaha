@@ -156,6 +156,35 @@
             </div>
           </div>
         </div>
+        <!-- Fallback khusus Penjual bila activeDirectDeal masih null -->
+        <div v-else-if="!partnerIsSeller && latestOfferFallback && selected?.room?.type !== 'order_negotiation'" class="shrink-0 border-b border-line bg-mint-tint/40 px-4 py-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="min-w-0">
+              <p class="text-xs font-semibold text-brand">Menunggu Persetujuanmu</p>
+              <p class="text-xs text-ink-2">
+                {{ latestOfferFallback.qty }} × {{ formatRupiah(latestOfferFallback.unitPrice) }} + ongkir {{ formatRupiah(latestOfferFallback.shippingCost) }} = <strong class="text-ink">{{ formatRupiah(latestOfferFallback.totalAmount) }}</strong>
+              </p>
+            </div>
+            <div class="flex flex-wrap gap-1.5">
+              <button
+                type="button"
+                :disabled="dealBusy"
+                class="rounded-control bg-brand px-2.5 py-1.5 text-xs font-semibold text-white disabled:opacity-50"
+                @click="acceptDirectOfferFromFallback"
+              >
+                Setujui Tawaran
+              </button>
+              <button
+                type="button"
+                :disabled="dealBusy"
+                class="rounded-control border border-line bg-white px-2.5 py-1.5 text-xs font-semibold text-ink disabled:opacity-50"
+                @click="directOrderOpen = true"
+              >
+                Ubah / Tawar Balik
+              </button>
+            </div>
+          </div>
+        </div>
         <ChatPanel
           v-if="selected && activeRoom"
           :key="activeRoom.id"
@@ -453,13 +482,62 @@ watch(
       return;
     }
     try {
-      activeDirectDeal.value = await loadDirectDealForRoom(roomId);
-    } catch {
+      const deal = await loadDirectDealForRoom(roomId);
+      if (!deal) {
+        console.error('[ChatInboxView] loadDirectDealForRoom returned null for room:', roomId);
+      }
+      activeDirectDeal.value = deal;
+    } catch (err) {
+      console.error('[ChatInboxView] loadDirectDealForRoom error for room:', roomId, err);
       activeDirectDeal.value = null;
     }
   },
   { immediate: true }
 );
+
+const latestOfferFallback = computed(() => {
+  const msg = [...chatMessages.value].reverse().find((m) => String(m.message || '').trim().startsWith('📦 Penawaran Beli'));
+  if (!msg) return null;
+  const text = String(msg.message || '');
+  const qtyMatch = text.match(/(\d+)\s+[^\d×]+×/);
+  const numMatches = [...text.matchAll(/Rp\s*([\d.]+)/gi)].map((m) => Number(m[1].replace(/\./g, '')) || 0);
+  const qty = qtyMatch ? Number(qtyMatch[1]) || 1 : 1;
+  const unitPrice = numMatches[0] ?? 0;
+  const shippingCost = numMatches[1] ?? 0;
+  const totalAmount = numMatches[2] ?? qty * unitPrice + shippingCost;
+  return { qty, unitPrice, shippingCost, totalAmount };
+});
+
+async function acceptDirectOfferFromFallback() {
+  if (!props.user || !activeRoom.value || !latestOfferFallback.value) return;
+  dealBusy.value = true;
+  dealError.value = '';
+  try {
+    let deal = await loadDirectDealForRoom(activeRoom.value.id);
+    if (!deal) {
+      deal = await proposeOrCounterDirectDeal({
+        roomId: activeRoom.value.id,
+        qty: latestOfferFallback.value.qty,
+        unitPrice: latestOfferFallback.value.unitPrice,
+        shippingCost: latestOfferFallback.value.shippingCost,
+        deliveryMethod: 'cod',
+      });
+    }
+    if (deal?.id) {
+      const agreed = await agreeDirectDeal(deal.id);
+      activeDirectDeal.value = agreed;
+      await sendChatMessage(
+        props.user,
+        activeRoom.value,
+        `✅ Tawaran disetujui. Total ${formatRupiah(agreed.total_amount)} siap dibayar oleh pembeli.`
+      );
+    }
+  } catch (err) {
+    dealError.value = err instanceof Error ? err.message : 'Gagal menyetujui tawaran.';
+  } finally {
+    dealBusy.value = false;
+  }
+}
 
 async function submitDirectOffer(payload: { qty: number; unitPrice: number; shippingCost: number; note: string }) {
   if (!props.user || !activeRoom.value) return;
