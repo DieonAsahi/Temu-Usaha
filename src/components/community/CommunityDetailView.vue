@@ -610,6 +610,19 @@ async function invite() {
   if (ok) { inviteOpen.value = false; inviteeId.value = ''; }
 }
 async function leave() {
+  const hasActiveCommitment = groupBuys.value.some((buy) =>
+    buy.community_id === props.community.id
+    && ['open', 'locked'].includes(buyStatus(buy))
+    && groupBuyItems.value.some((item) =>
+      item.group_buy_id === buy.id
+      && item.user_id === props.user.id
+      && (Number(item.quantity) > 0 || Boolean(item.is_committed))
+    )
+  );
+  if (hasActiveCommitment) {
+    error.value = 'Tidak dapat keluar selama masih memiliki pesanan/komitmen aktif di paket Beli Bareng.';
+    return;
+  }
   const ok = await run('leave', () => leaveCommunity(props.user, props.community.id), 'Kamu keluar dari komunitas.');
   if (ok) emit('left');
 }

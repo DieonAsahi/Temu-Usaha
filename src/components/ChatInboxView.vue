@@ -363,16 +363,14 @@ const partnerIsSeller = computed(() =>
   || Boolean(contextListing.value && contextListing.value.user_id === selected.value?.partnerId)
 );
 const pendingSellerBuy = computed(() => {
-  const partnerId = selected.value?.partnerId;
   const productId = selected.value?.room?.product_id;
   const listingId = selected.value?.room?.listing_id;
-  if (!props.user || !partnerId || (!productId && !listingId)) return null;
+  if (!props.user || (!productId && !listingId)) return null;
   return groupBuys.value.find((buy) =>
     buy.status === 'open'
     && buy.seller_id === props.user?.id
     && buy.seller_accepted !== true
     && (productId ? buy.product_id === productId : buy.listing_id === listingId)
-    && (buy.created_by === partnerId || buy.sharer_id === partnerId)
   ) || null;
 });
 const communityBuy = computed(() => {

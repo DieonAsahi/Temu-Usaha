@@ -285,7 +285,11 @@
           </div>
 
           <!-- Porsimu -->
-          <div v-if="myShare" class="rounded-card border border-line bg-white p-6">
+          <div v-if="user.id === buy.seller_id" class="rounded-card border border-line bg-white p-6">
+            <p class="micro-label text-ink-3">Porsimu</p>
+            <p class="mt-2 text-sm text-ink-2">Penjual tidak dapat membeli produk miliknya sendiri pada paket Beli Bareng.</p>
+          </div>
+          <div v-else-if="myShare" class="rounded-card border border-line bg-white p-6">
             <p class="micro-label text-ink-3">Porsimu</p>
             <p class="mt-2 text-[40px] font-semibold leading-[48px] text-ink">{{ formatRupiah(myShare.total) }}</p>
             <p class="mt-1 text-sm text-ink-2">{{ formatQty(myShare.qty) }} {{ buy.unit }} · barang {{ formatRupiah(myShare.goods) }} + ongkir {{ formatRupiah(myShare.shipping) }}</p>

@@ -17,6 +17,15 @@ export function mapSafeErrorMessage(error: unknown, fallback = 'Permintaan belum
   if (message.includes('ongkir')) return 'Ongkir tidak boleh negatif.';
   if (message.includes('isi kuantitas dan satuan pembelian bahan dengan benar')) return 'Isi kuantitas dan satuan pembelian bahan dengan benar.';
   if (message.includes('sumber pasokan tidak valid')) return 'Sumber pasokan pada ruang chat ini belum terhubung ke produk/listing aktif.';
+  if (message.includes('tunggu semua peserta mengonfirmasi penerimaan')) {
+    return 'Tunggu semua peserta mengonfirmasi penerimaan barang terlebih dahulu sebelum menandai selesai.';
+  }
+  if (message.includes('penjual tidak dapat membeli produk miliknya sendiri')) {
+    return 'Penjual tidak dapat membeli produk miliknya sendiri.';
+  }
+  if (message.includes('tidak dapat keluar selama masih memiliki pesanan')) {
+    return 'Tidak dapat keluar selama masih memiliki pesanan/komitmen aktif di paket Beli Bareng.';
+  }
   if (message.includes('pemasok belum menyetujui permintaan') || message.includes('tunggu persetujuan pemasok')) {
     return 'Menunggu persetujuan penjual / pemasok terlebih dahulu.';
   }

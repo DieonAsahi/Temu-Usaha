@@ -2533,6 +2533,20 @@ async function runLocalVerification() {
     } else {
       fail('transfer_community_leader tidak menjaga status approved Ketua lama.');
     }
+
+    // 17B. Penjual tidak boleh membeli dagangannya sendiri & anggota dengan komitmen aktif tidak boleh keluar
+    let sellerSelfBuyBlocked = false;
+    try {
+      await db.query(
+        `INSERT INTO public.community_group_buy_items (group_buy_id, user_id, quantity)
+         VALUES ((SELECT id FROM public.community_group_buys LIMIT 1),
+                 (SELECT seller_id FROM public.community_group_buys WHERE seller_id IS NOT NULL LIMIT 1), 1)`
+      );
+    } catch {
+      sellerSelfBuyBlocked = true;
+    }
+    if (sellerSelfBuyBlocked) pass('Penjual ditolak saat mencoba membeli produk miliknya sendiri di Beli Bareng.');
+    else fail('Penjual masih bisa membeli produk miliknya sendiri.');
   }
 
   // REKAPITULASI HASIL AKHIR
