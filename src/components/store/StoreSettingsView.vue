@@ -31,7 +31,7 @@
       <p class="text-sm text-[#4B5F59]">Profil Saya privat. Toko Saya publik.</p>
     </div>
 
-    <div class="mt-6 grid items-start gap-6 lg:grid-cols-12">
+    <div class="mt-6 grid items-start gap-6 max-md:grid-cols-1 max-md:min-w-0 max-md:w-full max-md:max-w-full lg:grid-cols-12">
       <form novalidate class="space-y-6 lg:col-span-7" @submit.prevent="save">
         <!-- Banner & logo -->
         <section class="rounded-card border border-line bg-white p-6">
@@ -67,8 +67,8 @@
           </UiField>
           <div>
             <label for="store-slug" class="text-sm font-medium text-ink">Slug Toko <span class="text-danger">*</span></label>
-            <div :class="['mt-1.5 flex overflow-hidden rounded-[10px] border bg-white transition-colors', errors.slug ? 'border-[#B91C1C] focus-within:ring-2 focus-within:ring-[#B91C1C]/15' : 'border-[#D7E0DD] focus-within:border-[#065F46] focus-within:ring-2 focus-within:ring-[#065F46]/15']">
-              <span class="flex items-center border-r border-[#D7E0DD] bg-[#F7FAF9] px-3 text-sm text-[#4B5F59]">{{ host }}/toko/</span>
+            <div :class="['mt-1.5 flex overflow-hidden rounded-[10px] border bg-white transition-colors max-md:flex-col max-md:items-stretch', errors.slug ? 'border-[#B91C1C] focus-within:ring-2 focus-within:ring-[#B91C1C]/15' : 'border-[#D7E0DD] focus-within:border-[#065F46] focus-within:ring-2 focus-within:ring-[#065F46]/15']">
+              <span class="flex items-center border-r border-[#D7E0DD] bg-[#F7FAF9] px-3 text-sm text-[#4B5F59] max-md:border-b max-md:border-r-0 max-md:py-2 max-md:text-xs max-md:truncate max-md:min-w-0">{{ host }}/toko/</span>
               <input id="store-slug" v-model="form.slug_toko" maxlength="60" class="min-h-[44px] min-w-0 flex-1 px-3 text-sm text-[#0F2A24] outline-none" :aria-invalid="Boolean(errors.slug)" @input="onSlugInput" />
               <span class="flex items-center pr-3">
                 <UiIcon v-if="errors.slug" name="alert-circle" :size="16" class="text-[#B91C1C]" />
@@ -91,10 +91,10 @@
         </section>
 
         <!-- Tema warna -->
-        <section class="rounded-card border border-line bg-white p-6">
+        <section class="rounded-card border border-line bg-white p-6 max-md:min-w-0 max-md:w-full max-md:max-w-full max-md:p-4">
           <p class="micro-label text-ink-3">Tema warna toko</p>
           <p class="mt-1 text-sm text-ink-2">Pilih warna untuk tombol, harga, dan chip di halaman tokomu.</p>
-          <div class="mt-4 flex flex-wrap gap-4" role="radiogroup" aria-label="Warna tema">
+          <div class="mt-4 flex flex-wrap gap-4 max-md:grid max-md:grid-cols-3 max-md:gap-3" role="radiogroup" aria-label="Warna tema">
             <button v-for="preset in STORE_THEME_PRESETS" :key="preset.hex" type="button" role="radio" :aria-checked="theme === preset.hex" class="flex flex-col items-center gap-1.5 text-xs text-ink-2" @click="setTheme(preset.hex)">
               <span :class="['flex h-10 w-10 items-center justify-center rounded-full ring-offset-2 transition', theme === preset.hex ? 'ring-2 ring-teal' : '']" :style="{ backgroundColor: preset.hex }">
                 <UiIcon v-if="theme === preset.hex" name="check" :size="16" class="text-white" />
@@ -236,9 +236,9 @@
       </form>
 
       <!-- Pratinjau langsung -->
-      <aside class="rounded-[16px] border border-[#D7E0DD] bg-white p-5 lg:sticky lg:top-[96px] lg:col-span-5">
-        <div class="flex items-center justify-between"><p class="micro-label text-ink-3">Pratinjau langsung</p><p class="flex items-center gap-1.5 text-sm text-ink-2"><UiIcon name="refresh" :size="14" />Mengikuti perubahanmu</p></div>
-        <div class="mt-4 overflow-hidden rounded-card border border-line" :style="themeVars">
+      <aside class="rounded-[16px] border border-[#D7E0DD] bg-white p-5 max-md:min-w-0 max-md:w-full max-md:max-w-full max-md:p-4 lg:sticky lg:top-[96px] lg:col-span-5">
+        <div class="flex items-center justify-between max-md:flex-wrap max-md:gap-2 max-md:min-w-0"><p class="micro-label text-ink-3">Pratinjau langsung</p><p class="flex items-center gap-1.5 text-sm text-ink-2"><UiIcon name="refresh" :size="14" />Mengikuti perubahanmu</p></div>
+        <div class="mt-4 overflow-hidden rounded-card border border-line max-md:w-full max-md:max-w-full max-md:min-w-0" :style="themeVars">
           <div class="flex items-center gap-2 border-b border-line bg-surface-soft px-3 py-2">
             <span class="flex gap-1"><i class="h-2 w-2 rounded-full bg-line" /><i class="h-2 w-2 rounded-full bg-line" /><i class="h-2 w-2 rounded-full bg-line" /></span>
             <span class="flex-1 truncate rounded-full border border-line bg-white px-3 py-0.5 text-xs text-ink-2">{{ host }}/toko/{{ form.slug_toko || 'nama-toko' }}</span>

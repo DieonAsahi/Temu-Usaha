@@ -164,7 +164,7 @@
               </div>
               <UiButton size="sm" variant="secondary" @click="openCreate({ entry_type: 'pengeluaran', cost_scope: 'pemakaian_batch', title: '', amount: 0, entry_date: today })">Hitung Batch</UiButton>
             </div>
-            <dl class="mt-6 grid gap-4 sm:grid-cols-3">
+            <dl class="mt-6 grid gap-4 max-md:grid-cols-1 max-md:min-w-0 sm:grid-cols-3">
               <div class="rounded-control bg-surface-soft p-4">
                 <dt class="micro-label text-ink-3">Bahan terpakai</dt>
                 <dd class="mt-2 text-[28px] font-semibold leading-9 text-ink">{{ formatRupiah(batchInfo?.cost ?? 0) }}</dd>
@@ -201,7 +201,7 @@
               />
             </div>
             <UiField class="mt-6" label="Margin bebas" for-id="margin-free" :error="customMarginError" :helper="customMarginError ? undefined : 'Aktif saat memilih Bebas. Isi 0 sampai 99.'">
-              <div class="flex">
+              <div class="flex min-w-0">
                 <input
                   id="margin-free"
                   v-model.number="customMargin"

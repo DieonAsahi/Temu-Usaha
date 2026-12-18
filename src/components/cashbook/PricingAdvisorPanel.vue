@@ -46,7 +46,7 @@
     </div>
 
     <ul v-else class="mt-6 grid gap-4 max-md:grid-cols-1 max-md:min-w-0 max-md:w-full max-md:max-w-full lg:grid-cols-2">
-      <li v-for="row in rows" :key="row.key" class="flex flex-col rounded-card border border-line bg-white p-6">
+      <li v-for="row in rows" :key="row.key" class="flex flex-col rounded-card border border-line bg-white p-6 max-md:min-w-0 max-md:w-full max-md:max-w-full max-md:p-4">
         <div class="flex items-start justify-between gap-3">
           <div class="min-w-0">
             <h3 class="truncate text-xl font-semibold leading-7 text-ink">{{ row.name }}</h3>
@@ -56,7 +56,7 @@
             {{ ZONE_META[row.advice.zone].label }}
           </span>
         </div>
-        <dl class="mt-4 grid grid-cols-2 gap-3">
+        <dl class="mt-4 grid grid-cols-2 gap-3 max-md:min-w-0">
           <div class="rounded-control bg-surface-soft p-3">
             <dt class="micro-label text-ink-3">Margin</dt>
             <dd :class="['mt-1 text-xl font-semibold', row.advice.margin <= 0 ? 'text-danger' : 'text-ink']">{{ row.advice.margin.toFixed(1).replace('.', ',') }}%</dd>
