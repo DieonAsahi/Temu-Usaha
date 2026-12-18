@@ -102,9 +102,9 @@
             </button>
           </div>
           <div class="mt-6 grid gap-4 border-t border-line pt-6 sm:grid-cols-2">
-            <div class="relative">
+            <div class="relative max-md:w-full max-md:max-w-full max-md:min-w-0">
               <label for="store-hex" class="text-sm font-medium text-[#0F2A24]">Warna Bebas</label>
-              <div :class="['mt-1.5 flex items-center overflow-hidden rounded-[10px] border bg-white transition-colors', errors.color ? 'border-[#B91C1C]' : 'border-[#D7E0DD] focus-within:border-[#065F46]']">
+              <div :class="['mt-1.5 flex items-center overflow-hidden rounded-[10px] border bg-white transition-colors max-md:w-full max-md:max-w-full max-md:min-w-0', errors.color ? 'border-[#B91C1C]' : 'border-[#D7E0DD] focus-within:border-[#065F46]']">
                 <button
                   type="button"
                   aria-label="Buka pemilih warna"
@@ -112,7 +112,7 @@
                   :style="{ backgroundColor: theme }"
                   @click="colorPickerOpen = !colorPickerOpen"
                 />
-                <input id="store-hex" v-model="hexDraft" maxlength="7" class="min-h-[44px] min-w-0 flex-1 px-3 text-sm uppercase text-[#0F2A24] outline-none" @blur="commitHex" @keydown.enter.prevent="commitHex" />
+                <input id="store-hex" v-model="hexDraft" maxlength="7" class="min-h-[44px] min-w-0 flex-1 px-3 text-sm uppercase text-[#0F2A24] outline-none max-md:min-w-0 max-md:flex-1 max-md:w-full" @blur="commitHex" @keydown.enter.prevent="commitHex" />
                 <button type="button" aria-label="Ubah warna" class="mr-3 text-[#7A8C86] hover:text-[#0F2A24]" @click="colorPickerOpen = !colorPickerOpen">
                   <UiIcon name="pencil" :size="14" />
                 </button>
@@ -144,15 +144,15 @@
               </div>
               <p :class="['mt-1.5 text-[12px]', errors.color ? 'text-[#B91C1C]' : 'text-[#4B5F59]']">{{ errors.color || 'Format #RRGGBB. Warna asli TemuUsaha: #065F46.' }}</p>
             </div>
-            <div class="flex items-center justify-between gap-3 self-start rounded-[14px] border border-[#D7E0DD] bg-[#F7FAF9] p-4">
-              <div>
+            <div class="flex items-center justify-between gap-3 self-start rounded-[14px] border border-[#D7E0DD] bg-[#F7FAF9] p-4 max-md:flex-col max-md:items-start max-md:gap-3 max-md:w-full max-md:min-w-0">
+              <div class="max-md:min-w-0 max-md:w-full">
                 <p class="text-[11px] font-medium uppercase tracking-[0.05em] text-[#7A8C86]">TEKS TOMBOL</p>
                 <p class="mt-1 text-sm text-[#4B5F59]">
                   <template v-if="onAccent === '#FFFFFF'">Putih otomatis, kontras {{ contrastRatioText }}</template>
                   <template v-else>Gelap otomatis agar tetap terbaca</template>
                 </p>
               </div>
-              <span class="rounded-full px-4 py-1.5 text-sm font-semibold" :style="{ backgroundColor: theme, color: onAccent }">Contoh</span>
+              <span class="rounded-full px-4 py-1.5 text-sm font-semibold max-md:shrink-0" :style="{ backgroundColor: theme, color: onAccent }">Contoh</span>
             </div>
           </div>
         </section>
@@ -191,9 +191,9 @@
 
         <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <p class="text-sm text-ink-2">Perubahan produk di bawah tersimpan langsung.</p>
-          <div class="flex gap-3">
-            <UiButton variant="ghost" :disabled="!dirty" @click="reset">Batalkan perubahan</UiButton>
-            <UiButton type="submit" :loading="saving" :disabled="Boolean(errors.slug) || slugState === 'checking'"><template #icon><UiIcon name="check" :size="16" /></template>Simpan Perubahan</UiButton>
+          <div class="flex gap-3 max-md:flex-col-reverse max-md:w-full max-md:gap-2">
+            <UiButton variant="ghost" class="max-md:w-full max-md:justify-center" :disabled="!dirty" @click="reset">Batalkan perubahan</UiButton>
+            <UiButton type="submit" class="max-md:w-full max-md:justify-center" :loading="saving" :disabled="Boolean(errors.slug) || slugState === 'checking'"><template #icon><UiIcon name="check" :size="16" /></template>Simpan Perubahan</UiButton>
           </div>
         </div>
 

@@ -3,7 +3,7 @@
     Buku Kas & HPP sesuai Figma (8:8952 data, 8:9577 kosong, Modal Catat Transaksi)
     dengan logika Blueprint v2.4: catat 1-klik harga efektif, HPP multi-bahan, simulasi margin sejati, Pricing Advisor 4 zona.
   -->
-  <div class="min-w-0 space-y-12 pb-16 pt-4 max-md:w-full max-md:max-w-full lg:pt-12">
+  <div class="min-w-0 space-y-12 pb-16 pt-4 max-md:w-full max-md:max-w-full max-md:overflow-x-hidden lg:pt-12">
     <!-- Header 8/4 -->
     <header class="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
       <div>

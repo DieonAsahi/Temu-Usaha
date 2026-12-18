@@ -38,7 +38,7 @@ const items = [
   { key: 'pesan', label: 'Pesan', icon: 'message-square' },
   { key: 'patungan', label: 'Komunitas', icon: 'users' },
   { key: 'kalkulator-kamus', label: 'Kas', icon: 'book-open' },
-  { key: 'akun', label: 'Akun', icon: 'user' }
+  { key: 'dampak', label: 'Dampak', icon: 'bar-chart' }
 ];
 
 const { adminTab, adminPendingCount } = useAdminNav();

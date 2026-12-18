@@ -11,7 +11,7 @@
     </div>
 
     <!-- Form penjualan harian -->
-    <form v-if="showForm" novalidate class="mt-6 rounded-card border border-line bg-white p-6" @submit.prevent="submitSale">
+    <form v-if="showForm" novalidate class="mt-6 rounded-card border border-line bg-white p-6 max-md:min-w-0 max-md:w-full max-md:max-w-full max-md:p-4" @submit.prevent="submitSale">
       <div class="grid gap-4 max-md:grid-cols-1 max-md:min-w-0 max-md:w-full max-md:max-w-full md:grid-cols-2 lg:grid-cols-5">
         <UiField label="Produk" for-id="sale-product" required :error="saleErrors.product" class="lg:col-span-2">
           <select id="sale-product" v-model="sale.productId" :class="[inputClass, 'read-only:bg-white']" @change="onProductChange">
