@@ -62,7 +62,7 @@
       </template>
     </div>
 
-    <form v-if="!readOnly" class="flex shrink-0 items-center gap-3 border-t border-line bg-white px-6 py-4" @submit.prevent="submitMessage">
+    <form v-if="!readOnly" class="flex shrink-0 items-center gap-3 border-t border-line bg-white px-6 py-4 max-md:px-3" @submit.prevent="submitMessage">
       <button
         v-if="canShareNumber"
         type="button"

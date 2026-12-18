@@ -71,9 +71,9 @@
           <h3 class="mt-5 text-xl font-semibold leading-7 text-ink">Belanja Bareng</h3>
           <p class="mt-2 text-sm text-ink-2">Gabung komunitas, isi porsimu, dan bagi ongkir secara adil. Harga grosir jadi terjangkau untuk usaha kecil.</p>
           <div class="mt-6 rounded-control bg-surface-soft p-4">
-            <div class="flex items-center justify-between text-sm">
-              <span class="text-ink">Paket tepung terigu · 8 dari 10 kg</span>
-              <span class="rounded-full bg-mint-tint px-2.5 py-0.5 text-xs font-medium text-brand">Sisa 2 kg</span>
+            <div class="flex items-center justify-between gap-2 text-sm">
+              <span class="min-w-0 text-ink">Paket tepung terigu · 8 dari 10 kg</span>
+              <span class="rounded-full bg-mint-tint px-2.5 py-0.5 text-xs font-medium text-brand max-md:shrink-0 max-md:whitespace-nowrap">Sisa 2 kg</span>
             </div>
             <div class="mt-3 h-2 overflow-hidden rounded-full bg-white"><div class="h-full w-4/5 rounded-full bg-mint" /></div>
           </div>
@@ -188,7 +188,7 @@
       <div class="relative z-10 flex items-end justify-center self-end pb-0 lg:col-span-6 lg:justify-end">
         <!-- Bentuk oval/lengkungan lembut putih-kebiruan di belakang karakter -->
         <div class="pointer-events-none absolute bottom-0 left-1/2 h-[210px] w-[300px] -translate-x-1/2 rounded-t-[150px] bg-[#E3F1EC]/90 lg:left-auto lg:right-4 lg:translate-x-0 lg:h-[235px] lg:w-[340px]" aria-hidden="true"></div>
-        <img src="/Kolaborasi_Ceria_di_Pasar_UMKM.png" alt="Kolaborasi UMKM TemuUsaha" class="landing-float relative z-10 block max-h-[260px] w-auto align-bottom object-contain" />
+        <img src="/Kolaborasi_Ceria_di_Pasar_UMKM.png" alt="Kolaborasi UMKM TemuUsaha" class="landing-float relative z-10 block max-h-[260px] w-auto align-bottom object-contain max-md:h-auto max-md:max-h-none max-md:w-full max-md:max-w-full" />
       </div>
     </section>
 

@@ -16,7 +16,7 @@
     <div class="flex flex-1 flex-col items-center justify-center px-5 pb-16">
       <section class="w-full max-w-[520px] rounded-modal border border-line bg-white p-6 sm:p-10">
         <!-- Stepper -->
-        <ol class="flex items-center gap-2" aria-label="Langkah pendaftaran">
+        <ol class="flex items-center gap-2 max-md:flex-col max-md:items-stretch" aria-label="Langkah pendaftaran">
           <li
             :class="[
               'inline-flex h-10 shrink-0 items-center gap-2 rounded-full pl-1.5 pr-4 text-sm',
