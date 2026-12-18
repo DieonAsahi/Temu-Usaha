@@ -58,7 +58,7 @@
 
     <!-- Loading skeleton -->
     <section v-if="user && isLoading" class="space-y-6" aria-label="Memuat Buku Kas">
-      <div class="grid gap-6 lg:grid-cols-12">
+      <div class="grid gap-6 max-md:grid-cols-1 lg:grid-cols-12">
         <div class="h-56 animate-pulse rounded-[16px] bg-white/80 lg:col-span-5" />
         <div class="h-56 animate-pulse rounded-[16px] bg-white/80 lg:col-span-7" />
       </div>
@@ -99,7 +99,7 @@
 
     <template v-else-if="user && !isLoading && entries.length > 0">
       <!-- Ringkasan keuangan dan HPP -->
-      <section class="grid gap-6 max-md:min-w-0 max-md:w-full max-md:max-w-full lg:grid-cols-12" aria-label="Ringkasan keuangan dan HPP">
+      <section class="grid gap-6 max-md:grid-cols-1 max-md:min-w-0 max-md:w-full max-md:max-w-full lg:grid-cols-12" aria-label="Ringkasan keuangan dan HPP">
         <article class="flex flex-col rounded-card bg-brand p-8 text-white max-md:min-w-0 max-md:w-full max-md:max-w-full max-md:p-5 lg:col-span-5">
           <p class="micro-label text-mint">HPP per unit · batch terakhir</p>
           <p class="mt-3 text-[40px] font-semibold leading-[48px]">{{ batchInfo ? formatRupiah(batchInfo.hpp) : 'Rp0' }}</p>
@@ -112,7 +112,7 @@
             <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.5" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M5 12h14m-6-6 6 6-6 6" /></svg>
           </button>
         </article>
-        <div class="grid gap-6 max-md:min-w-0 max-md:w-full max-md:max-w-full lg:col-span-7">
+        <div class="grid gap-6 max-md:grid-cols-1 max-md:min-w-0 max-md:w-full max-md:max-w-full lg:col-span-7">
           <article class="rounded-card border border-line bg-white p-8 max-md:min-w-0 max-md:w-full max-md:max-w-full max-md:p-5">
             <p class="micro-label text-ink-3">Laba bersih</p>
             <p :class="['mt-3 text-[40px] font-semibold leading-[48px]', totals.net < 0 ? 'text-danger' : 'text-ink']">{{ formatRupiah(totals.net) }}</p>
@@ -137,7 +137,7 @@
       <section aria-labelledby="akuntansi-title">
         <p class="micro-label text-ink-3">Akuntansi bahan</p>
         <h2 id="akuntansi-title" class="mt-1 text-[28px] font-semibold leading-9 text-ink">Belanja bahan dan pemakaian batch dipisah</h2>
-        <div class="mt-6 grid gap-6 max-md:min-w-0 max-md:w-full max-md:max-w-full lg:grid-cols-12">
+        <div class="mt-6 grid gap-6 max-md:grid-cols-1 max-md:min-w-0 max-md:w-full max-md:max-w-full lg:grid-cols-12">
           <article class="flex flex-col rounded-card border border-line bg-white p-8 max-md:min-w-0 max-md:w-full max-md:max-w-full max-md:p-5 lg:col-span-5">
             <p class="micro-label text-ink-3">Belanja bahan / persediaan</p>
             <p class="mt-3 text-[40px] font-semibold leading-[48px] text-ink">{{ formatRupiah(totals.materialPurchases) }}</p>
@@ -190,7 +190,7 @@
       <section id="simulasi" aria-labelledby="simulasi-title">
         <p class="micro-label text-ink-3">Simulasi</p>
         <h2 id="simulasi-title" class="mt-1 text-[28px] font-semibold leading-9 text-ink">Tentukan harga jual dari HPP</h2>
-        <div class="mt-6 grid gap-6 max-md:min-w-0 max-md:w-full max-md:max-w-full lg:grid-cols-12">
+        <div class="mt-6 grid gap-6 max-md:grid-cols-1 max-md:min-w-0 max-md:w-full max-md:max-w-full lg:grid-cols-12">
           <article class="rounded-card border border-line bg-white p-8 max-md:min-w-0 max-md:w-full max-md:max-w-full max-md:p-5 lg:col-span-4">
             <p class="micro-label text-ink-3">Target untung</p>
             <div class="mt-3">

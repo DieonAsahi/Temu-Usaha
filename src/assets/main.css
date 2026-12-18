@@ -13,6 +13,13 @@
     background-color: #EEF2F1;
   }
 
+  @media (max-width: 767px) {
+    html, body, #app {
+      max-width: 100%;
+      overflow-x: clip;
+    }
+  }
+
   body {
     touch-action: manipulation;
     font-size: 14px;
@@ -25,6 +32,13 @@
   @media (min-width: 1024px) {
     html, body, #app {
     background-color: #EEF2F1;
+  }
+
+  @media (max-width: 767px) {
+    html, body, #app {
+      max-width: 100%;
+      overflow-x: clip;
+    }
   }
 
   body {

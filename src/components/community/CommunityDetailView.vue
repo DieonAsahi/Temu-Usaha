@@ -15,8 +15,8 @@
       </div>
     </header>
 
-    <div class="mt-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-      <UiTabs v-if="isMember" v-model="tab" :tabs="tabs" />
+    <div class="mt-6 flex flex-col gap-4 max-md:min-w-0 max-md:w-full max-md:max-w-full sm:flex-row sm:items-center sm:justify-between">
+      <UiTabs v-if="isMember" v-model="tab" :tabs="tabs" class="max-md:w-full max-md:max-w-full max-md:overflow-x-auto max-md:flex-nowrap max-md:gap-1 max-md:[&_button]:shrink-0 max-md:[&_button]:whitespace-nowrap max-md:[&_button]:px-3 max-md:[&_button]:text-xs" />
       <p v-else class="text-sm text-ink-2">{{ community.description || 'Komunitas belanja bareng UMKM.' }}</p>
       <div class="flex shrink-0 gap-3">
         <template v-if="!isMember">
@@ -40,11 +40,11 @@
     </div>
 
     <!-- Tab Obrolan -->
-    <div v-else-if="tab === 'obrolan'" class="mt-6 grid items-start gap-6 lg:grid-cols-12">
-      <div class="overflow-hidden rounded-card border border-line lg:col-span-8">
+    <div v-else-if="tab === 'obrolan'" class="mt-6 grid items-start gap-6 max-md:min-w-0 max-md:w-full max-md:max-w-full lg:grid-cols-12">
+      <div class="overflow-hidden rounded-card border border-line max-md:min-w-0 max-md:w-full max-md:max-w-full lg:col-span-8">
         <ChatPanel
           v-if="communityRoom"
-          class="h-[560px]"
+          class="h-[560px] max-md:h-[calc(100dvh-15rem)] max-md:min-h-[360px] max-md:w-full max-md:max-w-full"
           :room="communityRoom"
           :user="user"
           :profiles="profiles"

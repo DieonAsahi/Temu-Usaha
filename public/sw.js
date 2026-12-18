@@ -1,5 +1,5 @@
 // Service Worker - TemuUsaha PWA
-const CACHE_NAME = 'temuusaha-cache-v8';
+const CACHE_NAME = 'temuusaha-cache-v9';
 const STATIC_ASSETS = [
   '/',
   '/index.html',

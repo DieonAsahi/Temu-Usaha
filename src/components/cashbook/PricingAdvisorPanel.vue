@@ -12,7 +12,7 @@
 
     <!-- Form penjualan harian -->
     <form v-if="showForm" novalidate class="mt-6 rounded-card border border-line bg-white p-6" @submit.prevent="submitSale">
-      <div class="grid gap-4 md:grid-cols-2 lg:grid-cols-5">
+      <div class="grid gap-4 max-md:grid-cols-1 max-md:min-w-0 max-md:w-full max-md:max-w-full md:grid-cols-2 lg:grid-cols-5">
         <UiField label="Produk" for-id="sale-product" required :error="saleErrors.product" class="lg:col-span-2">
           <select id="sale-product" v-model="sale.productId" :class="[inputClass, 'read-only:bg-white']" @change="onProductChange">
             <option value="">Produk lain (ketik nama)</option>
@@ -45,7 +45,7 @@
       <p class="mx-auto mt-1 max-w-[420px] text-sm text-ink-2">Catat penjualan harian supaya sistem bisa menilai margin tiap produk dan memberi usulan harga.</p>
     </div>
 
-    <ul v-else class="mt-6 grid gap-4 lg:grid-cols-2">
+    <ul v-else class="mt-6 grid gap-4 max-md:grid-cols-1 max-md:min-w-0 max-md:w-full max-md:max-w-full lg:grid-cols-2">
       <li v-for="row in rows" :key="row.key" class="flex flex-col rounded-card border border-line bg-white p-6">
         <div class="flex items-start justify-between gap-3">
           <div class="min-w-0">
