@@ -160,7 +160,7 @@ TemuUsaha/
 │   └── types/
 ├── supabase/
 │   ├── legacy_migrations/
-│   ├── migrations/              # 32 file migrasi
+│   ├── migrations/              # 33 file migrasi aktif
 │   ├── tests/
 │   ├── seed.sql
 │   └── seed_demo.sql
@@ -178,10 +178,10 @@ Folder `src/` berisi 94 file dan `api/` berisi lima fungsi serverless. Migrasi a
 - Node.js dan npm.
 - Proyek Supabase yang telah dikonfigurasi untuk menjalankan fitur yang membutuhkan backend.
 
-### Instalasi dan konfigurasi
+### Instalasi dan Konfigurasi
 
 ```bash
-git clone [https://github.com/DieonAsahi/Temu-Usaha.git](https://github.com/DieonAsahi/Temu-Usaha.git)
+git clone https://github.com/DieonAsahi/Temu-Usaha.git
 cd Temu-Usaha
 npm install
 ```
@@ -217,7 +217,7 @@ Pemeriksaan dijalankan pada sesi penyusunan README ini:
 |---|---|
 | `npx vue-tsc --noEmit` | Berhasil, tanpa diagnostik |
 | `npm run build` | Berhasil |
-| `npm run test:local` | Berhasil — 224 PASS, 0 FAIL |
+| `npm run test:local` | Berhasil — 225 PASS, 0 FAIL |
 
 Verifikasi lokal dan build tidak menggantikan pengujian integrasi pada proyek Supabase/Vercel yang akan digunakan untuk rilis.
 
