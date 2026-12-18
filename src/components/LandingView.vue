@@ -196,9 +196,12 @@
     <footer class="mt-24 border-t border-[#D7E0DD] pt-10">
       <div class="grid gap-10 md:grid-cols-12">
         <div class="md:col-span-6">
-          <p class="text-xl font-bold tracking-tight">
-            <span class="text-[#111827]">Temu</span><span class="text-[#065F46]">Usaha</span>
-          </p>
+          <div class="flex items-center gap-2.5">
+            <img src="/Logo TemuUsaha.png" alt="Logo TemuUsaha" class="h-10 w-auto shrink-0 object-contain" />
+            <p class="text-xl font-bold tracking-tight">
+              <span class="text-[#111827]">Temu</span><span class="text-[#065F46]">Usaha</span>
+            </p>
+          </div>
           <p class="mt-3 max-w-[320px] text-sm text-[#4B5563]">Belanja Bersama. Tumbuh Bersama.</p>
         </div>
         <nav v-for="column in footerColumns" :key="column.title" class="md:col-span-2" :aria-label="column.title">

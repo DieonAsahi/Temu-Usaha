@@ -520,13 +520,18 @@ function initialsOf(name: string) {
   const parts = name.trim().split(/\s+/);
   return ((parts[0]?.[0] || '') + (parts[1]?.[0] || '')).toUpperCase();
 }
-function relative(value: string) {
-  const diff = Date.now() - new Date(value).getTime();
+function relative(value?: string | null) {
+  if (!value) return '—';
+  const ts = new Date(value).getTime();
+  if (!Number.isFinite(ts)) return '—';
+  const diff = Math.max(0, Date.now() - ts);
+  const minutes = Math.floor(diff / 60000);
+  if (minutes < 1) return 'baru saja';
+  if (minutes < 60) return `${minutes} menit lalu`;
   const hours = Math.floor(diff / 3600000);
-  if (hours < 1) return 'baru saja';
   if (hours < 24) return `${hours} jam lalu`;
   if (hours < 48) return 'Kemarin';
-  return new Date(value).toLocaleDateString('id-ID', { day: 'numeric', month: 'short' });
+  return new Date(ts).toLocaleDateString('id-ID', { day: 'numeric', month: 'short' });
 }
 function itemsOf(buy: CommunityGroupBuy) {
   return groupBuyItems.value.filter((item) => item.group_buy_id === buy.id);

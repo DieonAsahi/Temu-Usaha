@@ -754,10 +754,14 @@ async function refreshNavBadges() {
 
     const { data: rooms } = await supabase
       .from('chat_rooms')
-      .select('id, community_id')
+      .select('id, community_id, group_buy_id, type')
       .or(`participant_one_id.eq.${user.id},participant_two_id.eq.${user.id}`);
 
-    const roomIds = (rooms || []).map((r: { id: string }) => r.id);
+    const visibleRooms = (rooms || []).filter(
+      (r: { group_buy_id?: string | null; type?: string | null }) =>
+        !r.group_buy_id && r.type !== 'order_negotiation'
+    );
+    const roomIds = visibleRooms.map((r: { id: string }) => r.id);
     let unreadTotal = 0;
     let communityUnread = 0;
 

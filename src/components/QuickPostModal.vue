@@ -279,6 +279,7 @@
 import { computed, reactive, ref } from 'vue';
 import type { KategoriKreatif, ShowcaseProduct } from '../types';
 import { useWasteApp } from '../composables/useWasteApp';
+import { mapSafeErrorMessage } from '../lib/safeError';
 import { useModalDismiss } from '../composables/useModalDismiss';
 import { showToast } from '../composables/useToast';
 import { isSupabaseConfigured, supabase } from '../lib/supabase';
@@ -460,18 +461,21 @@ async function submit() {
       const bMin = reqForm.budget_min !== null && String(reqForm.budget_min) !== '' ? Number(reqForm.budget_min) : null;
       const bMax = reqForm.budget_max !== null && String(reqForm.budget_max) !== '' ? Number(reqForm.budget_max) : null;
       if (isSupabaseConfigured && supabase) {
+        const areaText = (currentUser.value.area_kota || '').trim();
         const { error } = await supabase.from('purchase_requests').insert({
-          user_id: currentUser.value.id,
+          buyer_id: currentUser.value.id,
           title: reqForm.kebutuhan.trim(),
           category: reqForm.kategori,
-          quantity: Number(reqForm.jumlah),
+          qty: Number(reqForm.jumlah),
           unit: reqForm.satuan,
+          area: areaText.length >= 2 ? areaText : 'Sekitar Saya',
           budget_min: bMin,
           budget_max: bMax,
           status: 'open'
         });
         if (error) {
-          submitError.value = error.message || 'Gagal menyimpan permintaan beli.';
+          console.error('[QuickPostModal] purchase_requests insert error:', error);
+          submitError.value = mapSafeErrorMessage(error, 'Gagal menyimpan permintaan beli. Silakan coba lagi.');
           showToast(submitError.value, 'error');
           return;
         }

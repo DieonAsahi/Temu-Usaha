@@ -16,7 +16,15 @@ export function mapSafeErrorMessage(error: unknown, fallback = 'Permintaan belum
   if (message.includes('harga satuan')) return 'Harga satuan tidak valid.';
   if (message.includes('ongkir')) return 'Ongkir tidak boleh negatif.';
   if (message.includes('sumber pasokan tidak valid')) return 'Sumber pasokan pada ruang chat ini belum terhubung ke produk/listing aktif.';
-  if (message.includes('pgrst202') || message.includes('could not find the function') || message.includes('schema cache')) return 'Layanan kesepakatan sedang disinkronkan. Muat ulang halaman lalu coba lagi.';
+  if (message.includes('pgrst202') || message.includes('could not find the function') || message.includes('schema cache') || message.includes('pgrst')) {
+    return 'Layanan sedang disinkronkan. Muat ulang halaman lalu coba lagi.';
+  }
+  if (message.includes('23505') || message.includes('duplicate key') || message.includes('unique constraint')) {
+    return 'Data yang dimasukkan sudah digunakan. Silakan gunakan nilai lain.';
+  }
+  if (message.includes('42501') || message.includes('row-level security')) {
+    return 'Akses Anda tidak diizinkan untuk tindakan ini.';
+  }
   if (message.includes('bukan peserta ruang chat')) return 'Anda bukan peserta ruang chat ini.';
   return fallback;
 }

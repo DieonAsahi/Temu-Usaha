@@ -107,16 +107,19 @@
           <div class="rounded-card border border-line bg-white p-6">
             <p class="micro-label text-ink-3">Bagikan toko</p>
             <div class="mt-4 flex items-center gap-4">
-              <div class="shrink-0 rounded-control border border-line bg-white p-2">
-                <svg v-if="qrMatrix.length" :viewBox="`0 0 ${qrSize} ${qrSize}`" role="img" :aria-label="`Kode QR ${storeName}`" class="h-[78px] w-[78px]">
-                  <rect :width="qrSize" :height="qrSize" fill="white" />
-                  <rect v-for="cell in qrCells" :key="`${cell.x}-${cell.y}`" :x="cell.x + 2" :y="cell.y + 2" width="1" height="1" fill="#0F2A24" />
-                </svg>
-                <span v-else class="flex h-[78px] w-[78px] items-center justify-center text-center text-xs text-ink-3">QR tidak tersedia</span>
+              <div class="shrink-0 rounded-control border border-line bg-white p-1">
+                <div
+                  v-if="qrSvgMarkup"
+                  role="img"
+                  :aria-label="`Kode QR ${storeName}`"
+                  class="h-[144px] w-[144px]"
+                  v-html="qrSvgMarkup"
+                />
+                <span v-else class="flex h-[144px] w-[144px] items-center justify-center text-center text-xs text-ink-3">QR tidak tersedia</span>
               </div>
               <div class="flex min-w-0 flex-1 flex-col gap-2">
                 <UiButton variant="secondary" size="sm" block @click="copyStoreLink">{{ copied ? 'Tautan Tersalin' : 'Salin Tautan' }}</UiButton>
-                <UiButton variant="secondary" size="sm" block :disabled="!qrMatrix.length" @click="downloadQr">Unduh QR</UiButton>
+                <UiButton variant="secondary" size="sm" block :disabled="!qrSvgMarkup" @click="downloadQr">Unduh QR</UiButton>
               </div>
             </div>
             <p class="mt-3 truncate text-xs text-ink-3" :title="storeLink">{{ storeLinkLabel }}</p>
@@ -187,7 +190,7 @@
     <footer class="mt-24 border-t border-line pt-8">
       <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <button type="button" class="flex items-center gap-2.5" @click="$emit('back-home')">
-          <span class="flex h-8 w-8 items-center justify-center rounded-full bg-brand text-white"><UiIcon name="shopping-basket" :size="16" /></span>
+          <img src="/Logo TemuUsaha.png" alt="Logo TemuUsaha" class="h-10 w-auto shrink-0 object-contain" />
           <span class="text-base font-semibold text-ink">TemuUsaha</span>
         </button>
         <div class="flex flex-wrap gap-6 text-sm">
@@ -217,7 +220,7 @@ import UiButton from './ui/UiButton.vue';
 import UiIcon from './ui/UiIcon.vue';
 import { inputClass } from './ui/inputClass';
 import ListingCard from './ListingCard.vue';
-import { createQrMatrix } from '../lib/qrCode';
+import { qrSvg, downloadQrSvg } from '../lib/qr';
 import { storeThemeVars } from '../lib/storeTheme';
 import { normalizeWhatsAppNumber } from '../lib/whatsapp';
 import { showToast } from '../composables/useToast';
@@ -297,39 +300,23 @@ const filteredProducts = computed(() => {
 const visibleProducts = computed(() => filteredProducts.value.slice(0, pageSize.value));
 const showFeatured = computed(() => !searchQuery.value.trim() && visibleProducts.value.length > 1);
 const storeLink = computed(() => `${window.location.origin}/toko/${encodeURIComponent(props.slug)}`);
-const qrMatrix = computed(() => {
+const qrSvgMarkup = computed(() => {
   try {
-    return createQrMatrix(storeLink.value);
+    return storeLink.value ? qrSvg(storeLink.value, 4) : '';
   } catch {
-    return [];
+    return '';
   }
 });
-const qrSize = computed(() => (qrMatrix.value.length || 37) + 4);
 const storeLinkLabel = computed(() => storeLink.value.replace(/^https?:\/\//, ''));
-const qrCells = computed(() => qrMatrix.value.flatMap((row, y) => row.flatMap((dark, x) => dark ? [{ x, y }] : [])));
 
 function scrollToProducts() {
   productsSection.value?.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 
-/** Unduh QR sebagai PNG 1024px (tepi putih 2 modul) agar mudah dicetak. */
+/** Unduh QR sebagai SVG tajam dengan quiet zone 4 modul. */
 function downloadQr() {
-  const matrix = qrMatrix.value;
-  if (!matrix.length) return;
-  const modules = matrix.length + 4;
-  const scale = Math.floor(1024 / modules);
-  const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = modules * scale;
-  const ctx = canvas.getContext('2d');
-  if (!ctx) return;
-  ctx.fillStyle = '#FFFFFF';
-  ctx.fillRect(0, 0, canvas.width, canvas.height);
-  ctx.fillStyle = '#0F2A24';
-  matrix.forEach((row, y) => row.forEach((dark, x) => { if (dark) ctx.fillRect((x + 2) * scale, (y + 2) * scale, scale, scale); }));
-  const link = document.createElement('a');
-  link.href = canvas.toDataURL('image/png');
-  link.download = `qr-toko-${props.slug || 'temuusaha'}.png`;
-  link.click();
+  if (!qrSvgMarkup.value || !storeLink.value) return;
+  downloadQrSvg(storeLink.value, `qr-toko-${props.slug || 'temuusaha'}.svg`);
   showToast('QR toko diunduh.', 'success');
 }
 

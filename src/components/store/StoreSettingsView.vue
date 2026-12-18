@@ -457,6 +457,36 @@ function onSlugInput() {
   if (!slug || slug === currentUser.value?.slug_toko) return;
   slugTimer = setTimeout(() => { void checkSlug(); }, 450);
 }
+async function checkStoreName(): Promise<boolean> {
+  const name = form.nama_toko_profesi.trim();
+  if (name.length < 3) {
+    errors.name = 'Nama toko minimal 3 karakter.';
+    return false;
+  }
+  if (name.toLowerCase() === (currentUser.value?.nama_toko_profesi || '').trim().toLowerCase()) {
+    errors.name = '';
+    return true;
+  }
+  try {
+    const result = await checkStoreAvailability(name, undefined, currentUser.value?.id);
+    if (!result.nameAvailable) {
+      errors.name = 'Nama toko sudah digunakan oleh pengguna lain.';
+      return false;
+    }
+  } catch { /* validasi unik tetap dijaga database */ }
+  errors.name = '';
+  return true;
+}
+
+let nameTimer: ReturnType<typeof setTimeout> | undefined;
+watch(() => form.nama_toko_profesi, () => {
+  errors.name = '';
+  clearTimeout(nameTimer);
+  if (form.nama_toko_profesi.trim().length >= 3) {
+    nameTimer = setTimeout(() => { void checkStoreName(); }, 350);
+  }
+});
+
 async function checkSlug() {
   const slug = form.slug_toko.trim();
   if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug)) {
@@ -545,6 +575,7 @@ async function save() {
   if (!form.slug_toko.trim()) form.slug_toko = slugify(form.nama_toko_profesi);
   if (!form.slug_toko) errors.slug = 'Slug toko wajib diisi.';
   if (errors.name || errors.slug || errors.color) return;
+  if (!(await checkStoreName())) return;
   if (!(await checkSlug())) return;
   saving.value = true;
   const previousSlug = currentUser.value?.slug_toko || '';
