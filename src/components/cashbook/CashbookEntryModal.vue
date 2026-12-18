@@ -1,13 +1,13 @@
 <template>
   <!-- Modal Catat Transaksi (Figma "Modal Catat Transaksi" + field Blueprint v2.4 bagian 4.3 Buku Kas & HPP). -->
   <Teleport to="body">
-  <div class="fixed inset-0 z-50 flex items-end justify-center overflow-x-hidden bg-[#0F2A24]/40 max-md:items-center max-md:p-3 sm:items-center sm:p-6" @click.self="$emit('close')">
+  <div class="fixed inset-0 z-50 flex items-end justify-center overflow-x-hidden bg-[#0F2A24]/40 max-md:w-screen max-md:max-w-[100vw] max-md:items-center max-md:justify-center max-md:overflow-y-auto max-md:p-4 sm:items-center sm:p-6" @click.self="$emit('close')">
     <form
       novalidate
       role="dialog"
       aria-modal="true"
       aria-labelledby="cashbook-modal-title"
-      class="flex max-h-[88dvh] w-full min-w-0 max-w-[560px] flex-col overflow-hidden rounded-t-modal border border-line bg-white shadow-overlay max-md:max-h-[90dvh] max-md:w-[calc(100vw-1.5rem)] max-md:max-w-full max-md:rounded-modal sm:rounded-modal"
+      class="flex max-h-[88dvh] w-full min-w-0 max-w-[560px] flex-col overflow-hidden rounded-t-modal border border-line bg-white shadow-overlay max-md:mx-auto max-md:max-h-[90vh] max-md:w-[calc(100vw-2rem)] max-md:max-w-[calc(100vw-2rem)] max-md:overflow-y-auto max-md:rounded-modal sm:rounded-modal"
       @submit.prevent="submit"
     >
       <header class="flex min-w-0 max-w-full flex-nowrap items-start justify-between gap-4 border-b border-[#D7E0DD] px-6 py-5 max-md:px-4 max-md:py-4">
