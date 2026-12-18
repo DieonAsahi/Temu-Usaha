@@ -509,7 +509,14 @@ const editingRecipe = ref<StoredRecipe | null>(null);
 const modalDraft = ref<Draft | null>(null);
 const modalError = ref('');
 const pendingDelete = ref<CashbookEntry | null>(null);
-const pendingDraft = computed(() => pendingCashbookDraft.value);
+const pendingDraft = computed(() => {
+  const draft = pendingCashbookDraft.value;
+  if (!draft) return null;
+  const alreadyRecorded = cashbookEntries.value.some((entry) =>
+    entry.title === draft.title && Number(entry.amount) === Number(draft.amount)
+  );
+  return alreadyRecorded ? null : draft;
+});
 const isAnyModalOpen = computed(() => modalOpen.value || pendingDelete.value !== null);
 useModalDismiss(isAnyModalOpen, () => {
   if (pendingDelete.value) pendingDelete.value = null;
