@@ -140,7 +140,10 @@
               <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-line bg-white text-xs font-semibold text-brand">{{ initialsOf(nameOf(share.item.user_id)) }}</span>
               <div class="min-w-0 flex-1">
                 <p class="truncate text-sm font-semibold text-ink">{{ nameOf(share.item.user_id) }}<template v-if="share.item.user_id === user.id"> (Kamu)</template></p>
-                <p class="truncate text-xs text-ink-2">{{ commitNote(share) }}</p>
+                <p class="truncate text-xs text-ink-2">
+                  {{ commitNote(share) }}
+                  <template v-if="status === 'locked'"> · <span :class="share.item.received_at ? 'font-medium text-brand' : 'text-warning'">{{ share.item.received_at ? 'Barang diterima' : 'Belum konfirmasi terima' }}</span></template>
+                </p>
               </div>
               <UiChip :status="share.commitState === 'setuju' ? 'setuju' : share.commitState === 'konfirmasi-ulang' ? 'konfirmasi-ulang' : 'belum-setuju'">
                 {{ share.commitState === 'setuju' ? 'Setuju' : share.commitState === 'konfirmasi-ulang' ? 'Konfirmasi ulang' : 'Belum setuju' }}
@@ -312,6 +315,8 @@
             </template>
             <template v-else>
               <p class="mt-3 flex items-center gap-1.5 text-sm text-ink-2"><UiIcon name="check-circle" :size="16" />{{ myShare.commitState === 'setuju' ? `Kamu menyetujui pada ${formatDateTime(myShare.item.committed_at)}.` : 'Porsimu ikut terkunci bersama pesanan.' }}</p>
+              <UiButton v-if="status === 'locked' && !myShare.item.received_at" class="mt-4" block :loading="busy === 'receipt'" @click="confirmReceipt"><template #icon><UiIcon name="check-circle" :size="16" /></template>Konfirmasi Barang Diterima</UiButton>
+              <p v-else-if="myShare.item.received_at" class="mt-3 inline-flex items-center gap-1.5 rounded-full bg-mint-tint px-3 py-1 text-xs font-semibold text-brand"><UiIcon name="check-circle" :size="14" />Barang Diterima · {{ formatDateTime(myShare.item.received_at) }}</p>
               <UiButton class="mt-4" block variant="secondary" disabled><template #icon><UiIcon name="book-open" :size="16" /></template>Catat ke Buku Kas</UiButton>
               <p class="mt-2 flex items-center gap-1.5 text-sm text-ink-2"><UiIcon name="lock" :size="14" />Aktif setelah Ketua menandai pesanan Selesai.</p>
             </template>
@@ -373,7 +378,7 @@ const emit = defineEmits<{
 
 const {
   groupBuyItems, members, setGroupBuyQuantity, removeGroupBuyItem, commitGroupBuyItem, finalizeGroupBuy,
-  updateGroupBuyShippingAndPricing, completeGroupBuyOrder, reopenGroupBuyOrder, openOrderNegotiationRoom, setPendingCashbookDraft, respondGroupBuy
+  updateGroupBuyShippingAndPricing, completeGroupBuyOrder, reopenGroupBuyOrder, confirmGroupBuyReceipt, openOrderNegotiationRoom, setPendingCashbookDraft, respondGroupBuy
 } = useTemuFeatures();
 
 const error = ref('');
@@ -487,6 +492,7 @@ const saveQty = () => run('qty', () => setGroupBuyQuantity(props.user, props.buy
 const cancelPortion = () => run('cancel', () => removeGroupBuyItem(props.user, props.buy), 'Porsimu dibatalkan.');
 const commit = () => run('commit', () => commitGroupBuyItem(props.user, props.buy, myShare.value?.total || 0), 'Kamu sudah Setuju & Siap Bayar.');
 const lockOrder = () => run('lock', () => finalizeGroupBuy(props.user, props.buy), 'Pesanan dikunci. Lanjutkan negosiasi di Room Penjual.');
+const confirmReceipt = () => run('receipt', () => confirmGroupBuyReceipt(props.user, props.buy.id), 'Penerimaan barang dikonfirmasi.');
 const completeOrder = () => run('complete', () => completeGroupBuyOrder(props.user, props.buy.id), 'Pesanan ditandai Selesai.');
 const reopenOrder = () => run('reopen', () => reopenGroupBuyOrder(props.user, props.buy.id), 'Paket dibuka kembali.');
 const sellerRespond = (accept: boolean) => run(accept ? 'accept' : 'reject', () => respondGroupBuy(props.user, props.buy.id, accept), accept ? 'Pengajuan disetujui penjual.' : 'Pengajuan ditolak penjual.');
