@@ -1,89 +1,217 @@
 # TemuUsaha
 
-TemuUsaha membantu UMKM menemukan pasokan bahan baku lokal, bekerja sama dalam pengangkutan, dan memperluas pasar melalui etalase produk serta katalog toko.
+Jejaring pasokan lokal dan etalase digital untuk UMKM.
 
-## Fitur
+<p align="center">
+  <img src="public/Logo%20TemuUsaha.png" alt="Logo TemuUsaha" width="160">
+</p>
 
-- Direktori usaha di `/umkm` dan pencarian pasokan di beranda.
-- Etalase produk dengan chat internal setelah login; WhatsApp publik tersedia hanya jika pemilik memilih menampilkannya.
-- Katalog publik di `/toko/:slug`.
-- Patungan angkut, kalkulator HPP, edukasi, dan ringkasan aktivitas.
-- Panel pengelolaan di `/admin`.
-- Autentikasi Google dan kode verifikasi email melalui Supabase; verifikasi database lokal menggunakan PGlite.
+<p align="center">
+  <img src="https://img.shields.io/badge/Techcomfest-2027-0A7A57?style=flat-square" alt="Techcomfest 2027">
+  <img src="https://img.shields.io/badge/Subtema-2-2D6A4F?style=flat-square" alt="Sub-Tema 2">
+  <img src="https://img.shields.io/badge/SDG-8-EB1C2D?style=flat-square" alt="SDG 8">
+  <img src="https://img.shields.io/badge/Vue-3-42B883?style=flat-square&logo=vuedotjs&logoColor=white" alt="Vue 3">
+  <img src="https://img.shields.io/badge/TypeScript-5-3178C6?style=flat-square&logo=typescript&logoColor=white" alt="TypeScript">
+  <img src="https://img.shields.io/badge/Supabase-Backend-3FCF8E?style=flat-square&logo=supabase&logoColor=white" alt="Supabase">
+  <img src="https://img.shields.io/badge/Vercel-Deploy-000000?style=flat-square&logo=vercel&logoColor=white" alt="Vercel">
+</p>
 
-## Menjalankan proyek
+> **Judul Karya:** TemuUsaha<br>
+> **Tim:** Kata Fahri Mending Login — Universitas Harkat Negeri Tegal<br>
+> **Kompetisi:** Web Application Competition — Techcomfest 2027 (UKM PCC Politeknik Negeri Semarang)<br>
+> **Tema Utama:** *Champions of the Deep: Pioneer of Ultimate Tech Core*<br>
+> **Tema Lomba:** *Dive into the Ultimate Tech Core of Digital Innovation*<br>
+> **Sub-Tema:** Sub-Tema 2 — *Economy & Digital Empowerment (UMKM/Ekonomi Kreatif)*<br>
+> **Tujuan Pembangunan Berkelanjutan:** SDG 8 — *Decent Work and Economic Growth*
+
+## Tautan Penting
+
+| Sumber | Tautan |
+|---|---|
+| Live App | [temuusaha-eta.vercel.app](https://temuusaha-eta.vercel.app) |
+| Sitemap Publik | [api/sitemap.xml](https://temuusaha-eta.vercel.app/api/sitemap.xml) |
+| Repositori GitHub | [DieonAsahi/Temu-Usaha](https://github.com/DieonAsahi/Temu-Usaha) |
+| Video Demo (Google Drive) | [Folder Video Demo TemuUsaha](https://drive.google.com/drive/folders/19HS8Nyr657PFQO1ORjzFGUs8-qWmb9gH?usp=drive_link) |
+
+## Daftar Isi
+
+- [Latar Belakang dan Solusi](#latar-belakang-dan-solusi)
+- [Fitur Utama](#fitur-utama)
+- [Akun Demo untuk Juri](#akun-demo-untuk-juri)
+- [Arsitektur dan Tech Stack](#arsitektur-dan-tech-stack)
+- [Keamanan dan Perlindungan Data](#keamanan-dan-perlindungan-data)
+- [Struktur Repositori](#struktur-repositori)
+- [Menjalankan Secara Lokal](#menjalankan-secara-lokal)
+- [Hasil Verifikasi Teknis](#hasil-verifikasi-teknis)
+- [Deklarasi AI, Aset, dan Pustaka](#deklarasi-ai-aset-dan-pustaka)
+- [Tim Pengembang](#tim-pengembang)
+
+## Latar Belakang dan Solusi
+
+UMKM dapat menghadapi kesulitan menemukan pasokan lokal, mengoordinasikan pembelian bersama, dan menjangkau pelanggan melalui kanal digital yang mudah ditemukan. TemuUsaha menyediakan katalog publik, etalase per toko, permintaan beli, dan ruang komunitas untuk mendukung proses tersebut dalam satu aplikasi.
+
+Alur transaksi, pencatatan biaya, dan informasi dampak dirancang agar pelaku usaha dapat mengelola kegiatan usahanya dengan lebih terstruktur. Pendekatan ini selaras dengan SDG 8 melalui dukungan terhadap aktivitas ekonomi produktif dan pemberdayaan usaha kecil; aplikasi tidak mengklaim dampak ekonomi tertentu tanpa data transaksi yang terverifikasi.
+
+## Fitur Utama
+
+| Area | Ringkasan |
+|---|---|
+| Katalog dan etalase | Katalog publik untuk menemukan produk dan kebutuhan; halaman toko di `/toko/:slug` menampilkan etalase, tema toko, dan QR Code. Metadata halaman toko dan katalog disediakan untuk kebutuhan SEO. |
+| Permintaan Beli | Pengguna dapat memasang kebutuhan pasokan dan pemasok dapat merespons melalui percakapan yang terkait dengan permintaan. |
+| Komunitas dan Beli Bareng | Komunitas mendukung koordinasi anggota dan rencana pembelian bersama, termasuk penawaran, alokasi, ongkir, komitmen peserta, dan pengelolaan stok melalui alur yang divalidasi. |
+| Pesan dan negosiasi transaksi | Chat mendukung komunikasi pengguna dan negosiasi transaksi, termasuk pembahasan harga atau ongkir sesuai alur transaksi. |
+| Buku Kas dan dampak | Buku Kas membantu pencatatan transaksi; fitur HPP menghitung biaya batch produk. Dasbor dampak menampilkan metrik yang bersumber dari data transaksi yang memenuhi ketentuan aplikasi. |
+| Notifikasi dan email | Notifikasi aplikasi mencakup aktivitas jejaring. Email notifikasi dikirim melalui fungsi server bila konfigurasi tersedia dan preferensi email pengguna diaktifkan. |
+| Panel admin dan moderasi | Panel admin menyediakan peninjauan laporan serta moderasi konten/aktivitas jejaring dan pengelolaan sanksi. |
+| Privasi, akun, dan PWA | Pengaturan menyediakan kontrol privasi dan permintaan penghapusan akun. Aplikasi memiliki manifest PWA, service worker untuk cache aset/aplikasi, serta video pembuka dengan opsi lewati dan kontrol suara. |
+
+---
+
+## Akun Demo untuk Juri
+
+Halaman berikut dapat dijelajahi tanpa login:
+
+- `/` — halaman utama.
+- `/katalog` — katalog publik.
+- `/toko/<slug>` — etalase publik (contoh: `/toko/kopi-nusantara`, `/toko/toko-farhan`).
+
+Akun demo yang dapat digunakan untuk menguji fitur yang memerlukan autentikasi:
+
+| Peran | Akses / Keterangan | Email | Password |
+|---|---|---|---|
+| Pembeli / Demo Utama (`pengguna`) | Alur belanja, Permintaan Beli, komunitas, pesan, dan Buku Kas | `temuusaha@gmail.com` | `temuinyuk` |
+| Toko — Kopi Nusantara (`pengguna`) | Pengelolaan etalase toko, produk, dan respons penawaran | `kopinusantara@gmail.com` | `kopinusantara` |
+| Admin (`admin`) | Peninjauan laporan, moderasi konten, dan sanksi di `/admin` | `admintemuusaha@gmail.com` | `admintemuusaha` |
+
+> **Catatan:** Seluruh akun di atas hanya diperuntukkan bagi keperluan pengujian dan penjurian demo lomba.
+
+## Arsitektur dan Tech Stack
+
+TemuUsaha merupakan aplikasi web yang dibangun secara kustom menggunakan kode proyek ini, bukan website builder seperti Wix/WordPress dan bukan template jadi.
+
+| Lapisan | Teknologi dan peran |
+|---|---|
+| Frontend | Vue 3, TypeScript, Vite, Tailwind CSS |
+| Backend dan database | Supabase Auth, PostgreSQL, Row Level Security (RLS), dan Storage |
+| Serverless dan hosting | Vercel untuk hosting frontend dan fungsi API |
+| Utilitas | `@supabase/supabase-js`, `qrcode-generator`, Nodemailer |
+| Pengujian dan pemeriksaan | PGlite untuk verifikasi lokal, `vue-tsc` untuk pemeriksaan tipe, Vite untuk build |
+
+```mermaid
+flowchart LR
+    U[Pengguna] --> F[Frontend Vue 3 / Vite]
+    F -->|Halaman dan aset| V[Vercel Hosting]
+    F -->|/api dan rewrite SEO| VF[Vercel Functions]
+    F -->|Auth, query, dan Storage| S[Supabase]
+    VF -->|Operasi server| S
+    S --> A[Supabase Auth]
+    S --> D[PostgreSQL + RLS]
+    S --> B[Supabase Storage]
+```
+
+Konfigurasi Vercel mengarahkan `/toko/:slug` dan `/katalog` ke fungsi SEO, serta mengarahkan halaman aplikasi ke `index.html` sesuai aturan rewrite.
+
+## Keamanan dan Perlindungan Data
+
+- Kebijakan RLS membatasi akses baris data; skenario isolasi akses juga diperiksa oleh verifikasi lokal.
+- Sejumlah fungsi database `SECURITY DEFINER` pada migrasi terkait menggunakan `search_path` eksplisit `public, pg_temp`.
+- Penulisan yang terkait sanksi dan moderasi divalidasi di sisi database, bukan hanya mengandalkan kontrol tampilan.
+- Bucket `report-evidence` dikonfigurasi privat. Bukti laporan dibuka melalui signed URL, bukan URL publik permanen.
+- `src/lib/safeError.ts` memetakan kesalahan backend ke pesan yang aman dan ramah pengguna.
+- Konten dinamis di-escape saat membentuk HTML, XML sitemap, dan JSON-LD.
+- `safeBannerUrl` hanya menerima URL HTTPS yang lolos validasi sebelum digunakan sebagai banner.
+- Webhook email memeriksa secret dengan perbandingan `constantTimeEqual`; isi email di-escape sebelum dirender sebagai HTML.
+- Header Vercel mencakup `X-Frame-Options`, `X-Content-Type-Options`, `Referrer-Policy`, dan `Strict-Transport-Security`.
+- Service worker melewatkan rute `/api/` dan `/toko/`; permintaan lintas origin—termasuk endpoint Supabase Auth dan Storage—tidak diintersep oleh cache service worker.
+
+## Struktur Repositori
+
+Frontend, fungsi serverless, dan migrasi database berada dalam satu repositori.
+
+```text
+TemuUsaha/
+├── api/                         # 5 fungsi/API serverless
+├── desain/                      # 22 aset rancangan antarmuka
+├── public/                      # Aset web, ikon, manifest, dan video
+│   └── video/
+├── scripts/
+│   └── verify_local.js           # Verifikasi lokal berbasis PGlite
+├── src/
+│   ├── assets/
+│   ├── components/              # Komponen dan tampilan Vue
+│   ├── composables/
+│   ├── lib/
+│   └── types/
+├── supabase/
+│   ├── legacy_migrations/
+│   ├── migrations/              # 32 file migrasi
+│   ├── tests/
+│   ├── seed.sql
+│   └── seed_demo.sql
+├── package.json
+├── vercel.json
+└── vite.config.ts
+```
+
+Folder `src/` berisi 94 file dan `api/` berisi lima fungsi serverless. Migrasi aktif berada di `supabase/migrations/`; direktori `legacy_migrations/` disimpan terpisah.
+
+## Menjalankan Secara Lokal
+
+### Prasyarat
+
+- Node.js dan npm.
+- Proyek Supabase yang telah dikonfigurasi untuk menjalankan fitur yang membutuhkan backend.
+
+### Instalasi dan konfigurasi
 
 ```bash
+git clone [https://github.com/DieonAsahi/Temu-Usaha.git](https://github.com/DieonAsahi/Temu-Usaha.git)
+cd Temu-Usaha
 npm install
-npm run dev
 ```
 
-Server lokal berjalan di `http://localhost:5173`. Salin `.env.example` menjadi `.env.local` untuk mengisi SUPABASE_URL dan SUPABASE_ANON_KEY. Tanpa kredensial nyata, aplikasi menampilkan peringatan backend belum terkonfigurasi.
+Salin `.env.example` menjadi `.env` (PowerShell: `Copy-Item .env.example .env`). Isi konfigurasi lokal sesuai proyek Supabase; jangan menaruh nilai rahasia server di frontend atau mengirimkannya ke repositori.
 
-## Panduan produksi
+Nama variabel yang tercantum sebagai konfigurasi klien di `.env.example`:
 
-Siapkan proyek Supabase staging, Storage, autentikasi Google, SMTP, redirect URL, dan secret pergeseran koordinat di server. Jangan simpan service-role key atau secret koordinat di frontend. Cadangkan database produksi. Terapkan riwayat migrasi sesuai urutan, khususnya v2.4 lalu P0 → P1 → P2, dan deploy frontend setelah smoke test staging berhasil. Folder supabase di-ignore dari Git, sehingga migrasi harus dibagikan secara privat kepada rekan pengembang.
+| Variabel | Kegunaan |
+|---|---|
+| `SUPABASE_URL` | URL proyek Supabase |
+| `SUPABASE_ANON_KEY` | Kunci publik/anon Supabase untuk klien |
+| `GOOGLE_CLIENT_ID` | Client ID untuk alur Google Auth |
 
-## P0 — Pembelian komunitas
+### Migrasi dan perintah
 
-Jalankan migrasi supabase/migrations/20261213_01_p0_group_buy_integrity.sql setelah migrasi v2.4, **sebelum deploy frontend yang baru**. Uji di staging dahulu dan backup database produksi. Rencana lama yang sudah terkunci harus dibuka kembali dan disetujui ulang atau dibatalkan karena belum memiliki reservasi; pesanan lama yang selesai tidak dicatat ulang.
+Terapkan file SQL di `supabase/migrations/` ke proyek Supabase sesuai urutan nama/timestamp dan dependensi migrasinya. Uji pada lingkungan pengembangan atau staging terlebih dahulu. `supabase/legacy_migrations/` bukan direktori migrasi aktif.
 
-Alur: penjual berbagi barang; peserta mengisi alokasi; pemasok mengatur harga grosir/negosiasi; ketua menentukan ongkir; semua peserta menyetujui quote terbaru; ketua mengunci stok; peserta mengonfirmasi pembayaran dan penerimaan; ketua menyelesaikan transaksi. Buku Kas peserta otomatis menerima satu pengeluaran termasuk ongkir. Pembayaran tetap di luar TemuUsaha. Rencana manual tidak mereservasi stok katalog.
+| Tujuan | Perintah |
+|---|---|
+| Menjalankan server pengembangan | `npm run dev` |
+| Memeriksa tipe Vue/TypeScript | `npx vue-tsc --noEmit` |
+| Membuat build produksi | `npm run build` |
+| Menjalankan verifikasi lokal | `npm run test:local` |
 
-Stok dikurangi saat kunci dan dikembalikan ketika buka ulang/pembatalan sebelum penerimaan. Jika pengaktifan kembali listing melebihi kuota, stok dipulihkan dengan status tersembunyi. Gunakan RPC P0, bukan DML langsung, untuk harga, alokasi, komitmen dan status. Entri Buku Kas otomatis tidak dapat diubah/dihapus oleh klien. Direktori supabase di-ignore dari Git; bagikan migrasi secara privat kepada rekan pengembang.
+Perintah typecheck dijalankan langsung melalui `npx`; `package.json` saat ini tidak mendefinisikan script bernama `typecheck`.
 
-### Catatan progres — 13 Desember 2026
+## Hasil Verifikasi Teknis
 
-- P0.1–P0.5 selesai diimplementasikan pada source code lokal.
-- Pengujian lokal: 137 lulus, 0 gagal; build dan typecheck berhasil.
-- Migrasi P0 belum diterapkan ke Supabase produksi. Uji staging dan verifikasi alur pengguna nyata sebelum rilis.
-- P1 dan P2 kemudian diimplementasikan; lihat catatan di bawah.
+Pemeriksaan dijalankan pada sesi penyusunan README ini:
 
-## P1 — Pengadaan dua arah, HPP, dan dampak
+| Pemeriksaan | Hasil |
+|---|---|
+| `npx vue-tsc --noEmit` | Berhasil, tanpa diagnostik |
+| `npm run build` | Berhasil |
+| `npm run test:local` | Berhasil — 217 PASS, 0 FAIL |
 
-Tahap ini menambahkan migrasi supabase/migrations/20261213_02_p1_network_costing.sql. Terapkan **sesudah migrasi P0** pada staging, lalu verifikasi akun pembeli, pemasok dan admin sebelum deploy frontend. Kedua migrasi berada di folder project; folder supabase tetap di-ignore oleh Git sehingga bagikan secara privat.
+Verifikasi lokal dan build tidak menggantikan pengujian integrasi pada proyek Supabase/Vercel yang akan digunakan untuk rilis.
 
-- **Permintaan Beli**: buka Katalog UMKM → Permintaan Beli UMKM. Pembeli dapat membuat, mengedit, menutup, atau menandai terpenuhi; pemasok menawarkan pasokan melalui chat yang berbeda untuk setiap kebutuhan.
-- **Negosiasi**: pilih Ajukan Beli Bareng pada barang pemasok, pilih komunitas. Pemasok menerima undangan dari halaman Komunitas tanpa harus menjadi anggota. Peserta belum dapat berkomitmen sebelum pemasok menerima. Ruang negosiasi dapat dibaca anggota; penulisan oleh pihak yang mewakili. Aturan reservasi P0 tetap berlaku.
-- **HPP per produk**: Buku Kas & HPP → HPP per Produk. Catat persediaan manual atau gunakan pembelian patungan yang tercatat; masukkan bahan yang dipakai, biaya kemasan, tenaga kerja, overhead, dan output batch. Saldo persediaan tidak dapat digunakan dua kali di luar jumlah pembelian. HPP bersifat privat. Harga rekomendasi berupa markup atas biaya batch, hanya diterapkan ke katalog setelah konfirmasi.
-- **Dampak**: agregat dari database. Transaksi moneter hanya dari pesanan selesai dengan konfirmasi penerimaan; penghematan harga dibandingkan dengan harga normal katalog. Referensi ongkir individual opsional diisi peserta dan ditampilkan sebagai perbandingan, bukan angka audit eksternal.
-- **Moderasi**: panel admin → Moderasi Jejaring. Laporan privat, hide/pulihkan komunitas, permintaan dan rencana; pesanan bermasalah yang belum ada penerimaan dapat dibatalkan dan stok dikembalikan. Semua tindakan beralasan tercatat. Komunitas tersembunyi tidak menerima anggota/pesanan baru, peserta yang sudah terkunci tetap dapat menyelesaikan secara aman.
+## Deklarasi AI, Aset, dan Pustaka
 
-### Catatan progres P1 — 13 Desember 2026
+AI digunakan sebagai asisten pengembangan dan penyusunan dokumentasi. Tim pengembang tetap bertanggung jawab untuk memahami, memeriksa, menguji, dan menyetujui seluruh kode serta memastikan perlindungan data pengguna sebelum verifikasi dan pengumpulan final.
 
-- P1.1–P1.5 selesai diimplementasikan pada source code lokal; P0 dipertahankan.
-- Verifikasi lokal: 175 lulus, 0 gagal; build dan typecheck berhasil.
-- P0/P1 belum dimigrasikan ke Supabase produksi; uji staging dan alur nyata masih diperlukan.
-- P2 kemudian diimplementasikan; lihat catatan di bawah.
+Logo dan video pembuka yang disertakan merupakan aset proyek yang disediakan tim. Tim bertanggung jawab memastikan kepemilikan atau izin penggunaan aset tersebut. Proyek menggunakan pustaka open-source yang tercantum pada `package.json`, antara lain Vue, Supabase JavaScript client, Nodemailer, `qrcode-generator`, Vite, TypeScript, Tailwind CSS, PostCSS, dan PGlite.
 
-## P2 - Personalisasi toko, promo, rekomendasi, dan pemeliharaan kode
+## Tim Pengembang
 
-Migrasi: supabase/migrations/20261213_03_p2_storefront_apriori.sql. Terapkan setelah P1. Data sinyal pembelian lama yang berasal dari klik atau minat akan diklasifikasi ulang menjadi intent, bukan dihapus. Harga promo yang ada tetap dipertahankan.
-
-- **Toko publik**: Pengaturan profil → URL banner HTTPS, warna tema enam digit, pratinjau, dan izin tampilkan WhatsApp. Tema dipakai pada banner fallback, bingkai profil, tombol, dan tab. Warna teks mengikuti kontras. Katalog toko memakai sumber pasokan tersendiri, tidak dipengaruhi filter jarak atau pencarian beranda. QR memakai slug toko. Pengunjung dapat membuka WA hanya jika pemilik memberi izin, atau chat pada item dengan login.
-- **Promo**: tambah/edit item katalog → harga promo opsional, lebih kecil daripada harga normal (boleh nol). Kartu produk menampilkan harga efektif, harga normal dicoret, dan label PROMO; filter harga, pengurutan, pesan chat, dan rencana beli bareng baru memakai harga efektif. Rencana lama tidak berubah karena menyimpan snapshot penawaran. Dari HPP per Produk, harga hasil markup dapat diterapkan sebagai promo tanpa mengganti harga normal apabila lebih rendah.
-- **Apriori**: model memakai riwayat pembelian selesai bilateral untuk transaksi langsung, atau pesanan komunitas terkelola dengan penerimaan terkonfirmasi; transaksi otomatis satu pihak dan penjual sendiri dikecualikan. Pencarian, lihat, pertanyaan, dan niat beli hanya memengaruhi preferensi, bukan basket transaksi. Basket dipisah antara item dan kategori per hari WIB, termasuk pembelian tunggal untuk penyebut support. Aturan global hanya kategori anonim (180 hari; minimum tiga pembeli unik per pasangan; support ≥ 5%, confidence ≥ 25%, lift ≥ 1), tidak mengekspos kata kunci atau riwayat individu. Rekomendasi bahan terkait dipisahkan dari rekomendasi beli bareng. Badge Pernah Dibeli untuk satu event, Sering Dibeli untuk minimal dua, Diminati untuk pertanyaan/minat, Bahan Terkait untuk relasi semantik. Data lokal tidak diwariskan lintas akun.
-- **Pemeliharaan**: 57 blok identik (171 deklarasi fungsi duplikat) di useWasteApp.ts dihapus. Integrasi usulan harga menjadi atomik, akses HPP mentah privat, pembaruan permintaan beli memeriksa baris hasil RLS.
-
-### Checklist staging sebelum produksi
-
-1. Jalankan migrasi P0, P1, P2 secara berurutan; periksa schema dan izin anon/authenticated.
-2. Login sebagai dua atau tiga pembeli dan pemasok; buat rencana, negosiasi, commit, kunci, konfirmasi penerimaan, selesaikan. Cek stok, Buku Kas, HPP, dan dashboard.
-3. Uji tema/banner, QR/slug, WA aktif/nonaktif sebagai tamu, serta URL banner rusak dan promo nol/invalid.
-4. Pastikan chat dan minat tidak menjadi purchase. Uji pembelian selesai dan rekomendasi dengan dataset yang memenuhi ambang privasi.
-5. Uji Google/email, Storage gambar, akses admin, dan tampilan mobile sesungguhnya sebelum rilis.
-
-### Catatan progres P2 - 13 Desember 2026
-
-- P2 selesai diimplementasikan pada source code lokal, bersama P0 dan P1.
-- Hasil verifikasi lokal P0–P2: 200 lulus, 0 gagal; 24 pemeriksaan khusus P2 ditambahkan dan migrasi P2 berhasil dieksekusi.
-- Migrasi Supabase produksi belum diterapkan; kredensial produksi tidak tersedia pada folder proyek.
-- Verifikasi database lokal, typecheck dan build adalah pemeriksaan teknis; bukan pengganti smoke test Supabase staging.
-
-## Pemeriksaan
-
-```bash
-npx vue-tsc --noEmit
-npm run build
-npm run test:local
-```
+- **Nama Tim:** Kata Fahri Mending Login
+- **Instansi:** Universitas Harkat Negeri Tegal
