@@ -129,7 +129,7 @@
           <div class="flex flex-wrap items-center justify-between gap-2">
             <div class="min-w-0">
               <p class="text-xs font-semibold text-brand">
-                {{ activeDirectDeal.negotiation_status === 'agreed' ? 'Sepakat & Siap Bayar' : activeDirectDeal.last_proposed_by === user.id ? 'Menunggu Persetujuan Lawan' : 'Menunggu Persetujuanmu' }}
+                {{ activeDirectDeal.negotiation_status === 'agreed' ? 'Sepakat & Siap Bayar' : activeDirectDeal.last_proposed_by === user.id ? `Menunggu Persetujuan ${partnerIsSeller ? 'Penjual' : 'Pembeli'}` : 'Menunggu Persetujuanmu' }}
               </p>
               <p class="text-xs text-ink-2">
                 {{ activeDirectDeal.qty }} × {{ formatRupiah(activeDirectDeal.unit_price) }} + ongkir {{ formatRupiah(activeDirectDeal.shipping_cost) }} = <strong class="text-ink">{{ formatRupiah(activeDirectDeal.total_amount) }}</strong>
@@ -480,7 +480,7 @@ async function submitDirectOffer(payload: { qty: number; unitPrice: number; ship
     await sendChatMessage(
       props.user,
       activeRoom.value,
-      `📦 Penawaran Beli 1-on-1: ${payload.qty} ${unit} × ${formatRupiah(payload.unitPrice)} + ongkir ${formatRupiah(payload.shippingCost)} = ${formatRupiah(total)}${noteText}`
+      `📦 Penawaran Beli: ${payload.qty} ${unit} × ${formatRupiah(payload.unitPrice)} + ongkir ${formatRupiah(payload.shippingCost)} = ${formatRupiah(total)}${noteText}`
     );
   } catch (err) {
     dealError.value = err instanceof Error ? err.message : 'Penawaran belum dapat dikirim.';
