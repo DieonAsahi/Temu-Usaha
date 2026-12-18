@@ -10,8 +10,8 @@
       class="flex max-h-[88dvh] w-full min-w-0 max-w-[560px] flex-col overflow-hidden rounded-t-modal border border-line bg-white shadow-overlay max-md:max-h-[90dvh] max-md:w-[calc(100vw-1.5rem)] max-md:max-w-full max-md:rounded-modal sm:rounded-modal"
       @submit.prevent="submit"
     >
-      <header class="flex min-w-0 max-w-full items-start justify-between gap-4 border-b border-[#D7E0DD] px-6 py-5 max-md:flex-wrap max-md:px-4 max-md:py-4">
-        <div class="min-w-0 max-w-full">
+      <header class="flex min-w-0 max-w-full flex-nowrap items-start justify-between gap-4 border-b border-[#D7E0DD] px-6 py-5 max-md:px-4 max-md:py-4">
+        <div class="min-w-0 max-w-full flex-1">
           <h2 id="cashbook-modal-title" class="text-xl font-semibold leading-7 text-[#0F2A24]">{{ initial ? 'Ubah Catatan' : 'Catat Transaksi' }}</h2>
           <p class="mt-1 text-sm text-[#4B5F59]">Tambah catatan pemasukan atau pengeluaran.</p>
         </div>
