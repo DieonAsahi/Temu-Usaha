@@ -65,10 +65,12 @@
      <p class="text-xs text-slate-600">Bahan Rp {{fmt(b.material_cost)}} + kemasan Rp {{fmt(b.packaging_cost)}} + tenaga Rp {{fmt(b.labor_cost)}} + overhead Rp {{fmt(b.overhead_cost)}} = Rp {{fmt(b.total_cost)}}</p>
      <details class="text-xs"><summary class="cursor-pointer font-semibold">Rincian bahan</summary><p v-for="m in materialRows(b.id)" :key="m.id" class="mt-1">{{m.material_name}}: {{fmt(m.used_qty)}} {{m.used_unit}} × Rp {{fmt(m.unit_cost)}}{{m.cashbook_entry_id?' (persediaan)':''}}</p></details>
      <div v-if="latest(b) && currentProduct(b)" class="grid gap-2 rounded-xl bg-slate-50 p-3 sm:grid-cols-2">
-      <label class="text-xs font-semibold">Target markup atas HPP (%)<input v-model.number="markups[b.id]" type="number" min="0" max="1000" step="1" placeholder="30" class="field"></label>
-      <div class="text-xs"><p>Harga rekomendasi (dibulatkan ke atas)</p><strong class="text-lg text-emerald-800">Rp {{fmt(suggested(b))}}</strong><p>Margin kotor {{fmt(margin(b))}}% · harga katalog Rp {{fmt(currentProduct(b)?.harga)}}</p></div>
-      <button type="button" :disabled="busy" @click="apply(b)" class="min-h-11 rounded-xl bg-[#065F46] px-3 text-xs font-bold text-white sm:col-span-2 disabled:opacity-50">Terapkan Harga Rekomendasi ke Katalog</button>
-      <button v-if="suggested(b) < Number(currentProduct(b)?.harga)" type="button" :disabled="busy" @click="applyPromo(b)" class="min-h-11 rounded-xl border border-rose-300 bg-rose-50 px-3 text-xs font-bold text-rose-800 sm:col-span-2 disabled:opacity-50">Terapkan sebagai Promo (harga normal tetap)</button>
+      <label class="text-xs font-semibold">Target margin sejati (%)<input v-model.number="margins[b.id]" type="number" min="0" max="99.9" step="0.1" placeholder="30" class="field"></label>
+      <div class="text-xs"><p>Harga rekomendasi (dibulatkan ke atas)</p><strong class="text-lg text-emerald-800">Rp {{fmt(suggested(b))}}</strong><p>Margin sejati {{fmt(actualMargin(b))}}% · harga katalog Rp {{fmt(currentProduct(b)?.harga)}}</p></div>
+      <p v-if="!marginIsValid(b)" class="text-xs text-rose-800 sm:col-span-2">Target margin harus 0 sampai kurang dari 100%.</p>
+      <p v-else-if="rpcMarkup(b) > 1000" class="text-xs text-amber-800 sm:col-span-2">Margin di atas 90,9% belum dapat diterapkan oleh batas layanan harga saat ini.</p>
+      <button type="button" :disabled="busy || !marginIsValid(b) || rpcMarkup(b) > 1000" @click="apply(b)" class="min-h-11 rounded-xl bg-[#065F46] px-3 text-xs font-bold text-white sm:col-span-2 disabled:opacity-50">Terapkan Harga Rekomendasi ke Katalog</button>
+      <button v-if="suggested(b) < Number(currentProduct(b)?.harga)" type="button" :disabled="busy || !marginIsValid(b) || rpcMarkup(b) > 1000" @click="applyPromo(b)" class="min-h-11 rounded-xl border border-rose-300 bg-rose-50 px-3 text-xs font-bold text-rose-800 sm:col-span-2 disabled:opacity-50">Terapkan sebagai Promo (harga normal tetap)</button>
      </div><p v-else class="text-xs text-slate-500">Riwayat batch — gunakan batch terbaru untuk rekomendasi harga.</p>
     </article>
    </section>
@@ -81,6 +83,7 @@ import type {UserProfile} from '../types';
 import {loadCosting,saveBatch,applyBatchPrice,applyBatchPromoPrice,todayJakarta,type OwnedProduct,type ProductionBatch,type SavedMaterial,type InventoryPurchase,type MaterialLine} from '../composables/useP1Features';
 import {useTemuFeatures} from '../composables/useTemuFeatures';
 import {showToast} from '../composables/useToast';
+import {isValidMargin,sellingPriceForMargin} from '../lib/cashbook';
 const props=defineProps<{user:UserProfile}>();
 const emit=defineEmits<{(e:'cashbook-changed'):void;(e:'price-changed'):void}>();
 const {addCashbookEntry}=useTemuFeatures();
@@ -88,7 +91,7 @@ const products=ref<OwnedProduct[]>([]),batches=ref<ProductionBatch[]>([]),materi
 const purchase=reactive({name:'',qty:1,unit:'kg',amount:0,date:todayJakarta()});
 const form=reactive({product:'',units:1,packaging:0,labor:0,overhead:0,date:todayJakarta()});
 let rowKey=0;const newLine=()=>({key:++rowKey,material_name:'',used_unit:'kg',used_qty:1,unit_cost:0,cashbook_entry_id:null as string|null});
-const lines=ref<Array<MaterialLine&{key:number}>>([newLine()]);const markups=reactive<Record<string,number|string>>({});
+const lines=ref<Array<MaterialLine&{key:number}>>([newLine()]);const margins=reactive<Record<string,number|string>>({});
 let requestKey=crypto.randomUUID();
 const n=(v:unknown)=>Number.isFinite(Number(v))?Number(v):0;
 const fmt=(v:unknown)=>n(v).toLocaleString('id-ID',{maximumFractionDigits:2});
@@ -105,17 +108,19 @@ const previewHpp=computed(()=>n(form.units)>0?total.value/n(form.units):0);
 function materialRows(id:string){return materials.value.filter(m=>m.batch_id===id);}
 function currentProduct(b:ProductionBatch){return products.value.find(p=>p.id===b.product_id);}
 function latest(b:ProductionBatch){return batches.value.find(x=>x.product_id===b.product_id)?.id===b.id;}
-function markup(b:ProductionBatch){return Math.max(0,Math.min(1000,n(markups[b.id]??30)));}
-function suggested(b:ProductionBatch){return Math.ceil(n(b.total_cost)/n(b.units_produced)*(1+markup(b)/100));}
-function margin(b:ProductionBatch){const price=suggested(b);return price>0?(price-n(b.total_cost)/n(b.units_produced))/price*100:0;}
+function marginIsValid(b:ProductionBatch){const value=margins[b.id]??30;return value!==''&&isValidMargin(Number(value));}
+function targetMargin(b:ProductionBatch){return marginIsValid(b)?Number(margins[b.id]??30):0;}
+function suggested(b:ProductionBatch){const price=sellingPriceForMargin(n(b.total_cost)/n(b.units_produced),targetMargin(b));return price===null?0:Math.ceil(price);}
+function actualMargin(b:ProductionBatch){const price=suggested(b);const hpp=n(b.total_cost)/n(b.units_produced);return price>0?(price-hpp)/price*100:0;}
+function rpcMarkup(b:ProductionBatch){const margin=targetMargin(b);return margin>=100?Infinity:margin/(100-margin)*100;}
 function addLine(){if(lines.value.length<50)lines.value.push(newLine());}
 async function reload(){loading.value=true;error.value='';try{const r=await loadCosting(props.user.id);products.value=r.products;batches.value=r.batches;materials.value=r.materials;purchases.value=r.purchases;if(!products.value.some(p=>p.id===form.product))form.product=products.value[0]?.id||'';}catch(e){error.value=e instanceof Error?e.message:'Data gagal dimuat.';}finally{loading.value=false;}}
 onMounted(reload);watch(()=>props.user.id,()=>{products.value=[];batches.value=[];materials.value=[];purchases.value=[];lines.value=[newLine()];requestKey=crypto.randomUUID();void reload();});
 async function run(fn:()=>Promise<void>){if(busy.value)return;busy.value=true;error.value='';try{await fn();}catch(e){error.value=e instanceof Error?e.message:'Perubahan gagal.';}finally{busy.value=false;}}
 function saveInventory(){return run(async()=>{await addCashbookEntry(props.user,{entry_type:'pengeluaran',cost_scope:'belanja_bahan',title:purchase.name,amount:n(purchase.amount),units_produced:0,qty_purchased:n(purchase.qty),unit_effective_cost:n(purchase.amount)/n(purchase.qty),purchase_unit:purchase.unit,entry_date:purchase.date});Object.assign(purchase,{name:'',qty:1,unit:'kg',amount:0,date:todayJakarta()});await reload();emit('cashbook-changed');showToast('Persediaan dan pengeluaran tercatat.','success');});}
 function submitBatch(){return run(async()=>{if(invalidUsage.value)throw Error('Pemakaian bahan melebihi saldo.');const payload={product_id:form.product,units:n(form.units),packaging:n(form.packaging),labor:n(form.labor),overhead:n(form.overhead),date:form.date,materials:lines.value.map(({key,...l})=>({...l,used_qty:n(l.used_qty),unit_cost:n(l.unit_cost)})),request_key:requestKey};const b=await saveBatch(payload);requestKey=crypto.randomUUID();lines.value=[newLine()];Object.assign(form,{units:1,packaging:0,labor:0,overhead:0,date:todayJakarta()});await reload();filterProduct.value=b.product_id||'';showToast('Batch tersimpan. HPP Rp '+fmt(b.unit_hpp)+'/unit.','success');});}
-function applyPromo(b:ProductionBatch){const p=currentProduct(b);if(!p||!window.confirm('Terapkan promo Rp '+fmt(suggested(b))+'? Harga normal tetap.'))return;return run(async()=>{await applyBatchPromoPrice(b.id,markup(b),n(p.harga));await reload();emit('price-changed');showToast('Harga promo diperbarui.','success');});}
-function apply(b:ProductionBatch){const p=currentProduct(b);if(!p||!window.confirm('Terapkan harga Rp '+fmt(suggested(b))+' untuk '+b.product_name+'?'))return;return run(async()=>{await applyBatchPrice(b.id,markup(b),n(p.harga));await reload();emit('price-changed');showToast('Harga katalog diperbarui.','success');});}
+function applyPromo(b:ProductionBatch){const p=currentProduct(b);if(!p||!window.confirm('Terapkan promo Rp '+fmt(suggested(b))+'? Harga normal tetap.'))return;return run(async()=>{await applyBatchPromoPrice(b.id,rpcMarkup(b),n(p.harga));await reload();emit('price-changed');showToast('Harga promo diperbarui.','success');});}
+function apply(b:ProductionBatch){const p=currentProduct(b);if(!p||!window.confirm('Terapkan harga Rp '+fmt(suggested(b))+' untuk '+b.product_name+'?'))return;return run(async()=>{await applyBatchPrice(b.id,rpcMarkup(b),n(p.harga));await reload();emit('price-changed');showToast('Harga katalog diperbarui.','success');});}
 </script>
 <style scoped>
 .field{width:100%;min-height:42px;margin-top:4px;border:1px solid #cbd5e1;border-radius:10px;background:white;padding:7px 9px;font-size:13px}.field:read-only{background:#f1f5f9}

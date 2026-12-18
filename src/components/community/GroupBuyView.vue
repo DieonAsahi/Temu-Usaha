@@ -33,6 +33,15 @@
       </ol>
     </header>
 
+    <SupplierCompareCard
+      class="mt-5"
+      :supplier-name="compareSupplierName"
+      :unit-price="Number(buy.unit_price) || 0"
+      :shipping-cost="Number(buy.shipping_cost) || 0"
+      :total-qty="summary.totalQty"
+      :unit="buy.unit"
+    />
+
     <p v-if="error" class="mt-4 rounded-control bg-danger-bg px-4 py-3 text-sm text-danger" role="alert">{{ error }}</p>
 
     <div class="mt-6 grid items-start gap-6 lg:grid-cols-12">
@@ -336,6 +345,7 @@ import { mapSafeErrorMessage } from '../../lib/safeError';
 import { formatRupiah } from '../../lib/format';
 import { SPLIT_LABEL, buyStatus, buySummary, formatQty, memberShares, type MemberShare } from '../../lib/groupBuy';
 import ChatPanel from '../chat/ChatPanel.vue';
+import SupplierCompareCard from './SupplierCompareCard.vue';
 import QtyStepper from './QtyStepper.vue';
 import UiButton from '../ui/UiButton.vue';
 import UiChip from '../ui/UiChip.vue';
@@ -394,10 +404,15 @@ const steps = computed(() => {
   ].map((step, index) => ({ ...step, state: index < current ? 'done' : index === current ? 'current' : 'todo' }));
 });
 
+const compareSupplierName = computed(() => {
+  if (!props.buy.seller_id) return 'Pemasok eksternal';
+  const seller = props.profiles.find((item) => item.id === props.buy.seller_id);
+  return seller?.nama_toko_profesi || seller?.nama_tampilan || 'Penjual';
+});
 const sellerLine = computed(() => {
   if (!props.buy.seller_id) return 'Penjual belum terhubung ke katalog';
   const seller = props.profiles.find((item) => item.id === props.buy.seller_id);
-  return [seller?.nama_toko_profesi || seller?.nama_tampilan || 'Penjual', seller?.area_kota].filter(Boolean).join(' · ');
+  return [compareSupplierName.value, seller?.area_kota].filter(Boolean).join(' · ');
 });
 const priceLine = computed(() => {
   const parts: string[] = [];
