@@ -137,7 +137,7 @@
             </div>
             <div v-if="activeDirectDeal.negotiation_status !== 'agreed'" class="flex flex-wrap gap-1.5">
               <button
-                v-if="activeDirectDeal.last_proposed_by !== user.id"
+                v-if="activeDirectDeal.last_proposed_by && activeDirectDeal.last_proposed_by !== user.id"
                 type="button"
                 :disabled="dealBusy"
                 class="rounded-control bg-brand px-2.5 py-1.5 text-xs font-semibold text-white disabled:opacity-50"

@@ -709,14 +709,14 @@ export function useTemuFeatures() {
       p_cod_point: payload.deliveryMethod === 'cod' ? (payload.codPoint?.trim() || null) : null
     });
     if (error) throw new Error(mapSafeErrorMessage(error, 'Gagal mengajukan kesepakatan pesanan.'));
-    return data;
+    return (Array.isArray(data) ? data[0] : data) || null;
   }
 
   async function agreeDirectDeal(dealId: string) {
     if (!isSupabaseConfigured || !supabase) throw new Error('Layanan kesepakatan belum tersedia.');
     const { data, error } = await supabase.rpc('agree_direct_deal', { p_deal_id: dealId });
     if (error) throw new Error(mapSafeErrorMessage(error, 'Gagal menyetujui kesepakatan pesanan.'));
-    return data;
+    return (Array.isArray(data) ? data[0] : data) || null;
   }
 
   return {
