@@ -88,18 +88,26 @@
                 </template>
               </p>
             </div>
-            <button
-              v-if="contextProduct"
-              type="button"
-              class="shrink-0 rounded-control border border-line px-2.5 py-2 text-xs font-semibold text-brand"
-              @click="$emit('open-product', contextProduct)"
-            >Lihat Barang</button>
-            <button
-              v-else-if="contextListing"
-              type="button"
-              class="shrink-0 rounded-control border border-line px-2.5 py-2 text-xs font-semibold text-brand"
-              @click="$emit('open-listing', contextListing)"
-            >Lihat Barang</button>
+            <div class="flex shrink-0 items-center gap-1.5">
+              <button
+                v-if="canBuyDirect"
+                type="button"
+                class="shrink-0 rounded-control bg-brand px-3 py-2 text-xs font-semibold text-white"
+                @click="directOrderOpen = true"
+              >Beli</button>
+              <button
+                v-if="contextProduct"
+                type="button"
+                class="shrink-0 rounded-control border border-line px-2.5 py-2 text-xs font-semibold text-brand"
+                @click="$emit('open-product', contextProduct)"
+              >Lihat Barang</button>
+              <button
+                v-else-if="contextListing"
+                type="button"
+                class="shrink-0 rounded-control border border-line px-2.5 py-2 text-xs font-semibold text-brand"
+                @click="$emit('open-listing', contextListing)"
+              >Lihat Barang</button>
+            </div>
           </div>
           <div v-if="pendingSellerBuy || negotiationRoomEntry" class="flex flex-wrap gap-2">
             <button
@@ -114,6 +122,38 @@
               class="self-start rounded-control border border-brand bg-white px-2.5 py-2 text-xs font-semibold text-brand"
               @click="select(negotiationRoomEntry)"
             >Buka Negosiasi</button>
+          </div>
+        </div>
+        <!-- Kartu Perjanjian / Persetujuan Jual-Beli 1-on-1 -->
+        <div v-if="activeDirectDeal && selected?.kind === 'direct' && selected.room?.type !== 'order_negotiation'" class="shrink-0 border-b border-line bg-mint-tint/40 px-4 py-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="min-w-0">
+              <p class="text-xs font-semibold text-brand">
+                {{ activeDirectDeal.negotiation_status === 'agreed' ? 'Sepakat & Siap Bayar' : activeDirectDeal.last_proposed_by === user.id ? 'Menunggu Persetujuan Lawan' : 'Menunggu Persetujuanmu' }}
+              </p>
+              <p class="text-xs text-ink-2">
+                {{ activeDirectDeal.qty }} × {{ formatRupiah(activeDirectDeal.unit_price) }} + ongkir {{ formatRupiah(activeDirectDeal.shipping_cost) }} = <strong class="text-ink">{{ formatRupiah(activeDirectDeal.total_amount) }}</strong>
+              </p>
+            </div>
+            <div v-if="activeDirectDeal.negotiation_status !== 'agreed'" class="flex flex-wrap gap-1.5">
+              <button
+                v-if="activeDirectDeal.last_proposed_by !== user.id"
+                type="button"
+                :disabled="dealBusy"
+                class="rounded-control bg-brand px-2.5 py-1.5 text-xs font-semibold text-white disabled:opacity-50"
+                @click="acceptDirectOffer"
+              >
+                {{ partnerIsSeller ? 'Setuju & Siap Bayar' : 'Setujui Tawaran' }}
+              </button>
+              <button
+                type="button"
+                :disabled="dealBusy"
+                class="rounded-control border border-line bg-white px-2.5 py-1.5 text-xs font-semibold text-ink disabled:opacity-50"
+                @click="directOrderOpen = true"
+              >
+                Ubah / Tawar Balik
+              </button>
+            </div>
           </div>
         </div>
         <ChatPanel
@@ -163,7 +203,8 @@
                 <p v-if="contextProduct.available_stock != null" class="border-t border-line pt-3 text-sm text-ink-2">Stok {{ contextProduct.available_stock }} {{ contextProduct.satuan_jual }}</p>
               </div>
             </article>
-            <UiButton class="mt-4" block variant="secondary" @click="$emit('open-product', contextProduct)">Lihat Barang<UiIcon name="arrow-up-right" :size="14" /></UiButton>
+            <UiButton v-if="canBuyDirect" class="mt-4" block @click="directOrderOpen = true">Beli</UiButton>
+            <UiButton class="mt-2" block variant="secondary" @click="$emit('open-product', contextProduct)">Lihat Barang<UiIcon name="arrow-up-right" :size="14" /></UiButton>
           </template>
           <UiButton
             v-if="pendingSellerBuy"
@@ -217,6 +258,19 @@
         <p v-else class="text-sm text-ink-3">Detail barang atau komunitas tampil saat obrolan dipilih.</p>
       </aside>
     </div>
+    <DirectOrderModal
+      v-if="directOrderOpen && (contextProduct || contextListing)"
+      :product-name="contextProduct?.judul_produk || contextListing?.judul || 'Produk'"
+      :unit="contextProduct?.satuan_jual || contextListing?.satuan || 'pcs'"
+      :default-price="activeDirectDeal?.unit_price || contextProduct?.effective_price || contextProduct?.harga || contextListing?.nominal_harga || 0"
+      :default-qty="activeDirectDeal?.qty || 1"
+      :default-shipping="activeDirectDeal?.shipping_cost || 0"
+      :is-counter="Boolean(activeDirectDeal)"
+      :busy="dealBusy"
+      :error="dealError"
+      @close="directOrderOpen = false"
+      @submit="submitDirectOffer"
+    />
   </div>
 </template>
 
@@ -229,6 +283,7 @@ import { formatRupiah } from '../lib/format';
 import { mapSafeErrorMessage } from '../lib/safeError';
 import { STATUS_LABEL, buyStatus, buySummary, formatQty } from '../lib/groupBuy';
 import ChatPanel from './chat/ChatPanel.vue';
+import DirectOrderModal from './chat/DirectOrderModal.vue';
 import UiButton from './ui/UiButton.vue';
 import UiChip from './ui/UiChip.vue';
 import UiIcon from './ui/UiIcon.vue';
@@ -270,7 +325,7 @@ const emit = defineEmits<{
   (e: 'read-sync'): void;
 }>();
 
-const { directRooms, groups, members, groupBuys, groupBuyItems, loadMyDirectRooms, loadCommunities, openCommunityRoom } = useTemuFeatures();
+const { directRooms, groups, members, groupBuys, groupBuyItems, loadMyDirectRooms, loadCommunities, openCommunityRoom, loadDirectDealForRoom, proposeOrCounterDirectDeal, agreeDirectDeal, sendChatMessage } = useTemuFeatures();
 const error = ref('');
 const roomError = ref('');
 const isLoading = ref(false);
@@ -380,6 +435,78 @@ const partnerIsSeller = computed(() =>
   Boolean(contextProduct.value && contextProduct.value.owner_id === selected.value?.partnerId)
   || Boolean(contextListing.value && contextListing.value.user_id === selected.value?.partnerId)
 );
+const canBuyDirect = computed(() => {
+  if (!props.user || selected.value?.kind !== 'direct' || selected.value.room?.type === 'order_negotiation') return false;
+  const ownerId = contextProduct.value?.owner_id || contextListing.value?.user_id;
+  return Boolean(ownerId && ownerId !== props.user.id);
+});
+const directOrderOpen = ref(false);
+const dealBusy = ref(false);
+const dealError = ref('');
+const activeDirectDeal = ref<Awaited<ReturnType<typeof loadDirectDealForRoom>>>(null);
+
+watch(
+  () => activeRoom.value?.id,
+  async (roomId) => {
+    activeDirectDeal.value = null;
+    if (!roomId || selected.value?.kind !== 'direct' || selected.value.room?.type === 'order_negotiation') return;
+    try {
+      activeDirectDeal.value = await loadDirectDealForRoom(roomId);
+    } catch {
+      activeDirectDeal.value = null;
+    }
+  },
+  { immediate: true }
+);
+
+async function submitDirectOffer(payload: { qty: number; unitPrice: number; shippingCost: number; note: string }) {
+  if (!props.user || !activeRoom.value) return;
+  dealBusy.value = true;
+  dealError.value = '';
+  try {
+    const deal = await proposeOrCounterDirectDeal({
+      roomId: activeRoom.value.id,
+      qty: payload.qty,
+      unitPrice: payload.unitPrice,
+      shippingCost: payload.shippingCost,
+      deliveryMethod: 'kurir',
+      codPoint: ''
+    });
+    activeDirectDeal.value = deal;
+    directOrderOpen.value = false;
+    const total = payload.qty * payload.unitPrice + payload.shippingCost;
+    const unit = contextProduct.value?.satuan_jual || contextListing.value?.satuan || 'pcs';
+    const noteText = payload.note ? `\nCatatan: ${payload.note}` : '';
+    await sendChatMessage(
+      props.user,
+      activeRoom.value,
+      `📦 Penawaran Beli 1-on-1: ${payload.qty} ${unit} × ${formatRupiah(payload.unitPrice)} + ongkir ${formatRupiah(payload.shippingCost)} = ${formatRupiah(total)}${noteText}`
+    );
+  } catch (err) {
+    dealError.value = err instanceof Error ? err.message : 'Penawaran belum dapat dikirim.';
+  } finally {
+    dealBusy.value = false;
+  }
+}
+
+async function acceptDirectOffer() {
+  if (!props.user || !activeRoom.value || !activeDirectDeal.value) return;
+  dealBusy.value = true;
+  dealError.value = '';
+  try {
+    const deal = await agreeDirectDeal(activeDirectDeal.value.id);
+    activeDirectDeal.value = deal;
+    await sendChatMessage(
+      props.user,
+      activeRoom.value,
+      `✅ Kesepakatan disetujui (${formatRupiah(deal.total_amount)}). Siap lanjut pembayaran.`
+    );
+  } catch (err) {
+    dealError.value = err instanceof Error ? err.message : 'Kesepakatan belum dapat disetujui.';
+  } finally {
+    dealBusy.value = false;
+  }
+}
 const negotiationRoomEntry = computed(() => {
   const productId = selected.value?.room?.product_id;
   const listingId = selected.value?.room?.listing_id;
