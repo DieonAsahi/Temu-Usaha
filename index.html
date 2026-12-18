@@ -94,7 +94,8 @@
           mask-image: linear-gradient(to bottom, transparent 0%, #000 18%, #000 82%, transparent 100%);
         }
       }
-      @media (min-aspect-ratio: 16/10) and (max-aspect-ratio: 2/1) {
+      /* Layar mendatar (laptop/PC/tablet landscape): penuh tanpa sisa di kanan-kiri */
+      @media (min-aspect-ratio: 1001/1000) {
         #intro-video video { object-fit: cover; }
       }
       #intro-video .intro-actions {
