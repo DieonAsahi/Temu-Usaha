@@ -671,7 +671,8 @@ export function useTemuFeatures() {
       .limit(1)
       .maybeSingle();
     if (error) throw new Error(mapSafeErrorMessage(error, 'Gagal memuat status kesepakatan pesanan.'));
-    return data as {
+    const normalized = Array.isArray(data) ? data[0] ?? null : data ?? null;
+    return normalized as {
       id: string;
       room_id: string | null;
       product_id: string | null;

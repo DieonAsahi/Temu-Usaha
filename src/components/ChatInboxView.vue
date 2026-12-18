@@ -125,7 +125,7 @@
           </div>
         </div>
         <!-- Kartu Perjanjian / Persetujuan Jual-Beli 1-on-1 -->
-        <div v-if="activeDirectDeal && selected?.kind === 'direct' && selected.room?.type !== 'order_negotiation'" class="shrink-0 border-b border-line bg-mint-tint/40 px-4 py-3">
+        <div v-if="activeDirectDeal && selected?.room?.type !== 'order_negotiation'" class="shrink-0 border-b border-line bg-mint-tint/40 px-4 py-3">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <div class="min-w-0">
               <p class="text-xs font-semibold text-brand">
@@ -137,13 +137,13 @@
             </div>
             <div v-if="activeDirectDeal.negotiation_status !== 'agreed'" class="flex flex-wrap gap-1.5">
               <button
-                v-if="activeDirectDeal.last_proposed_by && activeDirectDeal.last_proposed_by !== user.id"
+                v-if="activeDirectDeal.last_proposed_by !== user.id"
                 type="button"
                 :disabled="dealBusy"
                 class="rounded-control bg-brand px-2.5 py-1.5 text-xs font-semibold text-white disabled:opacity-50"
                 @click="acceptDirectOffer"
               >
-                {{ partnerIsSeller ? 'Setuju & Siap Bayar' : 'Setujui Tawaran' }}
+                Setujui Tawaran
               </button>
               <button
                 type="button"
