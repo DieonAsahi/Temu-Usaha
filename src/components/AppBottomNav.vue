@@ -1,13 +1,13 @@
 <template>
   <!-- Bottom nav mobile (blueprint 6.3), memakai token DS v2: putih, border 1px, tanpa bayangan, tab aktif Mint Tint. -->
-  <nav class="fixed inset-x-0 bottom-0 z-40 w-full max-w-full overflow-hidden border-t border-line bg-white px-1 pb-[max(4px,env(safe-area-inset-bottom))] pt-1 lg:hidden" aria-label="Menu utama">
-    <div :class="['mx-auto grid w-full max-w-full items-center text-center', isAdminRoute ? 'grid-cols-4' : 'grid-cols-5']">
+  <nav class="fixed bottom-0 left-0 right-0 z-40 w-full max-w-[100vw] overflow-hidden border-t border-line bg-white px-1 pb-[max(4px,env(safe-area-inset-bottom))] pt-1 lg:hidden" aria-label="Menu utama">
+    <div class="mx-auto flex w-full max-w-full items-center text-center">
       <button
         v-for="item in navItems"
         :key="item.key"
         type="button"
         :aria-current="isActive(item.key) ? 'page' : undefined"
-        class="flex min-h-[52px] w-full min-w-0 flex-col items-center justify-center gap-0.5 px-0.5 text-xs transition"
+        class="flex min-h-[52px] flex-1 min-w-0 flex-col items-center justify-center gap-0.5 px-0.5 text-xs transition"
         @click="handleTabClick(item.key)"
       >
         <span :class="['relative flex h-7 w-12 items-center justify-center rounded-full', isActive(item.key) ? 'bg-mint-tint text-brand' : 'text-ink-3']">
